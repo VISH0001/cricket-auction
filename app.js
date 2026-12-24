@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250023';
-import { readPlayersFile } from './players.js?v=202612250023';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250033';
+import { readPlayersFile } from './players.js?v=202612250033';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 12:23 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 12:33 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -1042,7 +1042,6 @@ function renderProj() {
   // after SOLD or Unsold the player's card stays up for a few seconds with the result on it
   const res = flashing && !c && f && f.p && S.phase === 'auction' ? f : null;
   const live = projLive() || !!res;
-  $('pTeams').style.setProperty('--ts', teamScale());
   $('pTeams').style.setProperty('--cols', Math.ceil(n / Math.ceil(n / 8)));
   $('pTeams').classList.toggle('hide', !live);
   $('pTitle').textContent = S.name || 'Cricket player auction';
@@ -1126,6 +1125,24 @@ function renderProj() {
     const extra = stopped ? 'Stopped' : full ? 'Squad full' : rulesOn(S.rules) && S.rules.minPlayers > 0 && S.rules.minPrice > 0 ? `max bid ${money(Math.max(0, L.maxBid))}` : '';
     return `<div class="pt${isLead ? ' lead' : ''}${stopped || full ? ' stopped' : ''}" style="--c:${esc(t.color)}"><div class="tn">${esc(t.name)}</div><div class="tp">${bigAmount(left(t.id), S.unit)}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}${extra ? ` · ${esc(extra)}` : ''}</div></div>`;
   }).join(''));
+  fitTeamText();
+}
+// The team boxes have a fixed height: use the chosen text size, or the largest size below it that fits in every box.
+let teamFitKey = '';
+function fitTeamText() {
+  const wrap = $('pTeams');
+  if (wrap.classList.contains('hide') || !wrap.children.length) return;
+  const want = teamScale(), key = [wrap._h, want, innerWidth, innerHeight, emCache.size].join('|');
+  if (key === teamFitKey) return;
+  teamFitKey = key;
+  const over = () => [...wrap.children].some(pt => {
+    const cs = getComputedStyle(pt), room = pt.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const kids = [...pt.children];
+    return kids.reduce((h, x) => h + x.offsetHeight, 0) > room + .5 || kids.some(x => !x.classList.contains('tn') && x.scrollWidth > x.clientWidth + 1);
+  });
+  let s = want;
+  wrap.style.setProperty('--ts', s);
+  while (s > .4 && over()) { s = Math.round((s - .05) * 100) / 100; wrap.style.setProperty('--ts', s); }
 }
 
 /* ---------- old local auction (from the first version) ---------- */
@@ -1515,8 +1532,8 @@ $('pgSec').addEventListener('input', e => {
 });
 $('pgSec').addEventListener('change', e => { e.target.value = pageSec(); });
 $('showBids').addEventListener('change', e => { S.showBids = e.target.checked; commit(); });
-// Text size in the projector's team boxes, 60% to 200% in steps of 10%
-const TS_MIN = .6, TS_MAX = 2;
+// Text size in the projector’s team boxes, 60% to 150% in steps of 10% (the projector shrinks it if it doesn’t fit)
+const TS_MIN = .6, TS_MAX = 1.5;
 const teamScale = () => { const v = Math.round(Number(S && S.teamScale) * 10) / 10; return Number.isFinite(v) && v >= TS_MIN && v <= TS_MAX ? v : 1; };
 const setTeamScale = v => { S.teamScale = Math.min(TS_MAX, Math.max(TS_MIN, Math.round(v * 10) / 10)); commit(); };
 $('tsDown').addEventListener('click', () => setTeamScale(teamScale() - .1));
@@ -1528,7 +1545,7 @@ $('pvSeg').addEventListener('click', e => {
 });
 addEventListener('resize', () => { if (isProj() && S) renderProj(); });
 // Text sizes depend on the font, so fit the board again once the fonts have loaded.
-const refit = () => { emCache.clear(); const sq = $('sq'); if (sq) sq._fit = null; if (isProj() && S) renderProj(); };
+const refit = () => { emCache.clear(); teamFitKey = ''; const sq = $('sq'); if (sq) sq._fit = null; if (isProj() && S) renderProj(); };
 try {
   document.fonts.addEventListener('loadingdone', refit);
   for (const w of [600, 700, 800]) document.fonts.load(`${w} 20px "Barlow Condensed"`).then(refit, () => {});

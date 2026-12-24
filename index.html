@@ -205,7 +205,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612250023" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612250033" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -378,7 +378,7 @@ tr.stopped td{opacity:.75}
       <label class="opt" style="margin-top:8px"><input type="checkbox" id="showBids"> Show the last 10 bids on the projector</label>
       <label style="margin-top:14px" id="tsLab">Text size in the team boxes</label>
       <div class="tsz" role="group" aria-labelledby="tsLab"><button type="button" id="tsDown" aria-label="Smaller text in the team boxes">A−</button><output id="tsVal" aria-live="polite">100%</output><button type="button" id="tsUp" aria-label="Bigger text in the team boxes">A+</button><button type="button" id="tsReset">Reset</button></div>
-      <p class="note">Team name, purse left and players, in the boxes along the bottom of the projector.</p>
+      <p class="note">Team name, purse left and players, in the boxes along the bottom of the projector. The boxes stay the same size, so the text grows only as far as it fits inside them.</p>
       <label for="pgSeg" style="margin-top:14px">Switch squads pages every</label>
       <div class="seg" id="pgSeg"><button type="button" data-sec="5">5 sec</button><button type="button" data-sec="10">10 sec</button><button type="button" data-sec="15">15 sec</button><button type="button" data-sec="custom">Custom</button></div>
       <div class="pgc hide" id="pgCustom"><input id="pgSec" type="number" min="2" max="600" step="1" inputmode="numeric" aria-label="Seconds per page"><span>seconds per page (2–600)</span></div>
@@ -519,12 +519,15 @@ tr.stopped td{opacity:.75}
 .flash .fl2{font-size:clamp(18px,2.6vw,50px)}
 .flash .fl2 b{background:var(--c);color:#fff;padding:.05em .4em;border-radius:.25em}
 .pTeams{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:.8vw;padding:1.6vh 1.6vw 2.2vh;background:var(--pteams)}
-.pt{background:var(--pcard);border:1px solid var(--pborder);border-top:.7vh solid var(--c);border-radius:.7vw;padding:1vh .8vw;text-align:center;transition:background .3s}
+/* every team box keeps the height it has at normal text size; the text-size setting only changes the text inside */
+.pt{background:var(--pcard);border:1px solid var(--pborder);border-top:.7vh solid var(--c);border-radius:.7vw;padding:0 .8vw;text-align:center;transition:background .3s;
+  height:calc(2.7vh + 1px + 1.5 * clamp(13px,1.55vw,32px) + 1.05 * clamp(16px,2.3vw,48px) + 1.5 * clamp(11px,1.05vw,22px));display:flex;flex-direction:column;justify-content:center;overflow:hidden}
 .pt.lead{background:var(--c);color:#fff}
 .pt.stopped{opacity:.45}.pt.lead .tp{color:#fff}
-.pt .tn{font-family:var(--cond);font-weight:700;font-size:calc(clamp(13px,1.55vw,32px) * var(--ts,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pt .tp{font-family:var(--cond);font-weight:800;font-size:calc(clamp(16px,2.3vw,48px) * var(--ts,1));line-height:1.05;color:var(--pstrong)}
-.pt .tc{font-size:calc(clamp(11px,1.05vw,22px) * var(--ts,1));opacity:.85}
+.pt>*{flex:none}
+.pt .tn{font-family:var(--cond);font-weight:700;font-size:calc(clamp(13px,1.55vw,32px) * var(--ts,1));line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt .tp{font-family:var(--cond);font-weight:800;font-size:calc(clamp(16px,2.3vw,48px) * var(--ts,1));line-height:1;white-space:nowrap;color:var(--pstrong)}
+.pt .tc{font-size:calc(clamp(11px,1.05vw,22px) * var(--ts,1));line-height:1.15;opacity:.85}
 .pctl{position:absolute;top:1vh;right:1vw;display:flex;gap:8px;opacity:0;transition:opacity .3s;z-index:2}
 #proj.mouse .pctl{opacity:1}
 .pctl button{background:rgba(0,0,0,.55);color:#fff;border-color:rgba(255,255,255,.3)}
@@ -567,6 +570,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612250023"></script>
+<script type="module" src="app.js?v=202612250033"></script>
 </body>
 </html>
