@@ -1,7 +1,7 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo } from './shared.js?v=202612242331';
+import { firebaseConfig, THEMES, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits } from './shared.js?v=202612242339';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -88,9 +88,13 @@ function render() {
   }).join('') : `<tr><td colspan="8" class="empty">${all.length ? 'No players match.' : 'No players yet.'}</td></tr>`);
 
   const sold = Array.isArray(L.sold) ? L.sold : [];
+  const ruled = L.rules && L.rules.minPlayers > 0 && L.rules.minPrice > 0;
+  $('thMax').classList.toggle('hide', !ruled);
   setHTML($('sTeams'), (L.teams || []).map(t => {
     const mine = sold.filter(x => x.team === t.id), spent = mine.reduce((a, x) => a + x.price, 0);
-    return `<tr><td><span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span></td><td class="r">${mine.length}</td><td class="r">${esc(money(spent))}</td><td class="r"><b>${esc(money((L.purse || 0) + (t.extra || 0) - spent))}</b></td></tr>`;
+    const lim = squadLimits(L.rules, (L.purse || 0) + (t.extra || 0) - spent, mine.length);
+    const note = t.stopped ? ' <small style="color:var(--unsInk)">· bidding stopped</small>' : lim.full ? ' <small style="color:var(--mute)">· squad full</small>' : '';
+    return `<tr><td><span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span>${note}</td><td class="r">${mine.length}</td><td class="r">${esc(money(spent))}</td><td class="r"><b>${esc(money((L.purse || 0) + (t.extra || 0) - spent))}</b></td>${ruled ? `<td class="r">${esc(money(Math.max(0, lim.maxBid)))}</td>` : ''}</tr>`;
   }).join(''));
   $('sUpd').textContent = `Live · updated ${new Date(lastAt).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', second:'2-digit'})}`;
 }

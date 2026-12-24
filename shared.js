@@ -55,6 +55,16 @@ export function incFor(amount, tiers, inc) {
   return inc > 0 ? inc : 1;
 }
 
+// Squad rules: a team must keep enough to buy the rest of its minimum squad at the set price.
+// rules = {minPlayers, minPrice, maxPlayers}; count = players bought so far (not counting the one on the block).
+export function squadLimits(rules, purseLeft, count) {
+  const r = rules || {}, minP = r.minPlayers > 0 ? r.minPlayers : 0, price = r.minPrice > 0 ? r.minPrice : 0;
+  const need = Math.max(0, minP - count - 1); // players still to buy after this one
+  const reserve = need * price;
+  return {need, reserve, maxBid:purseLeft - reserve, full:r.maxPlayers > 0 && count >= r.maxPlayers};
+}
+export const rulesOn = r => !!r && ((r.minPlayers > 0 && r.minPrice > 0) || r.maxPlayers > 0);
+
 // Bid cooldown, in seconds with one decimal place (0 = none, up to 30).
 export const DEFAULT_COOLDOWN = 1;
 export const cleanCooldown = v => {

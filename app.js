@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo } from './shared.js?v=202612242331';
-import { readPlayersFile } from './players.js?v=202612242331';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn } from './shared.js?v=202612242339';
+import { readPlayersFile } from './players.js?v=202612242339';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '24 Dec, 11:31 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '24 Dec, 11:39 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -92,6 +92,17 @@ const spent = id => S.sold.filter(x => x.team === id).reduce((a, x) => a + x.pri
 // Purse top-ups: S.purseAdds = [{id, all, teams:[team ids], amt, t}] (amt can be negative to take some away)
 const added = (id, adds = S.purseAdds) => (adds || []).reduce((a, x) => a + (x.all || (x.teams || []).includes(id) ? x.amt : 0), 0);
 const left = id => S.purse + added(id) - spent(id);
+const bought = id => S.sold.filter(x => x.team === id).length;
+const limits = id => squadLimits(S.rules, left(id), bought(id));
+// Why a team can't bid `amt` right now ('' if it can)
+function bidBlock(id, amt) {
+  if (S.stopped && S.stopped[id]) return 'Bidding stopped';
+  const L = limits(id), r = S.rules || {};
+  if (L.full) return `Squad full (${r.maxPlayers} player${r.maxPlayers === 1 ? '' : 's'})`;
+  if (amt > left(id)) return `Can't afford (${money(left(id))} left)`;
+  if (amt > L.maxBid) return L.maxBid < 0 ? `Can't bid: must keep ${money(L.reserve)}` : `Max bid ${money(L.maxBid)}`;
+  return '';
+}
 const nextBid = () => S.current ? (S.current.lead ? S.current.bid + incFor(S.current.bid, S.incTiers, S.inc) : S.current.base) : 0;
 const money = n => withUnit(n, S.unit);
 const auctionRef = id => doc(db, 'users', user.uid, 'auctions', id);
@@ -154,7 +165,8 @@ function liveData(st) {
     v:1, owner:user.uid, logoId:st.logoId || null, name:st.name || '', theme:st.theme || '', unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN),
-    teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds)})),
+    teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds), stopped:!!(st.stopped && st.stopped[t.id])})),
+    rules:{minPlayers:(st.rules || {}).minPlayers || 0, minPrice:(st.rules || {}).minPrice || 0, maxPlayers:(st.rules || {}).maxPlayers || 0},
     current:c ? {k:c.k || '', pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null} : null,
     sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team, pid:x.pid || null, t:x.t || 0})),
     unsold:st.unsold.map(x => ({name:x.name, role:x.role || '', pid:x.pid || null})),
@@ -236,7 +248,7 @@ function handleBid(d) {
   if ((r.pkey || '') !== (c.k || '')) return reject('that player is no longer on the block');
   if (c.lead === r.team) return reject('already the highest bidder');
   if (amt !== nextBid()) return reject('another team bid first');
-  if (left(r.team) < amt) return reject('not enough purse');
+  const why = bidBlock(r.team, amt); if (why) return reject(why.toLowerCase());
   const cd = cleanCooldown(S.cooldown ?? DEFAULT_COOLDOWN) * 1000;
   if (lastBidAt[r.team] && at - lastBidAt[r.team] < cd - 150) return reject('too soon (cooldown)'); // both times are the server's clock
   lastBidAt[r.team] = at;
@@ -353,6 +365,7 @@ function renderList() {
 
 function renderSetup() {
   renderPool();
+  renderRules();
   renderLogoCtl();
   for (const [id, k] of [['sName','name'],['sPurse','purse'],['sInc','inc'],['sUnit','unit']]) {
     const e = $(id); if (document.activeElement !== e) e.value = S[k];
@@ -393,10 +406,11 @@ function renderAuction() {
 
   const nb = nextBid();
   setHTML($('bids'), S.teams.map(t => {
-    const isLead = c && c.lead === t.id, l = left(t.id);
-    const dis = !c || isLead || l < nb;
-    const sub = esc(!c ? `Purse ${money(l)}` : isLead ? `Leading at ${money(c.bid)}` : l < nb ? `Can't afford (${money(l)} left)` : `Bid ${money(nb)} · ${money(l)} left`);
-    return `<button type="button" data-team="${esc(t.id)}" style="--c:${esc(t.color)}" class="${isLead ? 'lead' : ''}" ${dis ? 'disabled' : ''}>${esc(t.name)}<small>${sub}</small></button>`;
+    const isLead = c && c.lead === t.id, l = left(t.id), why = c && !isLead ? bidBlock(t.id, nb) : '';
+    const stopped = S.stopped && S.stopped[t.id], mb = limits(t.id).maxBid, ruled = rulesOn(S.rules);
+    const dis = !c || isLead || !!why;
+    const sub = esc(!c ? (stopped ? 'Bidding stopped' : `Purse ${money(l)}`) : isLead ? `Leading at ${money(c.bid)}` : why || `Bid ${money(nb)} · ${ruled ? `max ${money(mb)}` : `${money(l)} left`}`);
+    return `<button type="button" data-team="${esc(t.id)}" style="--c:${esc(t.color)}" class="${isLead ? 'lead' : ''}${stopped ? ' stopped' : ''}" ${dis ? 'disabled' : ''}>${esc(t.name)}<small>${sub}</small></button>`;
   }).join(''));
 
   updateSoldBtn();
@@ -416,8 +430,13 @@ function renderAuction() {
   const ps = $('pgSec'); if (document.activeElement !== ps) ps.value = sec;
   renderLinks();
 
-  setHTML($('teamTbl'), S.teams.map(t => { const ex = added(t.id); return `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${esc(money(spent(t.id)))}</td><td class="r"><b>${esc(money(left(t.id)))}</b>${ex ? `<small class="ex">${ex > 0 ? '+' : '−'}${esc(money(Math.abs(ex)))} added</small>` : ''}</td></tr>`; }).join(''));
+  setHTML($('teamTbl'), S.teams.map(t => {
+    const ex = added(t.id), L = limits(t.id), stopped = S.stopped && S.stopped[t.id], ruled = S.rules && S.rules.minPlayers > 0 && S.rules.minPrice > 0;
+    return `<tr class="${stopped ? 'stopped' : ''}"><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}${stopped ? '<small class="ex">Bidding stopped</small>' : L.full ? '<small class="ex">Squad full</small>' : ''}</td><td class="r">${bought(t.id)}</td><td class="r">${esc(money(spent(t.id)))}</td><td class="r"><b>${esc(money(left(t.id)))}</b>${ex ? `<small class="ex">${ex > 0 ? '+' : '−'}${esc(money(Math.abs(ex)))} added</small>` : ''}${ruled ? `<small class="ex">max bid ${esc(money(Math.max(0, L.maxBid)))}</small>` : ''}</td>
+      <td class="r"><button type="button" class="stopb${stopped ? ' on' : ''}" data-stop="${esc(t.id)}" aria-pressed="${!!stopped}">${stopped ? 'Allow' : 'Stop'}</button></td></tr>`;
+  }).join(''));
   renderPurseAdds();
+  renderRules();
 
   setHTML($('soldLog'), S.sold.length ? S.sold.slice().reverse().map(x => {
     const t = team(x.team) || {name:'?', color:'#888'};
@@ -604,6 +623,24 @@ async function uploadLogo(file) {
     logoMsgText = 'Couldn’t use that logo. ' + (err && err.code === 'permission-denied' ? 'The database refused it: check the Firestore rules.' : (err && err.message) || '');
   }
   render();
+}
+
+/* ---------- squad rules ---------- */
+function renderRules() {
+  const card = $('rulesCard'), host = S.phase === 'setup' ? $('rulesHostSetup') : $('rulesHostAuction');
+  if (card.parentNode !== host) host.appendChild(card);
+  const r = S.rules || {};
+  for (const [id, k] of [['rMin', 'minPlayers'], ['rMinPrice', 'minPrice'], ['rMax', 'maxPlayers']]) {
+    const e = $(id); if (document.activeElement !== e) e.value = r[k] > 0 ? r[k] : '';
+  }
+  const parts = [];
+  if (r.minPlayers > 0 && r.minPrice > 0) {
+    const first = S.purse - (r.minPlayers - 1) * r.minPrice;
+    parts.push(`Each team keeps ${money(r.minPrice)} aside for every player it still needs, up to ${r.minPlayers}. With a ${money(S.purse)} purse, the most a team can bid for its first player is ${money(first)}.`);
+  } else if (r.minPlayers > 0) parts.push('Add the base price to keep aside per player, or the minimum squad rule has no effect.');
+  if (r.maxPlayers > 0) parts.push(`A team that reaches ${r.maxPlayers} players can’t bid any more.`);
+  if (r.minPlayers > 0 && r.maxPlayers > 0 && r.maxPlayers < r.minPlayers) parts.push('The maximum is smaller than the minimum: check the numbers.');
+  $('rulesNote').textContent = parts.join(' ') || 'No squad rules: every team can bid up to its whole purse.';
 }
 
 /* ---------- adding to purses ---------- */
@@ -842,7 +879,9 @@ function renderProj() {
 
   setHTML($('pTeams'), S.teams.map(t => {
     const isLead = c && c.lead === t.id, cnt = S.sold.filter(x => x.team === t.id).length;
-    return `<div class="pt${isLead ? ' lead' : ''}" style="--c:${esc(t.color)}"><div class="tn">${esc(t.name)}</div><div class="tp">${bigAmount(left(t.id), S.unit)}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}</div></div>`;
+    const stopped = S.stopped && S.stopped[t.id], L = limits(t.id), full = L.full;
+    const extra = stopped ? 'Stopped' : full ? 'Squad full' : rulesOn(S.rules) && S.rules.minPlayers > 0 && S.rules.minPrice > 0 ? `max bid ${money(Math.max(0, L.maxBid))}` : '';
+    return `<div class="pt${isLead ? ' lead' : ''}${stopped || full ? ' stopped' : ''}" style="--c:${esc(t.color)}"><div class="tn">${esc(t.name)}</div><div class="tp">${bigAmount(left(t.id), S.unit)}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}${extra ? ` · ${esc(extra)}` : ''}</div></div>`;
   }).join(''));
 }
 
@@ -1007,7 +1046,7 @@ setInterval(() => { if (S && S.phase === 'auction' && !isProj() && S.current && 
 $('bids').addEventListener('click', e => {
   const b = e.target.closest('button[data-team]'); if (!b || b.disabled || !S.current) return;
   const c = S.current, id = b.dataset.team, amt = nextBid();
-  if (c.lead === id || left(id) < amt) return;
+  if (c.lead === id || bidBlock(id, amt)) return;
   c.hist = c.hist || [];
   c.hist.push({lead:c.lead, bid:c.bid, bidAt:c.bidAt ?? null});
   c.lead = id; c.bid = amt; c.bidAt = Date.now();
@@ -1103,6 +1142,19 @@ document.addEventListener('click', e => {
   else { const id = S.logoId; S.logoId = null; logoMsgText = 'Logo removed.'; logoMsgBad = false; commit(); if (id) deleteDoc(doc(db, 'live', id)).catch(() => {}); }
 });
 $('logoFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && S) uploadLogo(f); });
+for (const [id, k] of [['rMin', 'minPlayers'], ['rMinPrice', 'minPrice'], ['rMax', 'maxPlayers']]) {
+  $(id).addEventListener('input', e => {
+    const v = parseInt(e.target.value, 10);
+    S.rules = Object.assign({}, S.rules, {[k]:v > 0 ? v : 0}); commit(true);
+  });
+}
+$('teamTbl').addEventListener('click', e => {
+  const b = e.target.closest('button[data-stop]'); if (!b) return;
+  const id = b.dataset.stop;
+  S.stopped = Object.assign({}, S.stopped, {[id]:!(S.stopped && S.stopped[id])});
+  commit();
+  tip(`${team(id).name} ${S.stopped[id] ? 'can’t bid now. Tap Allow to let them bid again.' : 'can bid again.'}`);
+});
 $('addPurseBtn').addEventListener('click', () => { pfOpen = true; pfError(''); render(); $('pfAmt').focus(); });
 $('pfCancel').addEventListener('click', () => { pfOpen = false; pfError(''); render(); });
 $('purseForm').addEventListener('submit', addToPurse);

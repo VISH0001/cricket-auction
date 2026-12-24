@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo } from './shared.js?v=202612242331';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits } from './shared.js?v=202612242339';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -20,6 +20,8 @@ const team = id => L.teams.find(t => t.id === id);
 const spent = id => L.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
 const left = id => L.purse + ((team(id) || {}).extra || 0) - spent(id);
 const money = n => withUnit(n, L.unit);
+const myLimits = () => squadLimits(L.rules, left(myTeam), L.sold.filter(x => x.team === myTeam).length);
+const minRule = () => L.rules && L.rules.minPlayers > 0 && L.rules.minPrice > 0;
 const nextBid = () => { const c = L.current; return c ? (c.lead ? c.bid + incFor(c.bid, L.incTiers, L.inc) : c.base) : 0; };
 const coolMs = () => Math.max(300, cleanCooldown(L.cooldown ?? DEFAULT_COOLDOWN) * 1000);
 
@@ -65,6 +67,7 @@ function render() {
   $('cTour').textContent = L.name || 'Player auction';
   $('cTeam').textContent = me.name;
   $('cPurse').textContent = money(left(myTeam));
+  $('cMax').textContent = minRule() ? `Max bid ${money(Math.max(0, myLimits().maxBid))}` : '';
   const ex = me.extra || 0;
   if (lastExtra !== null && ex !== lastExtra) toast(`Your purse ${ex > lastExtra ? 'went up' : 'went down'} by ${money(Math.abs(ex - lastExtra))}`, ex > lastExtra);
   lastExtra = ex;
@@ -95,7 +98,10 @@ function render() {
   if (L.phase !== 'auction') { status = 'Bidding opens when the auction starts.'; }
   else if (!c) { lbl = 'WAIT'; status = 'Waiting for the next player'; }
   else if (c.lead === myTeam) { cls = 'lead'; lbl = 'TOP BID'; amt = money(c.bid); status = 'You’re the highest bidder'; }
+  else if (me.stopped) { status = 'The auctioneer has stopped bidding for your team for now'; }
+  else if (myLimits().full) { status = `Your squad is full (${L.rules.maxPlayers} player${L.rules.maxPlayers === 1 ? '' : 's'})`; }
   else if (left(myTeam) < nb) { amt = money(nb); status = `Not enough purse to bid ${money(nb)}`; }
+  else if (nb > myLimits().maxBid) { const m = myLimits(); amt = money(nb); status = `Your max bid is ${money(Math.max(0, m.maxBid))}: keep ${money(m.reserve)} for ${m.need} more player${m.need === 1 ? '' : 's'}`; }
   else if (now < coolUntil) { cls = 'cool'; amt = money(nb); status = pending ? 'Bid sent…' : 'Wait a moment…'; }
   else { cls = 'live'; amt = money(nb); status = `Tap to bid ${money(nb)}`; }
   btn.className = 'bid ' + cls;

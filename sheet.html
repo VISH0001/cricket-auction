@@ -32,9 +32,9 @@ button,input,select{font:inherit;color:inherit}
 .top .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 16px}
 .top h1{font-size:clamp(28px,4vw,40px);font-weight:800}
 .top small{display:block;opacity:.85;font-size:14px}
-.logob{flex:none;width:56px;height:56px;display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:22%;padding:6px}
+.logob{flex:none;width:clamp(72px,10vw,120px);height:clamp(72px,10vw,120px);display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:22%;padding:6px}
 .logob img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
-.ttl{display:flex;align-items:center;gap:12px}
+.ttl{display:flex;align-items:center;gap:16px}
 .liveb{display:flex;align-items:center;gap:8px;font-size:14px;opacity:.9}
 .liveb i{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.7);animation:ping 2s infinite}
 @keyframes ping{70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
@@ -95,12 +95,12 @@ td.pr{font-family:var(--cond);font-size:18px;font-weight:700;text-align:right;wh
 </style>
   <section class="teams">
     <h2>Teams</h2>
-    <div class="tbl"><table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th></tr></thead><tbody id="sTeams"></tbody></table></div>
+    <div class="tbl"><table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th><th class="r hide" id="thMax">Max bid</th></tr></thead><tbody id="sTeams"></tbody></table></div>
   </section>
   <p style="color:var(--mute);font-size:13px;margin:0">This page updates by itself as players are sold. Green rows are sold, red rows are unsold, yellow is on the block now.</p>
 </main>
 </div>
 
-<script type="module" src="sheet.js?v=202612242331"></script>
+<script type="module" src="sheet.js?v=202612242339"></script>
 </body>
 </html>

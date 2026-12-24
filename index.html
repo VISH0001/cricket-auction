@@ -176,12 +176,24 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <p class="err hide" id="setupErr"></p>
   <button class="go" id="startBtn" type="button">Lock teams and start auction</button>
 </div>
+<div id="rulesHostSetup" style="display:contents">
+<div class="card" id="rulesCard">
+  <h2>Squad rules</h2>
+  <p class="note" style="margin:-4px 0 12px">Optional. Leave a box empty to switch that rule off. You can change these during the auction too.</p>
+  <div class="g2">
+    <div><label for="rMin">Minimum players per team</label><input id="rMin" type="number" min="0" inputmode="numeric" placeholder="e.g. 20"></div>
+    <div><label for="rMinPrice">Base price to keep aside per player</label><input id="rMinPrice" type="number" min="0" inputmode="numeric" placeholder="e.g. 1"></div>
+    <div><label for="rMax">Maximum players per team</label><input id="rMax" type="number" min="0" inputmode="numeric" placeholder="e.g. 25"></div>
+  </div>
+  <p class="note" id="rulesNote"></p>
+</div>
+</div>
 <div id="poolHostSetup" style="display:contents">
 <div class="card" id="poolCard">
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612242331" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612242339" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -275,6 +287,11 @@ th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
 th{font-size:13px;color:var(--mute);font-weight:600}
 .r{text-align:right}
 td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.stopb{min-height:34px;padding:0 10px;font-size:13px;color:var(--ball);border-color:var(--ball);background:transparent}
+.stopb.on{background:var(--ball);color:#fff}
+tr.stopped td{opacity:.75}
+.bids button.stopped{background:repeating-linear-gradient(135deg,transparent 0 8px,light-dark(#f1f2f4,#22262e) 8px 16px)}
 .pform{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:grid;gap:6px}
 .pform input[type=number]{max-width:200px}
 .pform fieldset{border:0;padding:0;margin:8px 0 0;display:grid;gap:4px}
@@ -362,7 +379,7 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
   <div style="display:grid;gap:18px">
     <div class="card">
       <h2>Teams</h2>
-      <table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th></tr></thead><tbody id="teamTbl"></tbody></table>
+      <table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th><th class="r"><span class="vh">Bidding</span></th></tr></thead><tbody id="teamTbl"></tbody></table>
       <div class="dec"><button type="button" id="addPurseBtn">Add to purse</button></div>
       <form class="pform hide" id="purseForm">
         <label for="pfAmt">Amount to add</label>
@@ -379,6 +396,7 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
       </form>
       <div class="plog" id="purseLog"></div>
     </div>
+    <div id="rulesHostAuction" style="display:contents"></div>
     <div class="card">
       <h2>Sold players</h2>
       <ul class="log" id="soldLog"></ul>
@@ -409,10 +427,11 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
 <section id="proj" class="hide" aria-label="Projector display">
 <style>
 #proj{position:fixed;inset:0;z-index:10;background:var(--pbg);color:var(--pink);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;color-scheme:dark}
-.pTop{position:relative;display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:1.8vh 2.6vw;background:var(--pbar)}
-.pTop .logob{width:clamp(44px,6.4vh,96px);height:clamp(44px,6.4vh,96px);padding:clamp(4px,.7vh,9px)}
+.pTop{position:relative;display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:1.4vh 2.6vw;background:var(--pbar)}
+.pTop .logob{width:clamp(64px,12vh,170px);height:clamp(64px,12vh,170px);padding:clamp(5px,.9vh,12px)}
+.pTop .ttl{gap:1.4vw}
 .idle .logob{width:clamp(120px,24vh,300px);height:clamp(120px,24vh,300px);padding:clamp(12px,2.4vh,30px);margin-bottom:3vh;animation:pop .6s ease-out}
-.pTop h2{font-size:clamp(22px,3.2vw,60px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pTop h2{font-size:clamp(24px,3.6vw,68px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pStat{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);display:flex;gap:2.4vw;white-space:nowrap}
 .pStat b{color:var(--pstrong)}
 .pStat .pg{opacity:.85}
@@ -447,7 +466,8 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
 .flash .fl2 b{background:var(--c);color:#fff;padding:.05em .4em;border-radius:.25em}
 .pTeams{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:.8vw;padding:1.6vh 1.6vw 2.2vh;background:var(--pteams)}
 .pt{background:var(--pcard);border:1px solid var(--pborder);border-top:.7vh solid var(--c);border-radius:.7vw;padding:1vh .8vw;text-align:center;transition:background .3s}
-.pt.lead{background:var(--c);color:#fff}.pt.lead .tp{color:#fff}
+.pt.lead{background:var(--c);color:#fff}
+.pt.stopped{opacity:.45}.pt.lead .tp{color:#fff}
 .pt .tn{font-family:var(--cond);font-weight:700;font-size:clamp(13px,1.55vw,32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pt .tp{font-family:var(--cond);font-weight:800;font-size:clamp(16px,2.3vw,48px);line-height:1.05;color:var(--pstrong)}
 .pt .tc{font-size:clamp(11px,1.05vw,22px);opacity:.85}
@@ -493,6 +513,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612242331"></script>
+<script type="module" src="app.js?v=202612242339"></script>
 </body>
 </html>
