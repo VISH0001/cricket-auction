@@ -1,7 +1,7 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits } from './shared.js?v=202612250101';
+import { firebaseConfig, themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250104';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -55,7 +55,7 @@ function render() {
 
   // on the block now
   const c = L.current, lt = c && c.lead && team(c.lead);
-  setHTML($('sBlock'), c ? `On the block now: <b>${esc(c.name)}</b>${c.sn ? ` (no. ${esc(c.sn)})` : ''} · ${lt ? `highest bid <b>${esc(money(c.bid))}</b> by ${esc(lt.name)}` : `opening at ${esc(money(c.base))}`}` : '');
+  setHTML($('sBlock'), c ? `On the block now: <b>${esc(c.name)}</b>${c.sn ? ` (no. ${esc(c.sn)})` : ''} · ${lt ? `highest bid <b>${esc(money(c.bid))}</b> by ${esc(lt.name)}` : `base price ${esc(money(c.base))}`}` : '');
   $('sBlock').classList.toggle('hide', !c);
 
   const all = rows();
@@ -105,10 +105,25 @@ $('sSearch').addEventListener('input', e => { query = e.target.value; render(); 
 
 if (!id) showMsg('This link is incomplete. Ask the auctioneer for the live sheet link.');
 else {
-  onSnapshot(doc(db, 'live', id), s => {
-    if (!s.exists()) return showMsg('This sheet isn’t available any more. Ask the auctioneer for a new link.');
-    L = s.data(); lastAt = Date.now(); render();
-  }, err => { console.error(err); showMsg('Couldn’t load the sheet. Check your internet and reload the page.'); });
+  // The sheet reads live/<id>_board, which changes only when a player comes up, is sold or goes unsold.
+  // (If the control panel hasn't written it yet, it falls back to the full live copy.)
+  let full = null;
+  const fail = err => { console.error(err); showMsg('Couldn’t load the sheet. Check your internet and reload the page.'); };
+  const useFull = on => {
+    if (on && !full) full = onSnapshot(doc(db, 'live', id), s => {
+      if (!s.exists()) return showMsg('This sheet isn’t available any more. Ask the auctioneer for a new link.');
+      L = s.data(); lastAt = Date.now(); render();
+    }, fail);
+    if (!on && full) { full(); full = null; }
+  };
+  whileVisible(() => {
+    const stop = onSnapshot(doc(db, 'live', id + '_board'), s => {
+      if (!s.exists()) return useFull(true);
+      useFull(false);
+      L = s.data(); lastAt = Date.now(); render();
+    }, fail);
+    return () => { stop(); useFull(false); };
+  });
   onSnapshot(doc(db, 'live', id + '_pool'), s => { P = s.exists() ? (s.data().players || []) : []; render(); },
     err => { console.error(err); P = []; render(); });
 }

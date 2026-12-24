@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits } from './shared.js?v=202612250101';
+import { firebaseConfig, themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250104';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -191,11 +191,11 @@ else {
     if (!snap.exists()) return showMsg('This bid link is no longer active. Ask the auctioneer for a new one.');
     ({liveId, team:myTeam} = snap.data());
     $('sheetLink').href = 'sheet.html#' + encodeURIComponent(liveId);
-    onSnapshot(doc(db, 'live', liveId), s => {
+    whileVisible(() => onSnapshot(doc(db, 'live', liveId), s => {
       if (!s.exists()) return showMsg('This auction isn’t running any more.');
       L = s.data();
       render();
-    }, err => { console.error(err); showMsg('Lost the connection to the auction. Check your internet and reload the page.'); });
+    }, err => { console.error(err); showMsg('Lost the connection to the auction. Check your internet and reload the page.'); }));
   }).catch(err => {
     console.error(err);
     showMsg(err && err.code === 'permission-denied'

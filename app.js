@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250101';
-import { readPlayersFile } from './players.js?v=202612250101';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250104';
+import { readPlayersFile } from './players.js?v=202612250104';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 1:01 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 1:04 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -160,9 +160,19 @@ function saveLive(st) {
     // the players list goes in its own document, written only when it changes (it's the big part)
     const pool = poolData(st), key = st.liveId + JSON.stringify(pool);
     if (key !== poolSaved) { poolSaved = key; setDoc(doc(db, 'live', st.liveId + '_pool'), {v:1, owner:user.uid, players:pool}).catch(showErr); }
+    // the live sheet reads this smaller copy, which changes only when a player comes up, is sold or goes unsold
+    // (not on every bid), so people watching the sheet don't cost a read per bid
+    const board = boardData(st), bkey = st.liveId + JSON.stringify(board);
+    if (bkey !== boardSaved) { boardSaved = bkey; setDoc(doc(db, 'live', st.liveId + '_board'), board).catch(showErr); }
   }
 }
-let poolSaved = '';
+let poolSaved = '', boardSaved = '';
+function boardData(st) {
+  const L = liveData(st), c = st.current;
+  return {v:1, owner:L.owner, logoId:L.logoId, name:L.name, theme:L.theme, themeCustom:L.themeCustom, unit:L.unit, purse:L.purse, phase:L.phase,
+    rules:L.rules, teams:L.teams, sold:L.sold, unsold:L.unsold,
+    current:c ? {pid:c.pid || null, sn:c.sn || null, name:c.name, base:c.base} : null};
+}
 const poolData = st => (st.pool || []).map((p, i) => ({id:p.id, sn:p.sn || i + 1, name:p.name, role:p.role || '', details:p.details || '', unavail:p.unavail || ''}));
 // What the captains' bid pages can see: a copy of the auction without the links or bid history.
 function liveData(st) {
@@ -204,7 +214,7 @@ async function createLinks(replace) {
 const allTokens = st => Object.values(st.links || {}).concat(st.auctLink ? [st.auctLink] : []);
 function revokeLinks(st) {
   for (const tok of allTokens(st)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
-  if (st.liveId) { deleteDoc(doc(db, 'live', st.liveId)).catch(() => {}); deleteDoc(doc(db, 'live', st.liveId + '_pool')).catch(() => {}); }
+  if (st.liveId) for (const sfx of ['', '_pool', '_board']) deleteDoc(doc(db, 'live', st.liveId + sfx)).catch(() => {});
 }
 // The live players sheet (sheet.html#<liveId>): view-only, for captains and anyone else following the auction.
 const sheetUrl = id => new URL('sheet.html#' + id, location.href.split(/[?#]/)[0]).href;
@@ -319,7 +329,25 @@ function route() {
 function setHTML(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } }
 const show = (id, on) => $(id).classList.toggle('hide', !on);
 
+// My auctions (and the saved copies) are watched only when needed: on the list, and in setup for the
+// "Reset by mistake?" box. During an auction every bid saves the auction, and watching the whole list
+// would cost an extra read per bid.
+let listFor = null;
+function syncListListener() {
+  const want = user && !(aid && S && S.phase === 'auction') ? user.uid : null;
+  if (want === listFor) return;
+  if (listUnsub) listUnsub();
+  listUnsub = null; listFor = want;
+  if (!want) return;
+  listUnsub = onSnapshot(collection(db, 'users', want, 'auctions'), qs => {
+    auctions = qs.docs.map(d => Object.assign({id:d.id}, d.data())).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    listLoaded = true;
+    tidyBackups();
+    render();
+  }, showErr);
+}
 function render() {
+  syncListListener();
   syncBidListener();
   syncLogo();
   applyTheme(S && S.theme ? S.theme : savedTheme(), S ? S.themeCustom : savedCustom());
@@ -768,7 +796,7 @@ async function restoreBackup(b) {
   if (now) saveBackup(now, id);
   try {
     await setDoc(auctionRef(id), data);
-    poolSaved = null; saveLive(data); // captain pages and the live sheet show the restored auction straight away
+    poolSaved = null; boardSaved = null; saveLive(data); // captain pages and the live sheet show the restored auction straight away
     // links made after the reset stop; the captains' original links work again
     if (orig) for (const tok of allTokens(orig)) if (!keepTok.has(tok)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
     if (data.liveId) await Promise.all((data.teams || []).filter(t => links[t.id]).map(t => setDoc(doc(db, 'capLinks', links[t.id]), {liveId:data.liveId, team:t.id, owner:user.uid}))
@@ -1600,15 +1628,7 @@ onAuthStateChanged(auth, u => {
   window.__appReady = true;
   user = u || null;
   if (listUnsub) listUnsub();
-  listUnsub = null; auctions = []; listLoaded = false;
-  if (user) {
-    listUnsub = onSnapshot(collection(db, 'users', user.uid, 'auctions'), qs => {
-      auctions = qs.docs.map(d => Object.assign({id:d.id}, d.data())).sort((a, b) => (b.updated || 0) - (a.updated || 0));
-      listLoaded = true;
-      tidyBackups();
-      render();
-    }, showErr);
-  }
+  listUnsub = null; listFor = null; auctions = []; listLoaded = false;
   aid = undefined; // force the open auction to re-subscribe for this account
   route();
 });

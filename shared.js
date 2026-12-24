@@ -189,3 +189,15 @@ export function watchPhotos() {
   }, true);
 }
 export const initials = name => String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+
+// Keep a live (Firestore) listener only while the page is on screen. After a while in the background
+// (phone locked, other app or tab) it stops, and it starts again with fresh data when the page is back.
+// Each update to an open page counts as a database read, so this saves reads on phones in pockets.
+export function whileVisible(start, graceMs = 20000) {
+  let stop = start(), timer = null;
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(timer);
+    if (document.hidden) timer = setTimeout(() => { if (stop) { stop(); stop = null; } }, graceMs);
+    else if (!stop) stop = start();
+  });
+}
