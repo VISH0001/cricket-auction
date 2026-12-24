@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials } from './shared.js?v=202612242255';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh } from './shared.js?v=202612242305';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -160,6 +160,10 @@ async function placeBid() {
   }
 }
 $('bidBtn').addEventListener('click', placeBid);
+// a new version was published: reload, but only between players so no bid is interrupted
+let reloadWhenFree = null;
+watchVersion(new URL(import.meta.url).searchParams.get('v'), v => { reloadWhenFree = v; if (!L || !L.current) reloadFresh(v); });
+setInterval(() => { if (reloadWhenFree && (!L || !L.current) && !pending) reloadFresh(reloadWhenFree); }, 2000);
 watchPhotos();
 $('moreBtn').addEventListener('click', () => $('squad').scrollIntoView({behavior:'smooth'}));
 $('topBtn').addEventListener('click', () => scrollTo({top:0, behavior:'smooth'}));

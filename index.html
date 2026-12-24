@@ -65,6 +65,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 </div></header>
 
 <main>
+<div id="updBar" class="tip hide" role="status" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between"><span>A new version of the app is ready. Reload to get it. Your auction is saved.</span><button type="button" id="updBtn" class="go" style="font-size:16px">Reload now</button></div>
 <div id="tip" class="tip hide" role="status"></div>
 
 <section id="loadingView"><p class="note" id="loadingText" style="text-align:center;margin-top:10vh">Loading…</p></section>
@@ -174,7 +175,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612242255" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612242305" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -257,6 +258,7 @@ img.broken{visibility:hidden}
 .pv #pgSeg button{padding:0 6px}
 .dec .sold{background:var(--ball);color:#fff;border-color:var(--ball);font-size:18px;padding:0 30px;min-width:170px;font-variant-numeric:tabular-nums}
 .dec .sold:disabled{opacity:.55}
+.acts1{margin:4px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
 th{font-size:13px;color:var(--mute);font-weight:600}
@@ -308,7 +310,16 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
       <div><label for="pBase">Base price</label><input id="pBase" type="number" min="0" inputmode="numeric"></div>
       <button class="bring" id="bringBtn" type="submit">Bring to auction</button>
     </form>
+    <div class="dec acts1">
+      <button class="sold" id="soldBtn" type="button">SOLD</button>
+      <button id="unsoldBtn" type="button">Unsold</button>
+      <button id="undoBidBtn" type="button">Undo last bid</button>
+      <button id="undoSaleBtn" type="button">Undo last sold/unsold</button>
+      <button id="pullBtn" type="button">Take off the block</button>
+    </div>
     <div class="live" id="live"><div id="liveP"></div><div id="liveB"></div></div>
+    <p class="note" style="margin:14px 0 0">Tap a team to place its next bid.</p>
+    <div class="bids" id="bids"></div>
     <div class="incs">
       <label>Bid increments</label>
       <div id="incRows"></div>
@@ -317,14 +328,6 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
       <p class="note" id="incNote"></p>
     </div>
     <div class="incrow" style="margin-top:8px"><label for="swIn">Wait before SOLD</label><input id="swIn" type="number" min="0" max="60" step="0.1" inputmode="decimal"><span class="note" style="margin:0">seconds after the latest bid, so other teams can respond</span></div>
-    <p class="note" style="margin:14px 0 0">Tap a team to place its next bid.</p>
-    <div class="bids" id="bids"></div>
-    <div class="dec">
-      <button class="sold" id="soldBtn" type="button">SOLD</button>
-      <button id="unsoldBtn" type="button">Unsold</button>
-      <button id="undoBidBtn" type="button">Undo last bid</button>
-      <button id="pullBtn" type="button">Take off the block</button>
-    </div>
     <div class="pv">
       <label>Projector shows</label>
       <div class="seg" id="pvSeg"><button type="button" data-pv="auto">Auto</button><button type="button" data-pv="squads">Squads</button><button type="button" data-pv="live">Bidding</button></div>
@@ -368,7 +371,6 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
     <div class="card">
       <h2>Sold players</h2>
       <ul class="log" id="soldLog"></ul>
-      <div class="dec"><button id="undoSaleBtn" type="button">Undo last sale</button></div>
     </div>
     <div class="card">
       <h2>Unsold</h2>
@@ -474,6 +476,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612242255"></script>
+<script type="module" src="app.js?v=202612242305"></script>
 </body>
 </html>

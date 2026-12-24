@@ -48,6 +48,32 @@ export const cleanCooldown = v => {
   return Number.isFinite(n) && n >= 0 && n <= 30 ? n : DEFAULT_COOLDOWN;
 };
 
+// New versions: each page knows its own version (the ?v= on its script) and checks version.json every minute.
+export function watchVersion(mine, onNew, everyMs = 60000) {
+  if (!mine || !/^\d+$/.test(mine)) return;
+  let told = false;
+  const check = async () => {
+    if (told) return;
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'});
+      if (!r.ok) return;
+      const { v } = await r.json();
+      if (!v || v === mine) return;
+      let tried = null; try { tried = sessionStorage.getItem('reloadedFor'); } catch (e) {}
+      if (tried === v) return; // already reloaded once for this version: don't loop
+      told = true; onNew(v);
+    } catch (e) {}
+  };
+  setTimeout(check, 8000); setInterval(check, everyMs);
+}
+
+// Reload with a fresh copy of the page (a new address, so no stored copy is used).
+export function reloadFresh(v) {
+  try { sessionStorage.setItem('reloadedFor', v); } catch (e) {}
+  const u = new URL(location.href); u.searchParams.set('r', v);
+  location.replace(u.href);
+}
+
 // Photos: a Google Drive share link becomes an image address a page can show.
 // (The photo must be shared in Drive as "Anyone with the link".)
 export function driveId(link) {

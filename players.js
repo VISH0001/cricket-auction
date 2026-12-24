@@ -120,7 +120,7 @@ const tags = (node, name) => [...node.getElementsByTagNameNS('*', name)];
 const colIndex = ref => { let n = 0; for (const ch of ref.replace(/\d+$/, '').toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
 
 async function readXlsx(buf) {
-  const files = await unzip(buf, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml|worksheets\/_rels\/[^/]+\.rels)$/.test(n));
+  const files = await unzip(buf, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|styles\.xml|worksheets\/[^/]+\.xml|worksheets\/_rels\/[^/]+\.rels)$/.test(n));
   const xml = name => files[name] ? new DOMParser().parseFromString(new TextDecoder().decode(files[name]), 'application/xml') : null;
   const wb = xml('xl/workbook.xml'), rels = xml('xl/_rels/workbook.xml.rels');
   if (!wb || !rels) throw new Error('This doesn’t look like an Excel (.xlsx) file. Save it as Excel Workbook (.xlsx) or CSV and try again.');
@@ -130,6 +130,24 @@ async function readXlsx(buf) {
   if (sst) for (const si of tags(sst, 'si')) {
     strings.push(tags(si, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join(''));
   }
+
+  // cells Excel stores as dates (e.g. "12 Jan" typed into a cell): which cell styles are date formats
+  const dateStyle = [];
+  const styles = xml('xl/styles.xml');
+  if (styles) {
+    const custom = {};
+    for (const f of tags(styles, 'numFmt')) custom[f.getAttribute('numFmtId')] = f.getAttribute('formatCode') || '';
+    const xfs = tags(styles, 'cellXfs')[0];
+    if (xfs) [...xfs.children].filter(x => x.localName === 'xf').forEach((x, i) => {
+      const id = +x.getAttribute('numFmtId'), code = custom[id];
+      const plain = String(code || '').replace(/"[^"]*"|\[[^\]]*\]|\\./g, '');
+      const isDate = code ? /[dy]|m{3,}/i.test(plain) && !/^[hms:.\s0]+$/i.test(plain) : (id >= 14 && id <= 17) || id === 22 || (id >= 27 && id <= 36) || (id >= 50 && id <= 58);
+      if (isDate) dateStyle[i] = {year:code ? /y/i.test(plain) : id !== 16};
+    });
+  }
+  const wbPr = tags(wb, 'workbookPr')[0];
+  const epoch = wbPr && /^(1|true)$/.test(wbPr.getAttribute('date1904') || '') ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
+  const asDate = (serial, year) => new Date(epoch + Math.round(serial * 86400000)).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:year ? 'numeric' : undefined, timeZone:'UTC'});
 
   // use the sheet called "Players" if there is one, otherwise the first sheet
   const sheets = tags(wb, 'sheet').map(s => ({name:s.getAttribute('name') || '', rid:relId(s)}));
@@ -161,7 +179,11 @@ async function readXlsx(buf) {
       let val = '';
       if (t === 's') val = strings[+(v && v.textContent)] ?? '';
       else if (t === 'inlineStr') val = tags(c, 't').map(x => x.textContent).join('');
-      else if (v) val = v.textContent;
+      else if (v) {
+        val = v.textContent;
+        const ds = dateStyle[+(c.getAttribute('s') || 0)];
+        if (ds && (!t || t === 'n') && val !== '' && isFinite(val)) val = asDate(+val, ds.year);
+      }
       cells[i] = val;
       if (ref && links[ref]) cells.links[i] = links[ref];
     }

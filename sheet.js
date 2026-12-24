@@ -1,7 +1,7 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, esc, fmt } from './shared.js?v=202612242255';
+import { firebaseConfig, THEMES, esc, fmt, watchVersion, reloadFresh } from './shared.js?v=202612242305';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -97,3 +97,4 @@ else {
     err => { console.error(err); P = []; render(); });
 }
 addEventListener('hashchange', () => location.reload());
+watchVersion(new URL(import.meta.url).searchParams.get('v'), v => reloadFresh(v));

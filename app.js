@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials } from './shared.js?v=202612242255';
-import { readPlayersFile } from './players.js?v=202612242255';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh } from './shared.js?v=202612242305';
+import { readPlayersFile } from './players.js?v=202612242305';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '24 Dec, 10:55 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '24 Dec, 11:05 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -401,7 +401,9 @@ function renderAuction() {
   $('unsoldBtn').disabled = !c || !!c.lead;
   $('undoBidBtn').disabled = !(c && c.hist && c.hist.length);
   $('pullBtn').disabled = !c;
-  $('undoSaleBtn').disabled = !S.sold.length || !!c;
+  const ld = lastDecision();
+  $('undoSaleBtn').disabled = !ld || !!c;
+  $('undoSaleBtn').title = ld ? `Puts ${ld.x.name} (${ld.k === 'sold' ? 'sold' : 'unsold'}) back on the block` : '';
   const pv = S.pview || 'auto';
   document.querySelectorAll('#pvSeg button').forEach(b => b.classList.toggle('on', b.dataset.pv === pv));
   $('pvNote').textContent = PV_NOTES[pv];
@@ -554,6 +556,8 @@ async function importPlayers(file) {
       return Object.assign({id:ids && ids.length ? ids.shift() : randToken().slice(0, 10)}, p);
     });
     const withPhoto = list.filter(p => p.photo).length;
+    const c = S.current, fresh = c && c.pid && S.pool.find(p => p.id === c.pid);
+    if (fresh) Object.assign(c, {sn:snOf(fresh), name:fresh.name, role:fresh.role || '', details:fresh.details || '', unavail:fresh.unavail || '', photo:fresh.photo || ''});
     commit();
     poolMessage(`Loaded ${list.length} players from ${file.name}${withPhoto ? `, ${withPhoto} with photos` : ''}.`, 'good');
   } catch (err) {
@@ -989,7 +993,8 @@ $('soldBtn').addEventListener('click', () => {
 });
 $('unsoldBtn').addEventListener('click', () => {
   const c = S.current; if (!c || c.lead) return;
-  if (!c.pid || !S.unsold.some(x => x.pid === c.pid)) S.unsold.push({name:c.name, role:c.role, base:c.base, pid:c.pid || null});
+  if (c.pid) S.unsold = S.unsold.filter(x => x.pid !== c.pid); // unsold again: one entry, now the latest
+  S.unsold.push({name:c.name, role:c.role, base:c.base, pid:c.pid || null, t:Date.now()});
   S.flash = {k:'unsold', name:c.name, t:Date.now()};
   S.current = null; commit();
 });
@@ -998,11 +1003,25 @@ $('pullBtn').addEventListener('click', () => {
   if (!c.pid) { draft.name = c.name; draft.role = c.role; draft.base = String(c.base); } // a listed player just goes back to the list
   S.current = null; S.flash = null; commit();
 });
+// The most recent SOLD or Unsold decision (whichever came last).
+function lastDecision() {
+  const s = S.sold[S.sold.length - 1], u = S.unsold[S.unsold.length - 1];
+  if (s && (!u || (s.t || 0) >= (u.t || 0))) return {k:'sold', x:s};
+  return u ? {k:'unsold', x:u} : null;
+}
 $('undoSaleBtn').addEventListener('click', () => {
-  if (S.current || !S.sold.length) return;
+  const ld = lastDecision();
+  if (S.current || !ld) return;
+  if (ld.k === 'unsold') { // back on the block with no bids, as before it went unsold
+    const x = S.unsold.pop(), p = x.pid && (S.pool || []).find(q => q.id === x.pid);
+    S.current = {k:randToken().slice(0, 12), pid:x.pid || null, sn:p ? snOf(p) : null, name:x.name, role:x.role || '', details:p ? p.details : '', unavail:p ? p.unavail : '', photo:p ? p.photo : '', base:x.base, bid:null, lead:null, hist:[]};
+    S.flash = null; commit();
+    tip(`${x.name} is back on the block (no longer unsold), opening at ${money(x.base)}.`);
+    return;
+  }
   const x = S.sold.pop();
   const p = x.pid && (S.pool || []).find(q => q.id === x.pid);
-  S.current = {k:randToken().slice(0, 12), pid:x.pid || null, name:x.name, role:x.role, details:p ? p.details : '', unavail:p ? p.unavail : '', photo:p ? p.photo : '', base:x.base, bid:x.price, lead:x.team, bidAt:Date.now(), hist:[]};
+  S.current = {k:randToken().slice(0, 12), pid:x.pid || null, sn:p ? snOf(p) : null, name:x.name, role:x.role, details:p ? p.details : '', unavail:p ? p.unavail : '', photo:p ? p.photo : '', base:x.base, bid:x.price, lead:x.team, bidAt:Date.now(), hist:[]};
   S.flash = null; commit();
   tip(`${x.name} is back on the block at ${money(x.price)}. Sell again, or take them off the block.`);
 });
@@ -1147,6 +1166,14 @@ setInterval(() => { if (isProj() && S) renderProj(); }, 1000); // clears the SOL
 
 /* ---------- start ---------- */
 document.getElementById('appVer').textContent = 'App version ' + APP_VERSION;
+// a new version was published: the projector reloads by itself; the control panel offers a button
+let newVer = null;
+watchVersion(new URL(import.meta.url).searchParams.get('v'), v => {
+  newVer = v;
+  if (isProj()) { reloadFresh(v); return; }
+  show('updBar', true);
+});
+$('updBtn').addEventListener('click', () => reloadFresh(newVer));
 onAuthStateChanged(auth, u => {
   window.__appReady = true;
   user = u || null;
