@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh } from './shared.js?v=202612242305';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount } from './shared.js?v=202612242310';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -19,7 +19,7 @@ let flashKey = null, flashAt = 0, lastExtra = null;
 const team = id => L.teams.find(t => t.id === id);
 const spent = id => L.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
 const left = id => L.purse + ((team(id) || {}).extra || 0) - spent(id);
-const money = n => `${fmt(n)} ${L.unit || ''}`.trim();
+const money = n => withUnit(n, L.unit);
 const nextBid = () => { const c = L.current; return c ? (c.lead ? c.bid + incFor(c.bid, L.incTiers, L.inc) : c.base) : 0; };
 const coolMs = () => Math.max(300, cleanCooldown(L.cooldown ?? DEFAULT_COOLDOWN) * 1000);
 
@@ -76,7 +76,7 @@ function render() {
       ${un ? `<div class="un">${esc(un)}</div>` : ''}
       ${c.role ? `<span class="role">${esc(c.role)}</span>` : ''}<span class="base">Base price ${esc(money(c.base))}</span>`;
     setBlock(c.photo ? `<div class="pl"><span class="cph" data-i="${esc(initials(c.name))}">${photoTag(c.photo, 'ph', c.name, 400)}</span><div>${head}</div></div>` : head,
-      `<div class="cur"><div><div class="lab">${lt ? 'Current bid' : 'Opening bid'}</div><div class="amt">${esc(fmt(lt ? c.bid : c.base))}<small>${esc(L.unit || '')}</small></div></div>
+      `<div class="cur"><div><div class="lab">${lt ? 'Current bid' : 'Opening bid'}</div><div class="amt">${bigAmount(lt ? c.bid : c.base, L.unit, 'u')}</div></div>
       ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${c.lead === myTeam ? 'Your team' : esc(lt.name)}</div>` : '<div class="who none">No bids yet</div>'}</div>`);
   }
 
@@ -101,12 +101,12 @@ function render() {
 function renderSquad() {
   const mine = L.sold.filter(x => x.team === myTeam);
   $('sCount').textContent = mine.length;
-  $('sSpent').textContent = fmt(spent(myTeam));
-  $('sLeft').textContent = fmt(left(myTeam));
+  $('sSpent').textContent = money(spent(myTeam));
+  $('sLeft').textContent = money(left(myTeam));
   $('sList').innerHTML = mine.length
     ? mine.map(x => `<li><span>${esc(x.name)}${x.role ? `<em>${esc(ROLE_SHORT[x.role] || x.role)}</em>` : ''}</span><b>${esc(money(x.price))}</b></li>`).join('')
     : '<li class="empty">No players bought yet.</li>';
-  $('sTeams').innerHTML = L.teams.map(t => `<tr class="${t.id === myTeam ? 'me' : ''}"><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${L.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(left(t.id))}</td></tr>`).join('');
+  $('sTeams').innerHTML = L.teams.map(t => `<tr class="${t.id === myTeam ? 'me' : ''}"><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${L.sold.filter(x => x.team === t.id).length}</td><td class="r">${esc(money(left(t.id)))}</td></tr>`).join('');
 }
 
 // Tell the captain what happened to the bid they sent.

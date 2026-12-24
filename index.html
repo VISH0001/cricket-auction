@@ -175,7 +175,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612242305" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612242310" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -219,6 +219,7 @@ img.broken{visibility:hidden}
 .live .meta{opacity:.85;font-size:15px}
 .live .amt{font-family:var(--cond);font-size:46px;font-weight:800;line-height:1;text-align:right}
 .live .lw{text-align:right;font-weight:600}
+.live .amt .u{font-size:.45em;opacity:.85;margin-left:4px}.live .amt .u.pre{margin:0 3px 0 0}
 #liveB:empty{display:none}
 .incrow{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
 .incs{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
@@ -417,6 +418,8 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
 .bidbox .lab{font-size:clamp(14px,1.7vw,30px);opacity:.85}
 .bidbox .amt{font-family:var(--cond);font-weight:800;font-size:clamp(52px,9.5vw,200px);line-height:1;color:var(--pstrong);animation:pop .35s ease-out}
 .bidbox .unit{font-size:.35em;opacity:.8;margin-left:.15em}
+.bidbox .unit.pre,.pt .tp .unit.pre{margin:0 .1em 0 0}
+.pt .tp .unit{font-size:.5em;opacity:.8;margin-left:.15em}
 .who{margin-top:1.6vh;font-family:var(--cond);font-weight:700;font-size:clamp(22px,3.2vw,60px);line-height:1.1;padding:.15em .6em;border-radius:.3em;display:inline-block;background:var(--c,transparent)}
 .who.wait{font-family:Barlow,system-ui,sans-serif;font-weight:500;font-size:clamp(16px,2vw,36px);opacity:.85}
 .idle{text-align:center}
@@ -476,6 +479,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612242305"></script>
+<script type="module" src="app.js?v=202612242310"></script>
 </body>
 </html>

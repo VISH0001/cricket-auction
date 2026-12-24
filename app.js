@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh } from './shared.js?v=202612242305';
-import { readPlayersFile } from './players.js?v=202612242305';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount } from './shared.js?v=202612242310';
+import { readPlayersFile } from './players.js?v=202612242310';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '24 Dec, 11:05 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '24 Dec, 11:10 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -93,7 +93,7 @@ const spent = id => S.sold.filter(x => x.team === id).reduce((a, x) => a + x.pri
 const added = (id, adds = S.purseAdds) => (adds || []).reduce((a, x) => a + (x.all || (x.teams || []).includes(id) ? x.amt : 0), 0);
 const left = id => S.purse + added(id) - spent(id);
 const nextBid = () => S.current ? (S.current.lead ? S.current.bid + incFor(S.current.bid, S.incTiers, S.inc) : S.current.base) : 0;
-const money = n => fmt(n) + ' ' + S.unit;
+const money = n => withUnit(n, S.unit);
 const auctionRef = id => doc(db, 'users', user.uid, 'auctions', id);
 
 /* ---------- messages ---------- */
@@ -383,7 +383,7 @@ function renderAuction() {
   else {
     const lt = c.lead && team(c.lead);
     live = `<div class="lp">${c.photo ? `<span class="lph" data-i="${esc(initials(c.name))}">${photoTag(c.photo, 'ph', c.name, 200)}</span>` : ''}<div><div class="pn">${esc(c.name)}</div>${c.details ? `<div class="meta">${esc(c.details)}</div>` : ''}${c.unavail ? `<div class="meta un">${esc(unavailText(c.unavail))}</div>` : ''}<div class="meta">${c.role ? esc(c.role) + ' · ' : ''}Base ${esc(money(c.base))}</div></div></div>`;
-    liveBid = `<div class="amt">${esc(fmt(lt ? c.bid : c.base))}</div><div class="lw">${lt ? 'Highest: ' + esc(lt.name) : 'No bids yet'}</div>`;
+    liveBid = `<div class="amt">${bigAmount(lt ? c.bid : c.base, S.unit, 'u')}</div><div class="lw">${lt ? 'Highest: ' + esc(lt.name) : 'No bids yet'}</div>`;
   }
   setHTML($('liveP'), live); setHTML($('liveB'), liveBid);
   renderPick();
@@ -392,7 +392,7 @@ function renderAuction() {
   setHTML($('bids'), S.teams.map(t => {
     const isLead = c && c.lead === t.id, l = left(t.id);
     const dis = !c || isLead || l < nb;
-    const sub = !c ? `Purse ${fmt(l)}` : isLead ? `Leading at ${fmt(c.bid)}` : l < nb ? `Can't afford (${fmt(l)} left)` : `Bid ${fmt(nb)} · ${fmt(l)} left`;
+    const sub = esc(!c ? `Purse ${money(l)}` : isLead ? `Leading at ${money(c.bid)}` : l < nb ? `Can't afford (${money(l)} left)` : `Bid ${money(nb)} · ${money(l)} left`);
     return `<button type="button" data-team="${esc(t.id)}" style="--c:${esc(t.color)}" class="${isLead ? 'lead' : ''}" ${dis ? 'disabled' : ''}>${esc(t.name)}<small>${sub}</small></button>`;
   }).join(''));
 
@@ -413,14 +413,14 @@ function renderAuction() {
   const ps = $('pgSec'); if (document.activeElement !== ps) ps.value = sec;
   renderLinks();
 
-  setHTML($('teamTbl'), S.teams.map(t => { const ex = added(t.id); return `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(spent(t.id))}</td><td class="r"><b>${fmt(left(t.id))}</b>${ex ? `<small class="ex">${ex > 0 ? '+' : '−'}${fmt(Math.abs(ex))} added</small>` : ''}</td></tr>`; }).join(''));
+  setHTML($('teamTbl'), S.teams.map(t => { const ex = added(t.id); return `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${esc(money(spent(t.id)))}</td><td class="r"><b>${esc(money(left(t.id)))}</b>${ex ? `<small class="ex">${ex > 0 ? '+' : '−'}${esc(money(Math.abs(ex)))} added</small>` : ''}</td></tr>`; }).join(''));
   renderPurseAdds();
 
   setHTML($('soldLog'), S.sold.length ? S.sold.slice().reverse().map(x => {
     const t = team(x.team) || {name:'?', color:'#888'};
     return `<li><span><span class="dot" style="--c:${esc(t.color)}"></span>${esc(x.name)} → ${esc(t.name)}</span><span>${esc(money(x.price))}</span></li>`;
   }).join('') : '<li class="empty">Nobody sold yet.</li>');
-  setHTML($('unsoldLog'), S.unsold.length ? S.unsold.slice().reverse().map(x => `<li><span>${esc(x.name)}${x.role ? ' · ' + esc(x.role) : ''}</span><span>Base ${esc(fmt(x.base))}</span></li>`).join('') : '<li class="empty">No unsold players.</li>');
+  setHTML($('unsoldLog'), S.unsold.length ? S.unsold.slice().reverse().map(x => `<li><span>${esc(x.name)}${x.role ? ' · ' + esc(x.role) : ''}</span><span>Base ${esc(money(x.base))}</span></li>`).join('') : '<li class="empty">No unsold players.</li>');
 }
 
 // Bid increment ranges: "up to X → +Y" rows, then a flat increment above the last range.
@@ -449,7 +449,7 @@ function renderIncs() {
 
 function renderLinks() {
   setHTML($('bidAct'), !S.links ? '' : bidLog.length
-    ? '<b>Bid activity</b>' + bidLog.map(x => `<div class="${x.result === 'accepted' ? 'ok' : 'no'}">${new Date(x.at).toLocaleTimeString('en-IN')} · ${x.who ? `${esc(x.who)} ${esc(fmt(x.amt))} · ` : ''}${esc(x.result)}</div>`).join('')
+    ? '<b>Bid activity</b>' + bidLog.map(x => `<div class="${x.result === 'accepted' ? 'ok' : 'no'}">${new Date(x.at).toLocaleTimeString('en-IN')} · ${x.who ? `${esc(x.who)} ${esc(money(x.amt))} · ` : ''}${esc(x.result)}</div>`).join('')
     : '<b>Bid activity</b><div>No bids from captains yet. Each bid will show here, with whether it was accepted.</div>');
   const cd = $('cdIn'); if (document.activeElement !== cd) cd.value = cleanCooldown(S.cooldown ?? DEFAULT_COOLDOWN).toFixed(1);
   const links = S.links || {}, has = S.teams.some(t => links[t.id]);
@@ -533,7 +533,7 @@ function renderPool() {
   const q = norm(poolQuery);
   setHTML($('poolList'), pool.map((p, i) => [p, st[i]]).filter(([p]) => !q || norm(p.name + ' ' + p.details + ' ' + p.role).includes(q) || String(snOf(p)) === q).map(([p, s]) => {
     const tm = s.k === 'sold' && team(s.team);
-    const tag = s.k === 'sold' ? `<span class="tag" style="--c:${esc(tm ? tm.color : '#888')}">${esc(tm ? tm.name : 'Sold')} · ${esc(fmt(s.price))}</span>`
+    const tag = s.k === 'sold' ? `<span class="tag" style="--c:${esc(tm ? tm.color : '#888')}">${esc(tm ? tm.name : 'Sold')} · ${esc(money(s.price))}</span>`
       : s.k === 'block' ? '<span class="tag on">On the block</span>'
       : `${s.k === 'unsold' ? '<span class="tag">Unsold</span>' : ''}<button type="button" data-bring="${esc(p.id)}" ${S.phase !== 'auction' || S.current ? 'disabled' : ''}>Bring</button>`;
     return `<li><span class="sn">${snOf(p)}</span><span class="av" style="--c:${p.photo ? 'var(--field)' : 'var(--mute)'}">${esc(initials(p.name))}</span><div><b>${esc(p.name)}${p.role ? ` <em>${esc(p.role)}</em>` : ''}</b>${p.details ? `<small>${esc(p.details)}</small>` : ''}${p.unavail ? `<small class="un">${esc(unavailText(p.unavail))}</small>` : ''}</div>${tag}</li>`;
@@ -578,7 +578,7 @@ function renderPurseAdds() {
   const adds = (S.purseAdds || []).slice().reverse();
   setHTML($('purseLog'), adds.length ? '<b>Purse changes</b>' + adds.map((x, i) => {
     const who = x.all ? 'all teams' : x.teams.map(id => team(id)?.name || '?').join(', ');
-    return `<div class="pl"><span>${x.amt > 0 ? '+' : '−'}${esc(fmt(Math.abs(x.amt)))} to ${esc(who)} <small>${new Date(x.t).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'})}</small></span><button type="button" data-undo="${esc(x.id)}">Undo</button></div>`;
+    return `<div class="pl"><span>${x.amt > 0 ? '+' : '−'}${esc(money(Math.abs(x.amt)))} to ${esc(who)} <small>${new Date(x.t).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'})}</small></span><button type="button" data-undo="${esc(x.id)}">Undo</button></div>`;
   }).join('') : '');
 }
 function pfError(text) { $('pfErr').textContent = text; show('pfErr', !!text); }
@@ -622,7 +622,7 @@ function squadsHTML(teams, roles) {
     const mine = S.sold.filter(x => x.team === t.id);
     const rows = mine.length ? mine.map(x => `<li class="${x.t === lastT ? 'new' : ''}"><span>${esc(x.name)}${x.role ? `<em>${esc(ROLE_SHORT[x.role] || x.role)}</em>` : ''}</span><b>${esc(fmt(x.price))}</b></li>`).join('')
       : '<li class="sqe">No players yet</li>';
-    return `<div class="sqt" style="--c:${esc(t.color)};--i:${i}"><div class="sqn">${esc(t.name)}</div><div class="sqm">${mine.length} player${mine.length === 1 ? '' : 's'} · <b>${esc(fmt(left(t.id)))}</b> left</div><ol class="sql">${rows}</ol></div>`;
+    return `<div class="sqt" style="--c:${esc(t.color)};--i:${i}"><div class="sqn">${esc(t.name)}</div><div class="sqm">${mine.length} player${mine.length === 1 ? '' : 's'} · <b>${esc(money(left(t.id)))}</b> left</div><ol class="sql">${rows}</ol></div>`;
   }).join('')}</div>`;
 }
 
@@ -641,7 +641,7 @@ function squadPlan() {
   // widest card header, in em: team name, then the "N players · X left" line
   const headEm = Math.max(
     ...S.teams.map(t => 1.45 * textEm(t.name, 800)),
-    ...S.teams.map(t => 0.85 * textEm(`${count(t.id)} players · ${fmt(left(t.id))} left`, 500, 'Barlow')),
+    ...S.teams.map(t => 0.85 * textEm(`${count(t.id)} players · ${money(left(t.id))} left`, 500, 'Barlow')),
     0.85 * textEm('No players yet', 400, 'Barlow'));
   const cap = Math.min(34, innerHeight / 30);
   const readable = n > PAGE_TEAMS ? innerHeight / 72 : 0; // up to PAGE_TEAMS teams always share one screen
@@ -773,7 +773,7 @@ function renderProj() {
       </div>
       <div class="bidbox" id="pBid"></div></div>`;
     bidHTML = `<div class="lab">${lt ? 'Current bid' : 'Opening at'}</div>
-        <div class="amt">${esc(fmt(lt ? c.bid : c.base))}<span class="unit">${esc(S.unit)}</span></div>
+        <div class="amt">${bigAmount(lt ? c.bid : c.base, S.unit)}</div>
         ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${esc(lt.name)}</div>` : `<div class="who wait">Waiting for the first bid</div>`}`;
   } else {
     const last = S.sold[S.sold.length - 1], lt = last && team(last.team);
@@ -802,7 +802,7 @@ function renderProj() {
 
   setHTML($('pTeams'), S.teams.map(t => {
     const isLead = c && c.lead === t.id, cnt = S.sold.filter(x => x.team === t.id).length;
-    return `<div class="pt${isLead ? ' lead' : ''}" style="--c:${esc(t.color)}"><div class="tn">${esc(t.name)}</div><div class="tp">${fmt(left(t.id))}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}</div></div>`;
+    return `<div class="pt${isLead ? ' lead' : ''}" style="--c:${esc(t.color)}"><div class="tn">${esc(t.name)}</div><div class="tp">${bigAmount(left(t.id), S.unit)}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}</div></div>`;
   }).join(''));
 }
 

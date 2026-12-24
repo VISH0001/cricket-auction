@@ -1,7 +1,7 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, esc, fmt, watchVersion, reloadFresh } from './shared.js?v=202612242305';
+import { firebaseConfig, THEMES, esc, fmt, watchVersion, reloadFresh, withUnit } from './shared.js?v=202612242310';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -40,10 +40,12 @@ function render() {
   document.title = `${L.name || 'Auction'}: live players sheet`;
   $('sTitle').textContent = L.name || 'Player auction';
   const team = tid => (L.teams || []).find(t => t.id === tid);
+  const money = n => withUnit(n, L.unit);
+  $('thPrice').textContent = L.unit ? `Price (${L.unit})` : 'Price';
 
   // on the block now
   const c = L.current, lt = c && c.lead && team(c.lead);
-  setHTML($('sBlock'), c ? `On the block now: <b>${esc(c.name)}</b>${c.sn ? ` (no. ${esc(c.sn)})` : ''} · ${lt ? `highest bid <b>${esc(fmt(c.bid))}</b> by ${esc(lt.name)}` : `opening at ${esc(fmt(c.base))}`}` : '');
+  setHTML($('sBlock'), c ? `On the block now: <b>${esc(c.name)}</b>${c.sn ? ` (no. ${esc(c.sn)})` : ''} · ${lt ? `highest bid <b>${esc(money(c.bid))}</b> by ${esc(lt.name)}` : `opening at ${esc(money(c.base))}`}` : '');
   $('sBlock').classList.toggle('hide', !c);
 
   const all = rows();
@@ -70,7 +72,7 @@ function render() {
       <td class="w">${esc(r.role || '')}</td>
       <td class="w">${esc(r.details || '')}</td>
       <td class="w" style="color:var(--unsInk)">${esc(r.unavail || '')}</td>
-      <td class="st"><span class="pill">${status}</span><span class="m">${tm}${r.price != null ? `<span class="prm">${esc(fmt(r.price))}</span>` : ''}</span></td>
+      <td class="st"><span class="pill">${status}</span><span class="m">${tm}${r.price != null ? `<span class="prm">${esc(money(r.price))}</span>` : ''}</span></td>
       <td class="w">${tm}</td>
       <td class="w pr">${r.price != null ? esc(fmt(r.price)) : ''}</td></tr>`;
   }).join('') : `<tr><td colspan="8" class="empty">${all.length ? 'No players match.' : 'No players yet.'}</td></tr>`);
@@ -78,7 +80,7 @@ function render() {
   const sold = Array.isArray(L.sold) ? L.sold : [];
   setHTML($('sTeams'), (L.teams || []).map(t => {
     const mine = sold.filter(x => x.team === t.id), spent = mine.reduce((a, x) => a + x.price, 0);
-    return `<tr><td><span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span></td><td class="r">${mine.length}</td><td class="r">${fmt(spent)}</td><td class="r"><b>${fmt((L.purse || 0) + (t.extra || 0) - spent)}</b></td></tr>`;
+    return `<tr><td><span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span></td><td class="r">${mine.length}</td><td class="r">${esc(money(spent))}</td><td class="r"><b>${esc(money((L.purse || 0) + (t.extra || 0) - spent))}</b></td></tr>`;
   }).join(''));
   $('sUpd').textContent = `Live · updated ${new Date(lastAt).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', second:'2-digit'})}`;
 }

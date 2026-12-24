@@ -25,6 +25,20 @@ export const ROLE_SHORT = {'Batter':'BAT', 'Bowler':'BOWL', 'All-rounder':'AR', 
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const fmt = n => Number(n || 0).toLocaleString('en-IN');
+// Amounts with the auction's money unit: "500 pts", "50 lakh", or a currency sign in front: "₹500", "Rs 500".
+const PREFIX_UNIT = /^(₹|\$|€|£|rs\.?|inr|usd)$/i;
+export const unitFirst = unit => PREFIX_UNIT.test(String(unit || '').trim());
+export function withUnit(n, unit) {
+  const u = String(unit || '').trim(), v = fmt(n);
+  if (!u) return v;
+  return unitFirst(u) ? (/^[a-z]/i.test(u) ? `${u} ${v}` : `${u}${v}`) : `${v} ${u}`;
+}
+// Big number with a smaller unit beside it (projector, bid boxes)
+export function bigAmount(n, unit, cls = 'unit') {
+  const u = String(unit || '').trim(), v = esc(fmt(n));
+  if (!u) return v;
+  return unitFirst(u) ? `<span class="${cls} pre">${esc(u)}</span>${v}` : `${v}<span class="${cls}">${esc(u)}</span>`;
+}
 
 // Random, URL-safe id that can't be guessed (128 bits).
 export function randToken() {
