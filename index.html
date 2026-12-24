@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#163d8f">
 <title>Cricket player auction</title>
 <meta name="description" content="Run a cricket player auction: sign in, set up a fixed number of teams, take bids from a control panel and show everything live on a projector screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f3f5f1,#0e1411);--card:light-dark(#ffffff,#17201b);--ink:light-dark(#11201a,#e7efe9);--mute:light-dark(#56675d,#9bada2);--line:light-dark(#d9e1da,#2a3830);--accent:light-dark(#0b4a33,#7fd3a8);--field:#0b4a33;--field2:#06301f;--ball:#c8232b;--chalk:#f7f4ea;--cond:"Barlow Condensed","Arial Narrow","Roboto Condensed",Barlow,system-ui,sans-serif}
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1115);--card:light-dark(#ffffff,#181b22);--ink:light-dark(#14171f,#e9ebf0);--mute:light-dark(#5b6170,#a0a6b4);--line:light-dark(#dde1e7,#2b303a);--accent:light-dark(var(--field),#c9d3ff);--field:#163d8f;--field2:#0a1c45;--glow:#2459c4;--ball:#e0312f;--chalk:#f7f4ea;
+--pbg:radial-gradient(ellipse at 50% 38%,var(--glow) 0%,var(--field) 45%,var(--field2) 100%);--pink:var(--chalk);--pstrong:#fff;--pbar:rgba(0,0,0,.25);--ppanel:rgba(0,0,0,.3);--pborder:rgba(255,255,255,.14);--pcard:rgba(255,255,255,.07);--pteams:rgba(0,0,0,.32);--pflash:var(--field2);--prole:var(--field2);--cond:"Barlow Condensed","Arial Narrow","Roboto Condensed",Barlow,system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:var(--cond);line-height:1.05;margin:0}
@@ -21,6 +23,12 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .go{background:var(--field);color:#fff;border-color:var(--field);font-size:18px;padding:0 26px}
 .danger{color:var(--ball);border-color:var(--ball);background:transparent}
 .danger.arm{background:var(--ball);color:#fff}
+.themes{display:flex;flex-wrap:wrap;gap:8px}
+.sw{display:flex;align-items:center;gap:8px;padding:0 14px 0 6px;font-weight:600}
+.sw i{width:32px;height:32px;border-radius:8px;flex:none;border:1px solid var(--line);background:linear-gradient(135deg,var(--a) 0 55%,var(--b) 55% 82%,var(--x) 82%)}
+.sw.on{outline:3px solid var(--accent);outline-offset:1px}
+html.plight{--pbg:radial-gradient(ellipse at 50% 38%,#ffffff 0%,#eef2f7 55%,#dbe2ec 100%);--pink:#14213d;--pstrong:#0b1530;--pbar:rgba(20,33,61,.07);--ppanel:#ffffff;--pborder:rgba(20,33,61,.14);--pcard:#ffffff;--pteams:rgba(20,33,61,.06);--pflash:#f4f6fa;--prole:#ffffff}
+html.plight .role{background:var(--field)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -135,6 +143,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
     <div><label for="sInc">Bid increment</label><input id="sInc" type="number" min="1" inputmode="numeric"></div>
     <div><label for="sUnit">Money unit</label><input id="sUnit" maxlength="10"></div>
   </div>
+  <div style="margin-top:16px"><label>Theme (also changes the projector screen)</label><div class="themes" data-themes></div></div>
   <div class="trows" id="teamRows"></div>
   <p class="note">Team names are examples — type your own. The number of teams is locked once the auction starts.</p>
   <p class="err hide" id="setupErr"></p>
@@ -209,6 +218,11 @@ th{font-size:13px;color:var(--mute);font-weight:600}
       <ul class="log" id="unsoldLog"></ul>
     </div>
     <div class="card">
+      <h2>Theme</h2>
+      <p class="note" style="margin:-4px 0 12px">Changes this screen and the projector screen.</p>
+      <div class="themes" data-themes></div>
+    </div>
+    <div class="card">
       <h2>Start over</h2>
       <p class="note" style="margin:0 0 12px">Clears this auction's teams, bids and sales so you can set it up again.</p>
       <button class="danger" id="resetBtn" type="button">Reset this auction</button>
@@ -221,37 +235,37 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 
 <section id="proj" class="hide" aria-label="Projector display">
 <style>
-#proj{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 38%,#12643f 0%,var(--field) 45%,var(--field2) 100%);color:var(--chalk);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;color-scheme:dark}
-.pTop{display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:1.8vh 2.6vw;background:rgba(0,0,0,.25)}
+#proj{position:fixed;inset:0;z-index:10;background:var(--pbg);color:var(--pink);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;color-scheme:dark}
+.pTop{display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:1.8vh 2.6vw;background:var(--pbar)}
 .pTop h2{font-size:clamp(22px,3.2vw,60px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pStat{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);display:flex;gap:2.4vw;white-space:nowrap}
-.pStat b{color:#fff}
+.pStat b{color:var(--pstrong)}
 .stage{position:relative;display:grid;place-items:center;padding:2vh 4vw}
 .pc{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4vw;align-items:center;width:100%;max-width:1700px}
 .lot{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);opacity:.8}
-.role{display:inline-block;background:var(--chalk);color:var(--field2);font-weight:700;border-radius:999px;padding:.25em .9em;font-size:clamp(14px,1.6vw,30px);margin-top:1vh}
+.role{display:inline-block;background:var(--pink);color:var(--prole);font-weight:700;border-radius:999px;padding:.25em .9em;font-size:clamp(14px,1.6vw,30px);margin-top:1vh}
 .nm{font-family:var(--cond);font-weight:800;font-size:clamp(40px,7.6vw,160px);line-height:.95;margin:.12em 0;overflow-wrap:anywhere}
 .base{font-size:clamp(16px,2.1vw,38px);opacity:.9}
-.bidbox{background:rgba(0,0,0,.3);border:2px solid rgba(255,255,255,.14);border-radius:2vw;padding:3.5vh 2.5vw;text-align:center}
+.bidbox{background:var(--ppanel);border:2px solid var(--pborder);border-radius:2vw;padding:3.5vh 2.5vw;text-align:center}
 .bidbox .lab{font-size:clamp(14px,1.7vw,30px);opacity:.85}
-.bidbox .amt{font-family:var(--cond);font-weight:800;font-size:clamp(52px,9.5vw,200px);line-height:1;color:#fff;animation:pop .35s ease-out}
+.bidbox .amt{font-family:var(--cond);font-weight:800;font-size:clamp(52px,9.5vw,200px);line-height:1;color:var(--pstrong);animation:pop .35s ease-out}
 .bidbox .unit{font-size:.35em;opacity:.8;margin-left:.15em}
 .who{margin-top:1.6vh;font-family:var(--cond);font-weight:700;font-size:clamp(22px,3.2vw,60px);line-height:1.1;padding:.15em .6em;border-radius:.3em;display:inline-block;background:var(--c,transparent)}
 .who.wait{font-family:Barlow,system-ui,sans-serif;font-weight:500;font-size:clamp(16px,2vw,36px);opacity:.85}
 .idle{text-align:center}
 .idle .big{font-family:var(--cond);font-weight:800;font-size:clamp(44px,6.5vw,140px);line-height:1}
 .idle p{font-size:clamp(16px,2.1vw,38px);opacity:.88;margin:.6em 0 0}
-.flash{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:2vh;background:var(--field2);text-align:center;animation:fade .3s ease-out}
+.flash{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:2vh;background:var(--pflash);text-align:center;animation:fade .3s ease-out}
 .stamp{font-family:var(--cond);font-weight:800;font-size:clamp(70px,15vw,320px);line-height:.9;color:#fff;background:var(--ball);padding:.04em .3em .08em;border-radius:.08em;transform:rotate(-5deg);animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
 .stamp.uns{background:#5d6b64}
 .flash .fl1{font-family:var(--cond);font-weight:800;font-size:clamp(34px,5vw,110px);line-height:1}
 .flash .fl2{font-size:clamp(18px,2.6vw,50px)}
 .flash .fl2 b{background:var(--c);color:#fff;padding:.05em .4em;border-radius:.25em}
-.pTeams{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:.8vw;padding:1.6vh 1.6vw 2.2vh;background:rgba(0,0,0,.32)}
-.pt{background:rgba(255,255,255,.07);border-top:.7vh solid var(--c);border-radius:.7vw;padding:1vh .8vw;text-align:center;transition:background .3s}
-.pt.lead{background:var(--c)}
+.pTeams{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:.8vw;padding:1.6vh 1.6vw 2.2vh;background:var(--pteams)}
+.pt{background:var(--pcard);border:1px solid var(--pborder);border-top:.7vh solid var(--c);border-radius:.7vw;padding:1vh .8vw;text-align:center;transition:background .3s}
+.pt.lead{background:var(--c);color:#fff}.pt.lead .tp{color:#fff}
 .pt .tn{font-family:var(--cond);font-weight:700;font-size:clamp(13px,1.55vw,32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pt .tp{font-family:var(--cond);font-weight:800;font-size:clamp(16px,2.3vw,48px);line-height:1.05;color:#fff}
+.pt .tp{font-family:var(--cond);font-weight:800;font-size:clamp(16px,2.3vw,48px);line-height:1.05;color:var(--pstrong)}
 .pt .tc{font-size:clamp(11px,1.05vw,22px);opacity:.85}
 .pctl{position:absolute;top:1vh;right:1vw;display:flex;gap:8px;opacity:0;transition:opacity .3s;z-index:2}
 #proj.mouse .pctl{opacity:1}

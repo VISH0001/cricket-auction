@@ -34,10 +34,33 @@ const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the fir
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles'];
 const FLASH_MS = 6000;
+const THEME_KEY = 'cricketAuction.theme'; // last theme picked on this device, used for new auctions
+const THEMES = [
+  {id:'royal',    name:'Royal blue',    field:'#163d8f', field2:'#0a1c45', glow:'#2459c4', accent:'#e0312f'},
+  {id:'midnight', name:'Midnight',      field:'#1f2330', field2:'#0b0c12', glow:'#353b50', accent:'#e0312f'},
+  {id:'maroon',   name:'Maroon',        field:'#6d1027', field2:'#330612', glow:'#921e3b', accent:'#e8a317'},
+  {id:'purple',   name:'Purple',        field:'#4a1880', field2:'#200a3d', glow:'#6b2cb3', accent:'#f2b632'},
+  {id:'teal',     name:'Ocean teal',    field:'#0b5563', field2:'#052b33', glow:'#14798b', accent:'#f05a28'},
+  {id:'saffron',  name:'Saffron',       field:'#a84300', field2:'#4f1f00', glow:'#d4680c', accent:'#1f3c88'},
+  {id:'green',    name:'Classic green', field:'#0b4a33', field2:'#06301f', glow:'#12643f', accent:'#c8232b'},
+  {id:'bright',   name:'Bright (for daylight)', field:'#1d3557', field2:'#0f1f36', glow:'#ffffff', accent:'#d62828', light:true}
+];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => Number(n || 0).toLocaleString('en-IN');
 const isProj = () => location.hash === '#projector';
+const savedTheme = () => { try { return localStorage.getItem(THEME_KEY) || 'royal'; } catch (e) { return 'royal'; } };
+let themeNow = null;
+function applyTheme(id) {
+  const t = THEMES.find(x => x.id === id) || THEMES[0];
+  if (t.id === themeNow) return;
+  themeNow = t.id;
+  const r = document.documentElement;
+  r.style.setProperty('--field', t.field); r.style.setProperty('--field2', t.field2);
+  r.style.setProperty('--glow', t.glow); r.style.setProperty('--ball', t.accent);
+  r.classList.toggle('plight', !!t.light);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t.field;
+}
 const when = ts => ts ? new Date(ts).toLocaleString('en-IN', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
 
 /* ---------- app state ---------- */
@@ -58,7 +81,7 @@ function mkTeams(n, old) {
 }
 function fresh(name) {
   const now = Date.now();
-  return {v:1, phase:'setup', name:name || 'Premier League 2026', purse:10000, inc:50, unit:'pts', teams:mkTeams(4, []), current:null, sold:[], unsold:[], flash:null, created:now, updated:now};
+  return {v:1, phase:'setup', name:name || 'Premier League 2026', theme:savedTheme(), purse:10000, inc:50, unit:'pts', teams:mkTeams(4, []), current:null, sold:[], unsold:[], flash:null, created:now, updated:now};
 }
 const team = id => S.teams.find(t => t.id === id);
 const spent = id => S.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
@@ -144,6 +167,7 @@ function setHTML(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } }
 const show = (id, on) => $(id).classList.toggle('hide', !on);
 
 function render() {
+  applyTheme(S && S.theme ? S.theme : savedTheme());
   const p = isProj() && user && S;
   show('proj', p); show('app', !p);
   if (p) return renderProj();
@@ -154,6 +178,11 @@ function render() {
   show('openProj', !!S); show('projHere', !!S);
   show('outBtn', !!user && !aid);
 
+  if (S) {
+    const cur = S.theme || savedTheme();
+    const h = THEMES.map(t => `<button type="button" class="sw${t.id === cur ? ' on' : ''}" data-theme="${t.id}" aria-pressed="${t.id === cur}" style="--a:${t.light ? '#ffffff' : t.glow};--b:${t.light ? '#dbe2ec' : t.field2};--x:${t.accent}"><i></i>${t.name}</button>`).join('');
+    document.querySelectorAll('[data-themes]').forEach(el => setHTML(el, h));
+  }
   if (view === 'auth') {
     $('tTitle').textContent = 'Cricket player auction';
     $('tSub').textContent = 'Sign in to run your auctions';
@@ -469,6 +498,14 @@ $('resetBtn').addEventListener('click', e => {
   clearTimeout(armed); armed = null; b.textContent = 'Reset this auction'; b.classList.remove('arm');
   const keep = {name:S.name, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
   S = Object.assign(fresh(keep.name), keep);
+  commit();
+});
+
+// theme picker (setup screen and auction screen)
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-theme]'); if (!b || !S) return;
+  S.theme = b.dataset.theme;
+  try { localStorage.setItem(THEME_KEY, S.theme); } catch (err) {}
   commit();
 });
 
