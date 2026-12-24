@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612242348';
-import { readPlayersFile } from './players.js?v=202612242348';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250006';
+import { readPlayersFile } from './players.js?v=202612250006';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '24 Dec, 11:48 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 12:06 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -151,6 +151,10 @@ function commit(debounce) {
 }
 function saveAll(ref, st) {
   setDoc(ref, JSON.parse(JSON.stringify(st))).catch(showErr);
+  saveLive(st);
+}
+// the public copy that captain pages and the live sheet read
+function saveLive(st) {
   if (st.liveId) {
     setDoc(doc(db, 'live', st.liveId), liveData(st)).catch(showErr);
     // the players list goes in its own document, written only when it changes (it's the big part)
@@ -167,7 +171,7 @@ function liveData(st) {
     v:1, owner:user.uid, logoId:st.logoId || null, name:st.name || '', theme:st.theme || '', themeCustom:st.themeCustom || null, unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN),
-    teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds), stopped:!!(st.stopped && st.stopped[t.id])})),
+    teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds || []), stopped:!!(st.stopped && st.stopped[t.id])})),
     rules:{minPlayers:(st.rules || {}).minPlayers || 0, minPrice:(st.rules || {}).minPrice || 0, maxPlayers:(st.rules || {}).maxPlayers || 0},
     current:c ? {k:c.k || '', pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null} : null,
     sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team, pid:x.pid || null, t:x.t || 0})),
@@ -348,23 +352,32 @@ function render() {
     $('tSub').textContent = S.phase === 'setup' ? 'Set up the teams, then start the auction'
       : `${S.teams.length} teams · purse ${money(S.purse)} each · ${S.sold.length} sold`;
     if (S.phase === 'setup') renderSetup(); else renderAuction();
+    renderRestoreHint();
   } else {
     $('tTitle').textContent = 'Cricket player auction';
     $('tSub').textContent = '';
   }
 }
 
-let armedDel = null, armedDelTimer;
+let armedDel = null, armedDelTimer, armedRestore = null, armedRestoreTimer;
 function renderList() {
   let h;
   if (!listLoaded) h = '<p class="empty">Loading your auctions…</p>';
-  else if (!auctions.length) h = '<p class="empty">No auctions yet. Create your first one above.</p>';
-  else h = auctions.map(a => {
+  else if (!auctions.some(a => !a.backup)) h = '<p class="empty">No auctions yet. Create your first one above.</p>';
+  else h = auctions.filter(a => !a.backup).map(a => {
     const status = a.phase === 'auction' ? `Live · ${(a.sold || []).length} sold` : 'Setting up';
     return `<div class="acard"><div><h3>${esc(a.name || 'Untitled auction')}</h3><p class="note">${status} · ${(a.teams || []).length} teams · updated ${esc(when(a.updated))}</p></div>
       <div class="acts"><button type="button" class="pri" data-open="${esc(a.id)}">Open</button><button type="button" data-proj="${esc(a.id)}">Projector screen</button><button type="button" class="danger${armedDel === a.id ? ' arm' : ''}" data-del="${esc(a.id)}">${armedDel === a.id ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
   }).join('');
   setHTML($('aList'), h);
+  const copies = auctions.filter(a => a.backup && !(a.expiresAt && a.expiresAt < Date.now() && !a.keep));
+  show('backupCard', copies.length > 0);
+  setHTML($('bList'), copies.sort((x, y) => (y.backupAt || 0) - (x.backupAt || 0)).map(a => {
+    const orig = auctions.find(o => o.id === a.backupOf && !o.backup);
+    const life = a.keep ? 'Finished auction: kept until you delete it' : `Deleted automatically on ${new Date(a.expiresAt).toLocaleDateString('en-IN', {day:'numeric', month:'short'})}`;
+    return `<div class="acard"><div><h3>${esc(a.name || 'Untitled auction')}</h3><p class="note">Saved before a reset on ${esc(when(a.backupAt))} · ${(a.sold || []).length} sold, ${(a.unsold || []).length} unsold · ${life}</p></div>
+      <div class="acts"><button type="button" class="pri${armedRestore === a.id ? ' arm' : ''}" data-restore="${esc(a.id)}">${armedRestore === a.id ? (orig ? `Tap again: replaces what’s in “${esc(orig.name)}” now` : 'Tap again to restore') : 'Restore'}</button><button type="button" class="danger${armedDel === a.id ? ' arm' : ''}" data-del="${esc(a.id)}">${armedDel === a.id ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
+  }).join(''));
   const old = readOld();
   show('importBox', !!old);
   if (old) $('importNote').textContent = `This browser has an auction saved from the earlier version: “${old.name}” (${old.teams.length} teams, ${old.sold.length} sold).`;
@@ -663,6 +676,89 @@ function renderRules() {
   $('rulesNote').textContent = parts.join(' ') || 'No squad rules: every team can bid up to its whole purse.';
 }
 
+/* ---------- copies saved before a reset ---------- */
+// A reset first saves a copy (an auction document marked backup) in My auctions. Copies are removed after
+// 7 days, unless the auction was finished (every player on the list presented, or every team at its minimum).
+const BACKUP_DAYS = 7;
+function isFinished(st) {
+  const pool = st.pool || [];
+  if (pool.length) {
+    const done = new Set([...(st.sold || []), ...(st.unsold || [])].map(x => x.pid));
+    return !st.current && (st.sold || []).length > 0 && pool.every(p => done.has(p.id));
+  }
+  const r = st.rules || {};
+  return r.minPlayers > 0 && (st.teams || []).every(t => (st.sold || []).filter(x => x.team === t.id).length >= r.minPlayers);
+}
+function saveBackup(st, ofId = aid) {
+  if (st.phase === 'setup' && !(st.sold || []).length) return null; // nothing to lose yet
+  const now = Date.now(), keep = isFinished(st);
+  const data = JSON.parse(JSON.stringify(st)); // keeps liveId and links, so Restore can switch the same links back on
+  delete data.id;
+  Object.assign(data, {backup:true, backupOf:ofId, backupAt:now, expiresAt:keep ? null : now + BACKUP_DAYS * 86400000, keep, updated:now});
+  setDoc(doc(collection(db, 'users', user.uid, 'auctions')), data).catch(showErr);
+  return {keep};
+}
+// Put a saved copy back into its auction: same teams, sales, players, settings, and the same captain links.
+async function restoreBackup(b) {
+  const id = b.backupOf, orig = auctions.find(a => a.id === id && !a.backup);
+  const data = JSON.parse(JSON.stringify(b));
+  for (const k of ['id', 'backup', 'backupOf', 'backupAt', 'expiresAt', 'keep']) delete data[k];
+  if (orig) {
+    data.liveId = orig.liveId || data.liveId || null; // the live sheet link people already have
+    data.logoId = orig.logoId || data.logoId || null;
+  }
+  const open = S && aid === id;
+  if (open) clearTimeout(saveTimer); // a half-typed setup change shouldn't land on top of the restored auction
+  data.rev = Math.max(orig ? orig.rev || 0 : 0, open ? S.rev || 0 : 0, data.rev || 0) + 1;
+  data.updated = Date.now();
+  const links = data.links || {}, keepTok = new Set(Object.values(links));
+  // what's in the auction now is saved as a copy too, if it has anything worth keeping
+  const now = open ? S : orig;
+  if (now) saveBackup(now, id);
+  try {
+    await setDoc(auctionRef(id), data);
+    poolSaved = null; saveLive(data); // captain pages and the live sheet show the restored auction straight away
+    // links made after the reset stop; the captains' original links work again
+    if (orig) for (const tok of Object.values(orig.links || {})) if (!keepTok.has(tok)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
+    if (data.liveId) await Promise.all((data.teams || []).filter(t => links[t.id]).map(t => setDoc(doc(db, 'capLinks', links[t.id]), {liveId:data.liveId, team:t.id, owner:user.uid})));
+    await deleteDoc(auctionRef(b.id));
+    go(id);
+    tip(`Restored “${data.name}” as it was before the reset.`);
+  } catch (err) { showErr(err); }
+}
+// Right after a reset the setup screen offers the saved copy, so a mistaken reset is one tap (well, two) to undo.
+function renderRestoreHint() {
+  const copy = S.phase === 'setup' && !S.sold.length && auctions.filter(a => a.backup && a.backupOf === aid).sort((x, y) => (y.backupAt || 0) - (x.backupAt || 0))[0];
+  let hidden = false; try { hidden = !!copy && localStorage.getItem('hideRestore') === copy.id; } catch (e) {}
+  const on = !!copy && !hidden && !(copy.expiresAt && copy.expiresAt < Date.now() && !copy.keep);
+  show('restoreHint', on);
+  if (!on) return;
+  const armedHere = armedRestore === copy.id;
+  setHTML($('restoreHint'), `<div><b>Reset by mistake?</b><p class="note">A copy of this auction as it was (${(copy.sold || []).length} sold, ${(copy.unsold || []).length} unsold) was saved ${esc(when(copy.backupAt))}. Restoring it brings back the teams, sales, players and captain links.</p></div>
+    <div class="acts"><button type="button" class="pri${armedHere ? ' arm' : ''}" data-restore="${esc(copy.id)}">${armedHere ? 'Tap again to restore' : 'Restore the saved copy'}</button><button type="button" data-hide="${esc(copy.id)}">Hide</button></div>`);
+}
+// remove copies whose 7 days are up (checked whenever the list loads)
+function tidyBackups() {
+  const now = Date.now();
+  for (const a of auctions) if (a.backup && !a.keep && a.expiresAt && a.expiresAt < now) dropAuction(a);
+}
+// Delete an auction or saved copy. Saved copies share their auction's logo and links, so those go only
+// when nothing else uses them.
+const dropping = new Set();
+function dropAuction(a) {
+  if (dropping.has(a.id)) return Promise.resolve();
+  dropping.add(a.id);
+  const others = auctions.filter(x => x.id !== a.id && !dropping.has(x.id));
+  const gone = deleteDoc(auctionRef(a.id)); // first, so the list never offers it again while the rest is tidied
+  if (!a.backup) revokeLinks(a);
+  else {
+    const used = new Set(others.flatMap(x => Object.values(x.links || {})));
+    for (const tok of Object.values(a.links || {})) if (!used.has(tok)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
+  }
+  if (a.logoId && !others.some(x => x.logoId === a.logoId)) deleteDoc(doc(db, 'live', a.logoId)).catch(() => {});
+  return gone;
+}
+
 /* ---------- adding to purses ---------- */
 let pfOpen = false;
 function renderPurseAdds() {
@@ -767,25 +863,60 @@ function squadPlan() {
 
 // Recent bids for the player on the block (newest first, up to 10). The list is updated in place, so a new bid
 // slides in at the top and the older ones move down and fade.
-function renderRecent(c) {
-  const box = $('pRecent'); if (!box || !c) return;
+// The last 10 bids for a player, newest first.
+function recentBids(c) {
   const all = (c.hist || []).filter(h => h.lead).map(h => ({lead:h.lead, bid:h.bid}));
   if (c.lead) all.push({lead:c.lead, bid:c.bid});
-  const want = all.reverse().slice(0, 10).map(b => Object.assign({key:`${b.bid}:${b.lead}`}, b));
+  return all.reverse().slice(0, 10);
+}
+// What the projector keeps showing for a few seconds after SOLD or Unsold: the same player card, with the result.
+function resultCard(c) {
+  return {sn:c.sn || null, lot:S.sold.length + S.unsold.length + 1, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base, bids:recentBids(c)};
+}
+// Team-coloured name plates: a deep shade of the team colour with white text on dark themes,
+// a light tint with dark text of the same colour on light themes. Text contrast is checked either way.
+const plateCache = new Map();
+function plateVars(hex) {
+  const light = document.documentElement.classList.contains('plight'), key = hex + '|' + light;
+  let v = plateCache.get(key);
+  if (v) return v;
+  const c = /^#[0-9a-f]{6}$/i.test(hex || '') ? [0, 2, 4].map(i => parseInt(hex.slice(1 + i, 3 + i), 16)) : [128, 128, 128];
+  const mix = (a, b, k) => a.map((x, i) => Math.round(x * k + b[i] * (1 - k)));
+  const lum = a => { const f = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }; return .2126 * f(a[0]) + .7152 * f(a[1]) + .0722 * f(a[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const css = a => `rgb(${a.join(',')})`;
+  if (light) {
+    const bg = mix(c, [255, 255, 255], .2);
+    let k = .6, ink = mix(c, [0, 0, 0], k);
+    while (ratio(ink, bg) < 7 && k > 0) { k -= .05; ink = mix(c, [0, 0, 0], Math.max(0, k)); }
+    v = `--pl:${css(bg)};--pli:${css(ink)};--plb:${css(mix(c, [255, 255, 255], .55))}`;
+  } else {
+    const deep = [10, 13, 20];
+    let k = .8, bg = mix(c, deep, k);
+    while (ratio([255, 255, 255], bg) < 5 && k > .2) { k -= .05; bg = mix(c, deep, k); }
+    v = `--pl:${css(bg)};--pli:#fff;--plb:${css(c)}`;
+  }
+  plateCache.set(key, v);
+  return v;
+}
+function renderRecent(list) {
+  const box = $('pRecent'); if (!box || !list) return;
+  const want = list.map(b => Object.assign({key:`${b.bid}:${b.lead}`}, b));
   box.classList.toggle('hide', !want.length);
   const ol = box.querySelector('ol'), keep = new Set(want.map(w => w.key));
+  const rebuild = !ol.children.length && want.length > 1; // a fresh screen shows the list as it is, without sliding each in
   [...ol.children].forEach(li => { if (!keep.has(li.dataset.k)) li.remove(); });
   want.forEach((w, i) => {
+    const t = team(w.lead);
     let li = [...ol.children].find(x => x.dataset.k === w.key);
     if (!li) {
-      const t = team(w.lead);
-      li = document.createElement('li'); li.dataset.k = w.key; li.className = 'in';
-      li.style.setProperty('--c', t ? t.color : '#888');
-      li.innerHTML = `<i></i><span>${esc(t ? t.name : '?')}</span><b>${esc(money(w.bid))}</b>`;
-      li.addEventListener('animationend', () => li.classList.remove('in'), {once:true});
+      li = document.createElement('li'); li.dataset.k = w.key;
+      li.innerHTML = `<span>${esc(t ? t.name : '?')}</span><b>${esc(money(w.bid))}</b>`;
+      if (!rebuild) { li.className = 'in'; li.addEventListener('animationend', () => li.classList.remove('in'), {once:true}); }
     }
     if (ol.children[i] !== li) ol.insertBefore(li, ol.children[i] || null);
-    li.style.setProperty('--age', i);
+    const style = plateVars(t ? t.color : '#888888') + ';--age:' + i; // redone each time, so a theme change recolours
+    if (li.getAttribute('style') !== style) li.setAttribute('style', style);
   });
 }
 
@@ -855,12 +986,14 @@ function fitSquads(plan) {
 }
 
 function renderProj() {
-  const n = S.teams.length, live = projLive(), flashing = flashOn(S.flash);
+  const n = S.teams.length, flashing = flashOn(S.flash), c = S.current, f = S.flash;
+  // after SOLD or Unsold the player's card stays up for a few seconds with the result on it
+  const res = flashing && !c && f && f.p && S.phase === 'auction' ? f : null;
+  const live = projLive() || !!res;
   $('pTeams').style.setProperty('--cols', Math.ceil(n / Math.ceil(n / 8)));
   $('pTeams').classList.toggle('hide', !live);
   $('pTitle').textContent = S.name || 'Cricket player auction';
 
-  const c = S.current;
   let h, plan = null, pageNote = '', pages = 1, bidHTML = '';
   if (!live) {
     plan = squadPlan();
@@ -881,20 +1014,26 @@ function renderProj() {
       const first = S.teams.indexOf(g[pg][0]) + 1;
       pageNote = `<span class="pg">Teams ${first}–${first + g[pg].length - 1} of ${n}</span><span class="dots">${g.map((x, i) => `<i class="${i === pg ? 'on' : ''}"></i>`).join('')}</span>`;
     }
-  } else if (c) {
-    const lt = c.lead && team(c.lead);
-    const pic = c.photo ? `<div class="pphoto" data-i="${esc(initials(c.name))}">${photoTag(c.photo, 'ph', c.name, 1000)}</div>` : '';
+  } else if (c || res) {
+    // the card is built the same way for bidding and for the result, so going from one to the other
+    // only changes the box on the right (no flicker, the photo stays put)
+    const p = c || res.p, lt = c && c.lead && team(c.lead);
+    const pic = p.photo ? `<div class="pphoto" data-i="${esc(initials(p.name))}">${photoTag(p.photo, 'ph', p.name, 1000)}</div>` : '';
     const rb = S.showBids !== false;
     h = `<div class="pc${pic ? ' withph' : ''}${rb ? ' withrb' : ''}">${pic}<div>
-        <div class="lot">${c.sn ? `Player no. ${c.sn}` : `Player #${S.sold.length + S.unsold.length + 1}`}</div>
-        <div class="nm">${esc(c.name)}</div>
-        ${c.details ? `<div class="pdet">${esc(c.details)}</div>` : ''}
-        ${c.role ? `<div class="role">${esc(c.role)}</div>` : ''}
-        ${c.unavail ? `<div class="pun">${esc(unavailText(c.unavail))}</div>` : ''}
-        <div class="base" style="margin-top:1.5vh">Base price ${esc(money(c.base))}</div>
+        <div class="lot">${p.sn ? `Player no. ${p.sn}` : `Player #${c ? S.sold.length + S.unsold.length + 1 : p.lot}`}</div>
+        <div class="nm">${esc(p.name)}</div>
+        ${p.details ? `<div class="pdet">${esc(p.details)}</div>` : ''}
+        ${p.role ? `<div class="role">${esc(p.role)}</div>` : ''}
+        ${p.unavail ? `<div class="pun">${esc(unavailText(p.unavail))}</div>` : ''}
+        <div class="base" style="margin-top:1.5vh">Base price ${esc(money(p.base))}</div>
       </div>
-      <div class="rcol"><div class="bidbox" id="pBid"></div>${rb ? '<div class="rb hide" id="pRecent"><div class="rbh">Recent bids</div><ol></ol></div>' : ''}</div></div>`;
-    bidHTML = `<div class="lab">${lt ? 'Current bid' : 'Opening at'}</div>
+      <div class="rcol"><div class="bidbox" id="pBid"></div>${rb ? '<div class="rb hide" id="pRecent"><ol></ol></div>' : ''}</div></div>`;
+    const ft = res && res.k === 'sold' && team(res.team);
+    bidHTML = res ? (ft
+        ? `<div class="res"><div class="stamp">SOLD</div><div class="lab">to</div><div class="plate" style="${plateVars(ft.color)}">${esc(ft.name)}</div><div class="amt">${bigAmount(res.price, S.unit)}</div></div>`
+        : `<div class="res"><div class="stamp uns">UNSOLD</div><div class="lab">No bids this time</div></div>`)
+      : `<div class="lab">${lt ? 'Current bid' : 'Opening at'}</div>
         <div class="amt">${bigAmount(lt ? c.bid : c.base, S.unit)}</div>
         ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${esc(lt.name)}</div>` : `<div class="who wait">Waiting for the first bid</div>`}`;
   } else {
@@ -902,8 +1041,7 @@ function renderProj() {
     h = `<div class="idle">${logoData ? `<span class="logob"><img src="${esc(logoData)}" alt=""></span>` : ''}<div class="big">Next player coming up</div>${lt ? `<p>Last sold: ${esc(last.name)} to ${esc(lt.name)} for ${esc(money(last.price))}</p>` : ''}</div>`;
   }
   setHTML($('pStat'), pageNote + (S.phase === 'auction' ? `<span>Sold <b>${S.sold.length}</b></span><span>Unsold <b>${S.unsold.length}</b></span>` : '<span>Starting soon</span>'));
-  const f = S.flash;
-  if (flashing) {
+  if (flashing && !res) { // an older SOLD/Unsold without the player's card: the full-screen stamp
     const ft = f.team && team(f.team);
     h += f.k === 'sold' && ft
       ? `<div class="flash"><div class="stamp">SOLD</div><div class="fl1">${esc(f.name)}</div><div class="fl2">to <b style="--c:${esc(ft.color)}">${esc(ft.name)}</b> for ${esc(money(f.price))}</div></div>`
@@ -912,7 +1050,13 @@ function renderProj() {
   if (turning && !live) return; // keep the outgoing page on screen until its slide-out ends
   setHTML($('stage'), h);
   const pb = $('pBid'); if (pb) setHTML(pb, bidHTML);
-  renderRecent(c);
+  const pc = $('stage').querySelector('.pc');
+  if (pc) {
+    const ft = res && res.k === 'sold' && team(res.team);
+    pc.classList.toggle('done', !!res); pc.classList.toggle('sold', !!ft); pc.classList.toggle('uns', !!res && !ft);
+    if (ft) pc.style.setProperty('--c', ft.color);
+  }
+  renderRecent(res ? res.p.bids || [] : c ? recentBids(c) : null);
   fitName();
   if (plan) {
     fitSquads(plan);
@@ -924,7 +1068,7 @@ function renderProj() {
   lastKind = live ? 'live' : 'squads'; wasFlashing = flashing;
 
   setHTML($('pTeams'), S.teams.map(t => {
-    const isLead = c && c.lead === t.id, cnt = S.sold.filter(x => x.team === t.id).length;
+    const isLead = (c ? c.lead : res && res.k === 'sold' ? res.team : null) === t.id, cnt = S.sold.filter(x => x.team === t.id).length;
     const stopped = S.stopped && S.stopped[t.id], L = limits(t.id), full = L.full;
     const extra = stopped ? 'Stopped' : full ? 'Squad full' : rulesOn(S.rules) && S.rules.minPlayers > 0 && S.rules.minPrice > 0 ? `max bid ${money(Math.max(0, L.maxBid))}` : '';
     return `<div class="pt${isLead ? ' lead' : ''}${stopped || full ? ' stopped' : ''}" style="--c:${esc(t.color)}"><div class="tn">${esc(t.name)}</div><div class="tp">${bigAmount(left(t.id), S.unit)}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}${extra ? ` · ${esc(extra)}` : ''}</div></div>`;
@@ -984,6 +1128,25 @@ $('newForm').addEventListener('submit', e => {
   $('newName').value = '';
   go(ref.id);
 });
+$('restoreHint').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.hide) { try { localStorage.setItem('hideRestore', b.dataset.hide); } catch (err) {} render(); return; }
+  const id = b.dataset.restore; if (!id) return; clearTimeout(armedRestoreTimer);
+  if (armedRestore !== id) { armedRestore = id; armedRestoreTimer = setTimeout(() => { armedRestore = null; render(); }, 5000); render(); return; }
+  armedRestore = null; const copy = auctions.find(x => x.id === id); if (copy) restoreBackup(copy);
+});
+$('bList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.restore) {
+    const id = b.dataset.restore; clearTimeout(armedRestoreTimer);
+    if (armedRestore !== id) { armedRestore = id; armedRestoreTimer = setTimeout(() => { armedRestore = null; render(); }, 5000); render(); return; }
+    armedRestore = null; const copy = auctions.find(x => x.id === id); if (copy) restoreBackup(copy);
+  } else if (b.dataset.del) {
+    const id = b.dataset.del; clearTimeout(armedDelTimer);
+    if (armedDel !== id) { armedDel = id; armedDelTimer = setTimeout(() => { armedDel = null; render(); }, 4000); render(); return; }
+    armedDel = null; const a = auctions.find(x => x.id === id); if (a) dropAuction(a).catch(showErr);
+  }
+});
 $('aList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.open) go(b.dataset.open);
@@ -993,8 +1156,7 @@ $('aList').addEventListener('click', e => {
     clearTimeout(armedDelTimer);
     if (armedDel !== id) { armedDel = id; armedDelTimer = setTimeout(() => { armedDel = null; render(); }, 4000); render(); return; }
     armedDel = null;
-    const a = auctions.find(x => x.id === id); if (a) { revokeLinks(a); if (a.logoId) deleteDoc(doc(db, 'live', a.logoId)).catch(() => {}); }
-    deleteDoc(auctionRef(id)).catch(showErr);
+    const a = auctions.find(x => x.id === id); if (a) dropAuction(a).catch(showErr);
   }
 });
 $('importBtn').addEventListener('click', () => {
@@ -1109,18 +1271,19 @@ $('soldBtn').addEventListener('click', () => {
     tip(`A new bid just came in. SOLD unlocks in ${(wait / 1000).toFixed(1)} s so the other teams can respond.`);
     updateSoldBtn(); return;
   }
-  const t = Date.now();
+  const t = Date.now(), p = resultCard(c);
   S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t, pid:c.pid || null});
   if (c.pid) S.unsold = S.unsold.filter(x => x.pid !== c.pid); // sold in a later round: no longer unsold
-  S.flash = {k:'sold', name:c.name, price:c.bid, team:c.lead, t};
+  S.flash = {k:'sold', name:c.name, price:c.bid, team:c.lead, t, p};
   S.current = null; commit();
   $('pName').focus();
 });
 $('unsoldBtn').addEventListener('click', () => {
   const c = S.current; if (!c || c.lead) return;
+  const p = resultCard(c);
   if (c.pid) S.unsold = S.unsold.filter(x => x.pid !== c.pid); // unsold again: one entry, now the latest
   S.unsold.push({name:c.name, role:c.role, base:c.base, pid:c.pid || null, t:Date.now()});
-  S.flash = {k:'unsold', name:c.name, t:Date.now()};
+  S.flash = {k:'unsold', name:c.name, t:Date.now(), p};
   S.current = null; commit();
 });
 $('pullBtn').addEventListener('click', () => {
@@ -1155,10 +1318,16 @@ $('resetBtn').addEventListener('click', e => {
   const b = e.currentTarget;
   if (!armed) { b.textContent = 'Tap again to erase everything'; b.classList.add('arm'); armed = setTimeout(() => { armed = null; b.textContent = 'Reset this auction'; b.classList.remove('arm'); }, 4000); return; }
   clearTimeout(armed); armed = null; b.textContent = 'Reset this auction'; b.classList.remove('arm');
-  revokeLinks(S);
-  const keep = {name:S.name, logoId:S.logoId || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
+  const saved = saveBackup(S);
+  // Captain links stop working (the saved copy remembers them, and Restore switches them back on).
+  // The live sheet link and the logo stay.
+  for (const tok of Object.values(S.links || {})) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
+  const keep = {name:S.name, logoId:S.logoId || null, liveId:S.liveId || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
   S = Object.assign(fresh(keep.name), keep);
   commit();
+  poolMessage('');
+  scrollTo({top:0, behavior:'smooth'});
+  if (saved) tip(`Reset done. A copy of the auction as it was is saved under My auctions → Saved before reset, where you can restore it${saved.keep ? '' : ' for the next 7 days'}.`);
 });
 
 for (const [id, k] of [['rgFrom', 'pickFrom'], ['rgTo', 'pickTo']]) {
@@ -1341,6 +1510,7 @@ onAuthStateChanged(auth, u => {
     listUnsub = onSnapshot(collection(db, 'users', user.uid, 'auctions'), qs => {
       auctions = qs.docs.map(d => Object.assign({id:d.id}, d.data())).sort((a, b) => (b.updated || 0) - (a.updated || 0));
       listLoaded = true;
+      tidyBackups();
       render();
     }, showErr);
   }

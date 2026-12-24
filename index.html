@@ -113,6 +113,9 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .acard h3{font-size:24px;font-weight:700}
 .acard .note{margin:2px 0 0}
 .acard .pri{background:var(--field);color:#fff;border-color:var(--field)}
+.restorehint{border-color:var(--ball);border-width:2px}
+.restorehint p{margin:4px 0 0}
+.acard .pri.arm{background:var(--ball);border-color:var(--ball);color:var(--ballInk,#fff)}
 </style>
 <div class="card">
   <h2>Start a new auction</h2>
@@ -128,6 +131,11 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 <div class="card">
   <h2>My auctions</h2>
   <div class="alist" id="aList"></div>
+</div>
+<div class="card hide" id="backupCard">
+  <h2>Saved before reset</h2>
+  <p class="note" style="margin:-4px 0 12px">Each reset saves a copy of the auction as it was. Restore puts it back. Copies are deleted after 7 days, except finished auctions, which are kept until you delete them.</p>
+  <div class="alist" id="bList"></div>
 </div>
 </section>
 
@@ -163,6 +171,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .pool .tag.on{background:var(--ball);color:var(--ballInk,#fff)}
 .pool button{flex:none;min-height:38px}
 </style>
+<div class="card acard restorehint hide" id="restoreHint"></div>
 <div class="card">
   <h2>Tournament and teams</h2>
   <div class="g2">
@@ -196,7 +205,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612242348" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612250006" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -418,7 +427,7 @@ tr.stopped td{opacity:.75}
     </div>
     <div class="card">
       <h2>Start over</h2>
-      <p class="note" style="margin:0 0 12px">Clears this auction's teams, bids and sales so you can set it up again.</p>
+      <p class="note" style="margin:0 0 12px">Clears this auction's teams, bids and sales so you can set it up again. A copy is saved first under My auctions → Saved before reset, so a mistaken reset can be undone. Captain links stop working until you restore the copy; the live sheet link stays the same.</p>
       <button class="danger" id="resetBtn" type="button">Reset this auction</button>
     </div>
   </div>
@@ -454,17 +463,26 @@ tr.stopped td{opacity:.75}
 .withrb .bidbox{padding:2.4vh 2vw}
 .withrb .bidbox .amt{font-size:clamp(44px,7.2vw,150px)}
 .withrb .who{margin-top:1.2vh;font-size:clamp(20px,2.6vw,50px)}
-.rb{background:var(--ppanel);border:2px solid var(--pborder);border-radius:1.4vw;padding:1.4vh 1.6vw;overflow:hidden;min-height:0;flex:0 1 auto;max-height:50vh}
-.rb ol{-webkit-mask-image:linear-gradient(#000 calc(100% - 2.5em),transparent);mask-image:linear-gradient(#000 calc(100% - 2.5em),transparent)}
-.rbh{font-size:clamp(12px,1.3vw,24px);opacity:.75;margin-bottom:.4vh}
-.rb ol{list-style:none;margin:0;padding:0}
-.rb li{display:flex;align-items:center;gap:.8vw;padding:.45vh 0;font-family:var(--cond);font-weight:700;font-size:clamp(13px,1.6vw,30px);line-height:1.15;max-height:2.2em;opacity:calc(1 - var(--age, 0) * .08);overflow:hidden;transition:opacity .5s,font-size .3s}
-.rb li i{flex:none;width:.6em;height:.6em;border-radius:50%;background:var(--c)}
+.rb{overflow:hidden;min-height:0;flex:0 1 auto;max-height:50vh}
+.rb ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.8vh;-webkit-mask-image:linear-gradient(#000 calc(100% - 2.5em),transparent);mask-image:linear-gradient(#000 calc(100% - 2.5em),transparent)}
+/* each bid is a name plate in the team's colour (shade set in plateVars to suit the theme) */
+.rb li{flex:none;display:flex;align-items:center;gap:1vw;padding:.28em .7em;border-radius:.4em;background:var(--pl);color:var(--pli);border:2px solid var(--plb);font-family:var(--cond);font-weight:700;font-size:clamp(13px,1.6vw,30px);line-height:1.15;max-height:2.6em;opacity:calc(1 - var(--age, 0) * .08);overflow:hidden;transition:opacity .5s,font-size .3s}
 .rb li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rb li b{color:var(--pstrong);white-space:nowrap}
-.rb li:first-child{font-size:clamp(16px,2.2vw,42px)}
+.rb li b{white-space:nowrap}
+.rb li:first-child{font-size:clamp(16px,2.2vw,42px);border-width:3px}
 .rb li.in{animation:bidIn .55s cubic-bezier(.2,.8,.2,1)}
-@keyframes bidIn{from{max-height:0;opacity:0;transform:translateY(-70%)}to{max-height:2.2em;opacity:1;transform:none}}
+@keyframes bidIn{from{max-height:0;opacity:0;padding-top:0;padding-bottom:0;transform:translateY(-70%)}to{max-height:2.6em;opacity:1;transform:none}}
+/* SOLD / UNSOLD on the player's card */
+.bidbox .res{display:flex;flex-direction:column;align-items:center;gap:1vh}
+.bidbox .res .stamp{font-size:clamp(52px,7.5vw,160px);margin-bottom:1vh}
+.bidbox .res .lab{margin-top:.4vh}
+.plate{font-family:var(--cond);font-weight:800;font-size:clamp(24px,3.4vw,66px);line-height:1.1;padding:.12em .6em;border-radius:.3em;background:var(--pl);color:var(--pli);border:3px solid var(--plb);max-width:100%;overflow-wrap:break-word;animation:pop .45s .15s ease-out backwards}
+.bidbox .res .amt{animation:pop .45s .3s ease-out backwards}
+.pc.done .bidbox{border-color:var(--ball);border-width:3px;box-shadow:0 0 0 .4vw color-mix(in srgb,var(--ball) 25%,transparent)}
+.pc.uns .bidbox{border-color:var(--pborder);box-shadow:none}
+.pc.sold .pphoto{border-color:var(--c);box-shadow:0 0 0 .45vw var(--c),0 2vh 5vh rgba(0,0,0,.35);transition:box-shadow .4s,border-color .4s}
+.pc.uns .pphoto img{filter:grayscale(1) brightness(.8);transition:filter .6s}
+.pc.done .rb{opacity:.75;transition:opacity .5s}
 .pc.withph{grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr) minmax(0,1fr);gap:3vw}
 .pphoto{position:relative;aspect-ratio:4/5;border-radius:1.4vw;overflow:hidden;background:var(--ppanel);border:3px solid var(--pborder);box-shadow:0 2vh 5vh rgba(0,0,0,.35);animation:pop .5s ease-out}
 .pphoto::before{content:attr(data-i);position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(40px,8vw,160px)/1 var(--cond);opacity:.5}
@@ -538,6 +556,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612242348"></script>
+<script type="module" src="app.js?v=202612250006"></script>
 </body>
 </html>
