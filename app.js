@@ -1,0 +1,508 @@
+// Cricket player auction — sign-in, per-account auctions (Firebase), control panel and projector screen.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  sendPasswordResetEmail, signOut
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {
+  initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
+  collection, doc, setDoc, deleteDoc, onSnapshot
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
+// This config is public by design: access is controlled by the Firestore rules (see firestore.rules).
+const firebaseConfig = {
+  apiKey: 'AIzaSyAsz95y4C_02nJfWThjtnMjku7d9wJ_sCA',
+  authDomain: 'cricket-auction-a6eda.firebaseapp.com',
+  projectId: 'cricket-auction-a6eda',
+  storageBucket: 'cricket-auction-a6eda.firebasestorage.app',
+  messagingSenderId: '622008570091',
+  appId: '1:622008570091:web:0288b76005ee64bd52eeae'
+};
+
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+let db;
+try {
+  // Keeps a copy on this device so the auction keeps working through short Wi-Fi drops.
+  db = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+} catch (e) {
+  db = getFirestore(fbApp);
+}
+
+/* ---------- constants and helpers ---------- */
+const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
+const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857'];
+const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles'];
+const FLASH_MS = 6000;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n || 0).toLocaleString('en-IN');
+const isProj = () => location.hash === '#projector';
+const when = ts => ts ? new Date(ts).toLocaleString('en-IN', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
+
+/* ---------- app state ---------- */
+let user;                 // undefined while loading, null when signed out
+let auctions = [], listLoaded = false, listUnsub = null;
+let aid;                  // id of the open auction (from ?a= in the address)
+let S = null;             // the open auction's state
+let docUnsub = null, docMissing = false;
+let bc = null;            // instant same-computer sync to the projector window
+let proj = null;
+let draft = {name:'', role:'', base:'100'};
+let saveTimer = null;
+
+function mkTeams(n, old) {
+  const a = [];
+  for (let i = 0; i < n; i++) a.push(old[i] || {id:'t' + (i + 1), name:NAMES[i] || 'Team ' + (i + 1), color:COLORS[i % COLORS.length]});
+  return a;
+}
+function fresh(name) {
+  const now = Date.now();
+  return {v:1, phase:'setup', name:name || 'Premier League 2026', purse:10000, inc:50, unit:'pts', teams:mkTeams(4, []), current:null, sold:[], unsold:[], flash:null, created:now, updated:now};
+}
+const team = id => S.teams.find(t => t.id === id);
+const spent = id => S.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
+const left = id => S.purse - spent(id);
+const nextBid = () => S.current ? (S.current.lead ? S.current.bid + S.inc : S.current.base) : 0;
+const money = n => fmt(n) + ' ' + S.unit;
+const auctionRef = id => doc(db, 'users', user.uid, 'auctions', id);
+
+/* ---------- messages ---------- */
+let tipTimer;
+function tip(msg) {
+  const t = $('tip'); t.textContent = msg; t.classList.remove('hide');
+  clearTimeout(tipTimer); tipTimer = setTimeout(() => t.classList.add('hide'), 12000);
+}
+function showErr(err) {
+  console.error(err);
+  if (err && err.code === 'permission-denied') tip('The database refused access. In Firebase, open Firestore → Rules, paste the rules from the setup steps and click Publish.');
+  else tip('Something went wrong: ' + (err && err.message ? err.message : err));
+}
+function authErr(err) {
+  const c = (err && err.code) || '';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong email or password.';
+  if (c.includes('email-already-in-use')) return 'An account with this email already exists. Sign in instead.';
+  if (c.includes('weak-password')) return 'Use a password of at least 6 characters.';
+  if (c.includes('invalid-email')) return 'That email address doesn’t look right.';
+  if (c.includes('missing-password')) return 'Enter a password.';
+  if (c.includes('too-many-requests')) return 'Too many attempts. Wait a few minutes and try again.';
+  if (c.includes('network-request-failed')) return 'No internet connection. Check it and try again.';
+  if (c.includes('operation-not-allowed')) return 'Email/Password sign-in is not switched on in Firebase yet.';
+  return (err && err.message) || 'Could not sign in.';
+}
+
+/* ---------- saving and syncing ---------- */
+function commit(debounce) {
+  if (!S || !aid || !user) return;
+  S.rev = (S.rev || 0) + 1;
+  S.updated = Date.now();
+  const st = S, data = JSON.parse(JSON.stringify(st));
+  try { bc && bc.postMessage({type:'auction-state', state:data}); } catch (e) {}
+  const ref = auctionRef(aid);
+  clearTimeout(saveTimer);
+  // typing in setup fields is saved half a second after the last keystroke; everything else at once
+  if (debounce) saveTimer = setTimeout(() => setDoc(ref, JSON.parse(JSON.stringify(st))).catch(showErr), 500);
+  else setDoc(ref, data).catch(showErr);
+  render();
+}
+function receive(st) {
+  if (!st || st.v !== 1) return;
+  const a = st.rev || 0, b = S ? S.rev || 0 : -1;
+  if (!S || a > b || (a === b && (st.updated || 0) > (S.updated || 0))) { S = st; render(); }
+}
+
+/* ---------- routing: ?a=<auction id>, #projector ---------- */
+function go(id, projector) {
+  $('tip').classList.add('hide');
+  history.pushState(null, '', id ? '?a=' + encodeURIComponent(id) + (projector ? '#projector' : '') : location.pathname);
+  route();
+}
+function route() {
+  const want = user ? new URLSearchParams(location.search).get('a') : null;
+  if (want !== aid) {
+    if (docUnsub) docUnsub();
+    docUnsub = null; S = null; docMissing = false; aid = want;
+    try { bc && bc.close(); } catch (e) {}
+    bc = null;
+    if (aid) {
+      try {
+        bc = new BroadcastChannel('cricket-auction-' + aid);
+        bc.onmessage = e => { if (e.data && e.data.type === 'auction-state') receive(e.data.state); };
+      } catch (e) {}
+      docUnsub = onSnapshot(auctionRef(aid), snap => {
+        if (!snap.exists()) { if (!snap.metadata.fromCache && !S) { docMissing = true; render(); } return; }
+        docMissing = false;
+        receive(snap.data());
+      }, err => { if (err.code === 'permission-denied' && !S) { docMissing = true; render(); } showErr(err); });
+    }
+  }
+  render();
+}
+
+/* ---------- rendering ---------- */
+function setHTML(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+const show = (id, on) => $(id).classList.toggle('hide', !on);
+
+function render() {
+  const p = isProj() && user && S;
+  show('proj', p); show('app', !p);
+  if (p) return renderProj();
+
+  const view = user === undefined ? 'loading' : !user ? 'auth' : !aid ? 'list' : !S ? (docMissing ? 'missing' : 'loading') : S.phase;
+  for (const [id, v] of [['loadingView','loading'],['authView','auth'],['listView','list'],['missingView','missing'],['setup','setup'],['auction','auction']]) show(id, view === v);
+  show('homeBtn', !!(user && aid));
+  show('openProj', !!S); show('projHere', !!S);
+  show('outBtn', !!user && !aid);
+
+  if (view === 'auth') {
+    $('tTitle').textContent = 'Cricket player auction';
+    $('tSub').textContent = 'Sign in to run your auctions';
+    $('authNote').textContent = isProj() ? 'Sign in with the same account to show the projector screen.' : 'Each account keeps its own auctions.';
+  } else if (view === 'list') {
+    $('tTitle').textContent = 'My auctions';
+    $('tSub').textContent = 'Signed in as ' + (user.email || '');
+    renderList();
+  } else if (S) {
+    $('tTitle').textContent = S.name || 'Cricket player auction';
+    $('tSub').textContent = S.phase === 'setup' ? 'Set up the teams, then start the auction'
+      : `${S.teams.length} teams · purse ${money(S.purse)} each · ${S.sold.length} sold`;
+    if (S.phase === 'setup') renderSetup(); else renderAuction();
+  } else {
+    $('tTitle').textContent = 'Cricket player auction';
+    $('tSub').textContent = '';
+  }
+}
+
+let armedDel = null, armedDelTimer;
+function renderList() {
+  let h;
+  if (!listLoaded) h = '<p class="empty">Loading your auctions…</p>';
+  else if (!auctions.length) h = '<p class="empty">No auctions yet. Create your first one above.</p>';
+  else h = auctions.map(a => {
+    const status = a.phase === 'auction' ? `Live · ${(a.sold || []).length} sold` : 'Setting up';
+    return `<div class="acard"><div><h3>${esc(a.name || 'Untitled auction')}</h3><p class="note">${status} · ${(a.teams || []).length} teams · updated ${esc(when(a.updated))}</p></div>
+      <div class="acts"><button type="button" class="pri" data-open="${esc(a.id)}">Open</button><button type="button" data-proj="${esc(a.id)}">Projector screen</button><button type="button" class="danger${armedDel === a.id ? ' arm' : ''}" data-del="${esc(a.id)}">${armedDel === a.id ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
+  }).join('');
+  setHTML($('aList'), h);
+  const old = readOld();
+  show('importBox', !!old);
+  if (old) $('importNote').textContent = `This browser has an auction saved from the earlier version: “${old.name}” (${old.teams.length} teams, ${old.sold.length} sold).`;
+}
+
+function renderSetup() {
+  for (const [id, k] of [['sName','name'],['sPurse','purse'],['sInc','inc'],['sUnit','unit']]) {
+    const e = $(id); if (document.activeElement !== e) e.value = S[k];
+  }
+  const n = $('sTeams'); if (document.activeElement !== n) n.value = S.teams.length;
+  const box = $('teamRows');
+  if (box.children.length !== S.teams.length || box._aid !== aid) {
+    box._aid = aid;
+    box.innerHTML = S.teams.map((t, i) => `<div class="trow"><b>${i + 1}</b><input type="color" id="tc${i}" value="${esc(t.color)}" aria-label="Team ${i + 1} colour"><input id="tn${i}" value="${esc(t.name)}" aria-label="Team ${i + 1} name" maxlength="40"></div>`).join('');
+  } else {
+    S.teams.forEach((t, i) => {
+      const n = $('tn' + i), c = $('tc' + i);
+      if (n && document.activeElement !== n && n.value !== t.name) n.value = t.name;
+      if (c && document.activeElement !== c && c.value !== t.color) c.value = t.color;
+    });
+  }
+}
+
+function renderAuction() {
+  const c = S.current;
+  for (const [id, k] of [['pName','name'],['pRole','role'],['pBase','base']]) {
+    const e = $(id); if (document.activeElement !== e) e.value = draft[k];
+  }
+  const ai = $('aInc'); if (document.activeElement !== ai) ai.value = S.inc;
+  $('bringBtn').disabled = !!c;
+
+  let live;
+  if (!c) live = `<div><div class="pn">No player on the block</div><div class="meta">Enter a player above and press “Bring to auction”.</div></div>`;
+  else {
+    const lt = c.lead && team(c.lead);
+    live = `<div><div class="pn">${esc(c.name)}</div><div class="meta">${c.role ? esc(c.role) + ' · ' : ''}Base ${esc(money(c.base))}</div></div>
+      <div><div class="amt">${esc(fmt(lt ? c.bid : c.base))}</div><div class="lw">${lt ? 'Highest: ' + esc(lt.name) : 'No bids yet'}</div></div>`;
+  }
+  setHTML($('live'), live);
+
+  const nb = nextBid();
+  setHTML($('bids'), S.teams.map(t => {
+    const isLead = c && c.lead === t.id, l = left(t.id);
+    const dis = !c || isLead || l < nb;
+    const sub = !c ? `Purse ${fmt(l)}` : isLead ? `Leading at ${fmt(c.bid)}` : l < nb ? `Can't afford (${fmt(l)} left)` : `Bid ${fmt(nb)} · ${fmt(l)} left`;
+    return `<button type="button" data-team="${esc(t.id)}" style="--c:${esc(t.color)}" class="${isLead ? 'lead' : ''}" ${dis ? 'disabled' : ''}>${esc(t.name)}<small>${sub}</small></button>`;
+  }).join(''));
+
+  $('soldBtn').disabled = !(c && c.lead);
+  $('unsoldBtn').disabled = !c || !!c.lead;
+  $('undoBidBtn').disabled = !(c && c.hist && c.hist.length);
+  $('pullBtn').disabled = !c;
+  $('undoSaleBtn').disabled = !S.sold.length || !!c;
+
+  setHTML($('teamTbl'), S.teams.map(t => `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(spent(t.id))}</td><td class="r"><b>${fmt(left(t.id))}</b></td></tr>`).join(''));
+
+  setHTML($('soldLog'), S.sold.length ? S.sold.slice().reverse().map(x => {
+    const t = team(x.team) || {name:'?', color:'#888'};
+    return `<li><span><span class="dot" style="--c:${esc(t.color)}"></span>${esc(x.name)} → ${esc(t.name)}</span><span>${esc(money(x.price))}</span></li>`;
+  }).join('') : '<li class="empty">Nobody sold yet.</li>');
+  setHTML($('unsoldLog'), S.unsold.length ? S.unsold.slice().reverse().map(x => `<li><span>${esc(x.name)}${x.role ? ' · ' + esc(x.role) : ''}</span><span>Base ${esc(fmt(x.base))}</span></li>`).join('') : '<li class="empty">No unsold players.</li>');
+}
+
+// The SOLD stamp shows for a few seconds from when this screen first sees it,
+// so it works even if the projector computer's clock is a little off.
+let flashKey = null, flashAt = 0;
+function flashOn(f) {
+  if (!f) return false;
+  if (f.t !== flashKey) { flashKey = f.t; flashAt = Math.abs(Date.now() - f.t) < 30000 ? Date.now() : 0; }
+  return flashAt && Date.now() - flashAt < FLASH_MS;
+}
+
+function renderProj() {
+  const n = S.teams.length;
+  $('pTeams').style.setProperty('--cols', n > 8 ? Math.ceil(n / 2) : n);
+  $('pTitle').textContent = S.name || 'Cricket player auction';
+  setHTML($('pStat'), S.phase === 'auction' ? `<span>Sold <b>${S.sold.length}</b></span><span>Unsold <b>${S.unsold.length}</b></span>` : '');
+
+  const c = S.current;
+  let h;
+  if (S.phase === 'setup') {
+    h = `<div class="idle"><div class="big">Player auction</div><p>${n} teams · ${esc(money(S.purse))} purse each · starting soon</p></div>`;
+  } else if (c) {
+    const lt = c.lead && team(c.lead);
+    h = `<div class="pc"><div>
+        <div class="lot">Player #${S.sold.length + S.unsold.length + 1}</div>
+        <div class="nm">${esc(c.name)}</div>
+        ${c.role ? `<div class="role">${esc(c.role)}</div>` : ''}
+        <div class="base" style="margin-top:1.5vh">Base price ${esc(money(c.base))}</div>
+      </div>
+      <div class="bidbox">
+        <div class="lab">${lt ? 'Current bid' : 'Opening at'}</div>
+        <div class="amt">${esc(fmt(lt ? c.bid : c.base))}<span class="unit">${esc(S.unit)}</span></div>
+        ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${esc(lt.name)}</div>` : `<div class="who wait">Waiting for the first bid</div>`}
+      </div></div>`;
+  } else {
+    const last = S.sold[S.sold.length - 1], lt = last && team(last.team);
+    h = `<div class="idle"><div class="big">Next player coming up</div>${lt ? `<p>Last sold: ${esc(last.name)} to ${esc(lt.name)} for ${esc(money(last.price))}</p>` : ''}</div>`;
+  }
+  const f = S.flash;
+  if (flashOn(f)) {
+    const ft = f.team && team(f.team);
+    h += f.k === 'sold' && ft
+      ? `<div class="flash"><div class="stamp">SOLD</div><div class="fl1">${esc(f.name)}</div><div class="fl2">to <b style="--c:${esc(ft.color)}">${esc(ft.name)}</b> for ${esc(money(f.price))}</div></div>`
+      : `<div class="flash"><div class="stamp uns">UNSOLD</div><div class="fl1">${esc(f.name)}</div></div>`;
+  }
+  setHTML($('stage'), h);
+
+  setHTML($('pTeams'), S.teams.map(t => {
+    const isLead = c && c.lead === t.id, cnt = S.sold.filter(x => x.team === t.id).length;
+    return `<div class="pt${isLead ? ' lead' : ''}" style="--c:${esc(t.color)}"><div class="tn">${esc(t.name)}</div><div class="tp">${fmt(left(t.id))}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}</div></div>`;
+  }).join(''));
+}
+
+/* ---------- old local auction (from the first version) ---------- */
+function readOld() {
+  try {
+    const s = JSON.parse(localStorage.getItem(OLD_KEY));
+    if (s && s.v === 1 && Array.isArray(s.teams) && (s.phase === 'auction' || s.sold.length)) return s;
+  } catch (e) {}
+  return null;
+}
+
+/* ---------- events ---------- */
+// sign in / create account
+let mode = 'in';
+function setMode(m) {
+  mode = m;
+  $('modeIn').classList.toggle('on', m === 'in'); $('modeUp').classList.toggle('on', m === 'up');
+  $('authH').textContent = m === 'in' ? 'Sign in' : 'Create an account';
+  $('authBtn').textContent = m === 'in' ? 'Sign in' : 'Create account';
+  $('aPass').autocomplete = m === 'in' ? 'current-password' : 'new-password';
+  authMsg('');
+}
+function authMsg(text, bad) {
+  const m = $('authMsg'); m.textContent = text; m.classList.toggle('hide', !text); m.classList.toggle('bad', !!bad);
+}
+$('modeIn').addEventListener('click', () => setMode('in'));
+$('modeUp').addEventListener('click', () => setMode('up'));
+$('authForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('aEmail').value.trim(), pw = $('aPass').value, btn = $('authBtn');
+  authMsg(''); btn.disabled = true;
+  try {
+    if (mode === 'in') await signInWithEmailAndPassword(auth, email, pw);
+    else await createUserWithEmailAndPassword(auth, email, pw);
+    $('aPass').value = '';
+  } catch (err) { authMsg(authErr(err), true); }
+  finally { btn.disabled = false; }
+});
+$('forgotBtn').addEventListener('click', async () => {
+  const email = $('aEmail').value.trim();
+  if (!email) { authMsg('Type your email above first, then tap “Forgot password?”.', true); $('aEmail').focus(); return; }
+  try { await sendPasswordResetEmail(auth, email); authMsg(`If an account exists for ${email}, a password reset email is on its way. Check the spam folder too.`); }
+  catch (err) { authMsg(authErr(err), true); }
+});
+$('outBtn').addEventListener('click', () => { history.replaceState(null, '', location.pathname); signOut(auth); });
+
+// my auctions
+$('newForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('newName').value.trim() || 'New auction';
+  const ref = doc(collection(db, 'users', user.uid, 'auctions'));
+  setDoc(ref, fresh(name)).catch(showErr);
+  $('newName').value = '';
+  go(ref.id);
+});
+$('aList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.open) go(b.dataset.open);
+  else if (b.dataset.proj) go(b.dataset.proj, true);
+  else if (b.dataset.del) {
+    const id = b.dataset.del;
+    clearTimeout(armedDelTimer);
+    if (armedDel !== id) { armedDel = id; armedDelTimer = setTimeout(() => { armedDel = null; render(); }, 4000); render(); return; }
+    armedDel = null;
+    deleteDoc(auctionRef(id)).catch(showErr);
+  }
+});
+$('importBtn').addEventListener('click', () => {
+  const old = readOld(); if (!old) return;
+  const ref = doc(collection(db, 'users', user.uid, 'auctions'));
+  const now = Date.now();
+  setDoc(ref, Object.assign(old, {created:now, updated:now})).then(() => {
+    try { localStorage.removeItem(OLD_KEY); } catch (e) {}
+    render();
+  }).catch(showErr);
+  go(ref.id);
+});
+$('missHome').addEventListener('click', () => go(null));
+$('homeBtn').addEventListener('click', () => go(null));
+
+// setup
+const num = (id, k, min) => $(id).addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (v >= min) { S[k] = v; commit(true); } });
+num('sPurse', 'purse', 1); num('sInc', 'inc', 1);
+$('sName').addEventListener('input', e => { S.name = e.target.value; commit(true); });
+$('sUnit').addEventListener('input', e => { S.unit = e.target.value; commit(true); });
+$('sTeams').addEventListener('input', e => {
+  const v = parseInt(e.target.value, 10);
+  if (v >= 2 && v <= 16 && v !== S.teams.length) { S.teams = mkTeams(v, S.teams); commit(); }
+});
+$('sTeams').addEventListener('change', e => { e.target.value = S.teams.length; });
+$('teamRows').addEventListener('input', e => {
+  const m = /^t([nc])(\d+)$/.exec(e.target.id); if (!m) return;
+  const t = S.teams[+m[2]]; if (!t) return;
+  if (m[1] === 'n') t.name = e.target.value; else t.color = e.target.value;
+  commit(true);
+});
+$('startBtn').addEventListener('click', () => {
+  const err = $('setupErr');
+  const names = S.teams.map(t => t.name.trim());
+  let msg = '';
+  if (names.some(x => !x)) msg = 'Every team needs a name.';
+  else if (new Set(names.map(x => x.toLowerCase())).size !== names.length) msg = 'Two teams have the same name.';
+  else if (!(S.purse > 0)) msg = 'Set a purse for each team.';
+  err.textContent = msg; err.classList.toggle('hide', !msg);
+  if (msg) return;
+  S.teams.forEach(t => t.name = t.name.trim());
+  S.phase = 'auction';
+  commit();
+  window.scrollTo(0, 0);
+});
+
+// player on the block and bidding
+for (const [id, k] of [['pName','name'],['pRole','role'],['pBase','base']]) {
+  $(id).addEventListener('input', e => { draft[k] = e.target.value; });
+}
+$('blkForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (S.current) return;
+  const name = draft.name.trim(), base = parseInt(draft.base, 10);
+  if (!name) { tip('Type the player’s name first.'); $('pName').focus(); return; }
+  if (!(base >= 0)) { tip('Enter a base price.'); $('pBase').focus(); return; }
+  S.current = {name, role:draft.role, base, bid:null, lead:null, hist:[]};
+  S.flash = null;
+  draft.name = '';
+  commit();
+});
+$('aInc').addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (v >= 1) { S.inc = v; commit(true); } });
+$('bids').addEventListener('click', e => {
+  const b = e.target.closest('button[data-team]'); if (!b || b.disabled || !S.current) return;
+  const c = S.current, id = b.dataset.team, amt = nextBid();
+  if (c.lead === id || left(id) < amt) return;
+  c.hist = c.hist || [];
+  c.hist.push({lead:c.lead, bid:c.bid});
+  c.lead = id; c.bid = amt;
+  commit();
+});
+$('undoBidBtn').addEventListener('click', () => {
+  const c = S.current; if (!c || !c.hist || !c.hist.length) return;
+  const p = c.hist.pop(); c.lead = p.lead; c.bid = p.bid; commit();
+});
+$('soldBtn').addEventListener('click', () => {
+  const c = S.current; if (!c || !c.lead) return;
+  const t = Date.now();
+  S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t});
+  S.flash = {k:'sold', name:c.name, price:c.bid, team:c.lead, t};
+  S.current = null; commit();
+  $('pName').focus();
+});
+$('unsoldBtn').addEventListener('click', () => {
+  const c = S.current; if (!c || c.lead) return;
+  S.unsold.push({name:c.name, role:c.role, base:c.base});
+  S.flash = {k:'unsold', name:c.name, t:Date.now()};
+  S.current = null; commit();
+});
+$('pullBtn').addEventListener('click', () => {
+  const c = S.current; if (!c) return;
+  draft.name = c.name; draft.role = c.role; draft.base = String(c.base);
+  S.current = null; S.flash = null; commit();
+});
+$('undoSaleBtn').addEventListener('click', () => {
+  if (S.current || !S.sold.length) return;
+  const x = S.sold.pop();
+  S.current = {name:x.name, role:x.role, base:x.base, bid:x.price, lead:x.team, hist:[]};
+  S.flash = null; commit();
+  tip(`${x.name} is back on the block at ${money(x.price)}. Sell again, or take them off the block.`);
+});
+let armed = null;
+$('resetBtn').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!armed) { b.textContent = 'Tap again to erase everything'; b.classList.add('arm'); armed = setTimeout(() => { armed = null; b.textContent = 'Reset this auction'; b.classList.remove('arm'); }, 4000); return; }
+  clearTimeout(armed); armed = null; b.textContent = 'Reset this auction'; b.classList.remove('arm');
+  const keep = {name:S.name, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
+  S = Object.assign(fresh(keep.name), keep);
+  commit();
+});
+
+// projector
+$('openProj').addEventListener('click', () => {
+  let w = null;
+  try { w = window.open(location.pathname + '?a=' + encodeURIComponent(aid) + '#projector', 'auction-projector-' + aid, 'popup,width=1280,height=720'); } catch (e) {}
+  if (w) { proj = w; tip('Projector window opened. Drag it onto the projector screen, then click “Full screen” in it (or press F11).'); }
+  else tip('Your browser blocked the new window. Open this site in a second window, sign in, and press “Projector screen” next to this auction.');
+});
+$('projHere').addEventListener('click', () => { location.hash = 'projector'; });
+$('backBtn').addEventListener('click', () => { location.hash = ''; render(); });
+$('fsBtn').addEventListener('click', () => {
+  try { const r = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); r && r.catch && r.catch(() => {}); } catch (e) {}
+});
+let mt;
+$('proj').addEventListener('mousemove', () => { $('proj').classList.add('mouse'); clearTimeout(mt); mt = setTimeout(() => $('proj').classList.remove('mouse'), 2500); });
+addEventListener('hashchange', render);
+addEventListener('popstate', route);
+setInterval(() => { if (isProj() && S) renderProj(); }, 1000); // clears the SOLD stamp on time
+
+/* ---------- start ---------- */
+onAuthStateChanged(auth, u => {
+  window.__appReady = true;
+  user = u || null;
+  if (listUnsub) listUnsub();
+  listUnsub = null; auctions = []; listLoaded = false;
+  if (user) {
+    listUnsub = onSnapshot(collection(db, 'users', user.uid, 'auctions'), qs => {
+      auctions = qs.docs.map(d => Object.assign({id:d.id}, d.data())).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+      listLoaded = true;
+      render();
+    }, showErr);
+  }
+  aid = undefined; // force the open auction to re-subscribe for this account
+  route();
+});

@@ -1,16 +1,23 @@
 # Cricket player auction
 
-A one-page web app for running a cricket player auction with a projector.
+A web app for running cricket player auctions with a projector.
+Live site: https://vish0001.github.io/cricket-auction/
 
+- **Accounts:** anyone can create an account with an email and password. Each account has its own auctions, and nobody else can see them.
 - **Setup:** tournament name, number of teams (locked once the auction starts), team names and colours, purse per team, bid increment.
 - **Control panel:** put a player on the block, tap a team to raise the bid, mark them SOLD or Unsold, and undo a bid or a sale if needed.
-- **Projector screen:** full-screen view of the current player, the current bid, the leading team, a SOLD stamp, and every team's remaining purse.
+- **Projector screen:** a full-screen view of the current player, the current bid, the leading team, a SOLD stamp and every team's remaining purse. It updates live, on the same computer or on a different one signed in to the same account.
 
-## How to use it with a projector
+## Running an auction with a projector
 
-1. Connect the projector and press Windows key + P, then choose **Extend**.
-2. Open the site in Chrome on that laptop.
-3. Click **Open projector screen**, drag the new window onto the projector, and click **Full screen** (or press F11).
-4. Run the auction from the laptop screen. The projector window updates live.
+**Same laptop:** press Windows key + P and choose Extend. Open the auction, click **Open projector screen**, drag that window onto the projector and click **Full screen**.
 
-Auction data is saved in the browser on that laptop, so refreshing the page doesn't lose it. The control panel and the projector screen must be open in the same browser on the same computer.
+**Different devices:** sign in on the projector laptop and click **Projector screen** next to the auction. Then run the bidding from any other device signed in to the same account.
+
+## How it's built
+
+- `index.html`: page layout and styles
+- `app.js`: app logic, using Firebase Authentication (email and password) and Cloud Firestore
+- `firestore.rules`: the database rules. Each user can read and write only `users/{their uid}/auctions/*`. Paste them into Firebase console → Firestore → Rules.
+
+The Firebase config in `app.js` is public by design. The rules are what protect the data.
