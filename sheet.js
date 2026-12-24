@@ -1,7 +1,7 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250144';
+import { firebaseConfig, themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250200';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -124,27 +124,17 @@ addEventListener('hashchange', () => location.reload());
 let fb = null; // stops the Firebase listeners
 function useFirebase(on) {
   if (on && !fb) {
-    let full = null;
     const fail = err => { console.error(err); if (!liveMode) showMsg('Couldn’t load the sheet. Check your internet and reload the page.'); };
-    const useFull = want => {
-      if (want && !full) full = onSnapshot(doc(db, 'live', id), s => {
-        if (liveMode) return;
-        if (!s.exists()) return showMsg('This sheet isn’t available any more. Ask the auctioneer for a new link.');
-        L = s.data(); lastAt = Date.now(); render();
-      }, fail);
-      if (!want && full) { full(); full = null; }
-    };
     const stopBoard = onSnapshot(doc(db, 'live', id + '_board'), s => {
       if (liveMode) return;
-      if (!s.exists()) return useFull(true); // the control panel hasn't written the board yet
-      useFull(false);
+      if (!s.exists()) return showMsg('This live sheet link isn’t active. Ask the organiser for the current link.');
       L = s.data(); lastAt = Date.now(); render();
     }, fail);
     const stopPool = onSnapshot(doc(db, 'live', id + '_pool'), s => {
       if (liveMode) return;
       P = s.exists() ? (s.data().players || []) : []; render();
     }, err => { console.error(err); if (P === null) { P = []; render(); } });
-    fb = () => { stopBoard(); stopPool(); useFull(false); };
+    fb = () => { stopBoard(); stopPool(); };
   }
   if (!on && fb) { fb(); fb = null; }
 }
@@ -163,6 +153,7 @@ function connectRoom() {
       if (e.data === 'pong') return;
       let m; try { m = JSON.parse(e.data); } catch (err) { return; }
       tries = 0; heard = true;
+      if (m.closed) { closed = true; liveMode = false; useFirebase(false); clearTimeout(fallbackTimer); try { ws.close(); } catch (err) {} return showMsg('This live sheet link has been replaced. Ask the organiser for the new link.'); }
       if (m.state) { L = m.state; lastAt = Date.now(); liveMode = true; useFirebase(false); clearTimeout(fallbackTimer); }
       else if (m.hello) { liveMode = false; useFirebase(true); } // the room is empty so far: Firebase until it fills
       if (m.pool) P = m.pool;

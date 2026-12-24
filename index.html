@@ -105,6 +105,15 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 </div>
 </section>
 
+<section id="accessView" class="hide">
+<style>
+#accBody p{margin:0 0 14px}
+#accBody .dec{margin-bottom:14px}
+.aph{font-size:20px;font-weight:700;margin:16px 0 8px}
+</style>
+<div class="card auth" id="accBody"></div>
+</section>
+
 <section id="listView" class="hide">
 <style>
 #listView{display:grid;gap:18px}
@@ -133,6 +142,11 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 <div class="card">
   <h2>My auctions</h2>
   <div class="alist" id="aList"></div>
+</div>
+<div class="card hide" id="approvalCard">
+  <h2>New accounts</h2>
+  <p class="note" style="margin:-4px 0 6px">Only you see this. People who create an account confirm their email, then wait here until you approve them.</p>
+  <div class="alist" id="apBody"></div>
 </div>
 <div class="card hide" id="backupCard">
   <h2>Saved before reset</h2>
@@ -207,7 +221,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612250144" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612250200" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -572,6 +586,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612250144"></script>
+<script type="module" src="app.js?v=202612250200"></script>
 </body>
 </html>

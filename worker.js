@@ -4,8 +4,9 @@
 //   POST /api/sheet/<liveId>/push  the control panel sends the latest sheet (state, players list, logo)
 // Sending updates out to viewers is free on Cloudflare, so the size of the audience doesn't cost anything.
 // A push must carry the auction's secret sheet key. The room checks it against the key's SHA-256 hash,
-// which the control panel writes into the auction's public live copy in Firebase (only the owner can write
-// that), so the room fetches the hash from Firebase the first time and when the key changes.
+// which the control panel writes into the sheet's board copy in Firebase (live/<sheet id>_board, which only
+// the owner can write), so the room fetches the hash from Firebase the first time and when the key changes.
+// A push with {closed:true} retires a sheet link: open copies are told, and new visitors get the same.
 import { DurableObject } from 'cloudflare:workers';
 
 const ID_OK = /^[A-Za-z0-9_-]{8,64}$/;
@@ -49,8 +50,11 @@ export class SheetRoom extends DurableObject {
       const [client, server] = Object.values(pair);
       this.ctx.acceptWebSocket(server);
       // everything the sheet needs, straight away
-      const [state, pool, logo] = await Promise.all(['state', 'pool', 'logo'].map(k => this.ctx.storage.get(k)));
-      server.send(`{"hello":1,"state":${state || 'null'},"pool":${pool || 'null'},"logo":${logo || 'null'}}`);
+      if (await this.ctx.storage.get('closed')) server.send('{"hello":1,"closed":true}');
+      else {
+        const [state, pool, logo] = await Promise.all(['state', 'pool', 'logo'].map(k => this.ctx.storage.get(k)));
+        server.send(`{"hello":1,"state":${state || 'null'},"pool":${pool || 'null'},"logo":${logo || 'null'}}`);
+      }
       return new Response(null, {status:101, webSocket:client});
     }
     if (request.method !== 'POST') return new Response('Method not allowed', {status:405, headers:cors()});
@@ -59,6 +63,13 @@ export class SheetRoom extends DurableObject {
     let body;
     try { body = JSON.parse(text); } catch (e) { return new Response('Bad JSON', {status:400, headers:cors()}); }
     if (!body || typeof body.key !== 'string' || !(await this.allowed(liveId, body.key))) return new Response('Forbidden', {status:403, headers:cors()});
+    if (body.closed) {
+      await this.ctx.storage.delete(['state', 'pool', 'logo']);
+      await this.ctx.storage.put('closed', true);
+      for (const ws of this.ctx.getWebSockets()) { try { ws.send('{"closed":true}'); ws.close(4000, 'link replaced'); } catch (e) {} }
+      return new Response('{"ok":true}', {headers:Object.assign({'Content-Type':'application/json'}, cors())});
+    }
+    if ('state' in body) await this.ctx.storage.delete('closed');
     const out = {};
     for (const k of ['state', 'pool', 'logo']) {
       if (!(k in body)) continue;
@@ -83,7 +94,7 @@ export class SheetRoom extends DurableObject {
     if (now - (this.lastLookup || 0) < 4000) return false;
     this.lastLookup = now;
     try {
-      const r = await fetch(`${this.env.FIRESTORE_BASE}/live/${encodeURIComponent(liveId)}?key=${encodeURIComponent(this.env.FIREBASE_API_KEY)}`);
+      const r = await fetch(`${this.env.FIRESTORE_BASE}/live/${encodeURIComponent(liveId)}_board?key=${encodeURIComponent(this.env.FIREBASE_API_KEY)}`);
       if (!r.ok) return false;
       const d = await r.json();
       const fresh = d && d.fields && d.fields.sheetHash && d.fields.sheetHash.stringValue;

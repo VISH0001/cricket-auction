@@ -2,14 +2,14 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  sendPasswordResetEmail, signOut
+  sendPasswordResetEmail, signOut, sendEmailVerification
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, setDoc, deleteDoc, onSnapshot
+  collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250144';
-import { readPlayersFile } from './players.js?v=202612250144';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250200';
+import { readPlayersFile } from './players.js?v=202612250200';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 1:44 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 2:00 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -135,6 +135,130 @@ function authErr(err) {
   return (err && err.message) || 'Could not sign in.';
 }
 
+/* ---------- who may use the app ---------- */
+// 1. Every account must confirm its email (Firebase emails a link), so nobody can sign up with someone else's.
+// 2. Then the organiser (ADMIN_EMAIL) approves it. Until then it can't create or open auctions.
+// The Firebase rules (firestore.rules) enforce both; these screens explain the wait and give the organiser
+// the approve / decline buttons. Until those rules are published, step 2 is skipped (nothing to wait for).
+const ADMIN_EMAIL = 'gayarivishal@gmail.com';
+const isAdmin = () => !!user && (user.email || '').toLowerCase() === ADMIN_EMAIL;
+let access = null;         // null while checking, then 'verify' (email not confirmed), 'waiting', 'declined' or 'ok'
+let accessStops = [], myRequest, accessMsg = '', verifyTimer = null;
+function setAccess(a) {
+  if (a === access) return render();
+  access = a;
+  aid = undefined; route(); // open (or close) My auctions and the auction in the address
+}
+function watchAccess() {
+  accessStops.forEach(f => f()); accessStops = []; myRequest = undefined; accessMsg = '';
+  clearInterval(verifyTimer); verifyTimer = null;
+  stopApprovals();
+  access = null;
+  if (!user) return;
+  if (!user.emailVerified) {
+    access = 'verify';
+    // notice the click on the link without a reload
+    verifyTimer = setInterval(() => recheckVerified(false), 8000);
+    return;
+  }
+  if (isAdmin()) { access = 'ok'; watchApprovals(); return; }
+  let approved = null;
+  const decide = () => {
+    if (approved === null || myRequest === undefined) return;
+    if (approved) return setAccess('ok');
+    if (!myRequest) askApproval();
+    setAccess(myRequest && myRequest.status === 'declined' ? 'declined' : 'waiting');
+  };
+  accessStops.push(onSnapshot(doc(db, 'approved', user.uid), snap => { approved = snap.exists(); decide(); }, err => {
+    // the rules that switch approvals on aren't published yet: carry on as before
+    if (err && err.code === 'permission-denied') setAccess('ok');
+  }));
+  accessStops.push(onSnapshot(doc(db, 'requests', user.uid), snap => { myRequest = snap.exists() ? snap.data() : null; decide(); }, () => { myRequest = null; decide(); }));
+}
+let asking = false;
+async function askApproval() {
+  if (asking || !user) return;
+  asking = true;
+  try {
+    const ref = doc(db, 'requests', user.uid);
+    if (!(await getDoc(ref)).exists()) await setDoc(ref, {email:user.email || '', at:serverTimestamp(), status:'waiting'});
+  } catch (e) {} finally { asking = false; }
+}
+async function sendVerifyEmail() {
+  const u = auth.currentUser; if (!u) return;
+  try {
+    try { await sendEmailVerification(u, {url:location.origin + '/'}); }
+    catch (e) { if (/continue-uri|unauthorized/.test(e.code || '')) await sendEmailVerification(u); else throw e; }
+    accessMsg = `Sent. Open the email to ${u.email} (from Firebase; check spam too), click the link, then come back here.`;
+  } catch (e) {
+    accessMsg = e.code === 'auth/too-many-requests' ? 'Too many emails just now. Wait a few minutes, then try again.' : 'Couldn’t send the email: ' + (e.code || e.message);
+  }
+  render();
+}
+async function recheckVerified(manual) {
+  const u = auth.currentUser; if (!u) return;
+  try { await u.reload(); } catch (e) {}
+  if (u.emailVerified) {
+    try { await u.getIdToken(true); } catch (e) {} // so the database sees the confirmed email
+    user = u; watchAccess(); route();
+  } else if (manual) { accessMsg = 'Not confirmed yet. Click the link in the email first (check spam too).'; render(); }
+}
+function renderAccess() {
+  const email = esc(user.email || '');
+  const h = access === 'verify'
+    ? `<h2>Confirm your email</h2>
+       <p>We need to check that <b>${email}</b> is really yours. Firebase sends you an email with a link: click it, then come back to this page. It notices by itself within a few seconds.</p>
+       <div class="dec"><button type="button" class="go" data-acc="send">Send the email</button><button type="button" data-acc="check">I’ve clicked the link</button></div>`
+    : access === 'waiting'
+    ? `<h2>Waiting for approval</h2>
+       <p>Your account <b>${email}</b> has been sent to the organiser for approval. When it’s approved, this page opens your auctions by itself, or you can come back later.</p>`
+    : access === 'declined'
+    ? `<h2>Not approved</h2><p>The organiser hasn’t approved <b>${email}</b>. If you think that’s a mistake, contact them.</p>`
+    : `<h2>Checking your account…</h2>`;
+  setHTML($('accBody'), h + (accessMsg ? `<p class="msg">${esc(accessMsg)}</p>` : '') + `<button type="button" class="link" data-acc="out">Sign out</button>`);
+}
+
+// The organiser's list of accounts: waiting, declined and approved.
+let apStops = [], apReq = [], apOk = [], apErr = '', apArmed = null, apArmedTimer;
+function stopApprovals() { apStops.forEach(f => f()); apStops = []; apReq = []; apOk = []; apErr = ''; }
+function watchApprovals() {
+  stopApprovals();
+  const fail = err => { apErr = err && err.code === 'permission-denied' ? 'rules' : (err && err.message) || 'error'; render(); };
+  apStops.push(onSnapshot(collection(db, 'requests'), qs => { apReq = qs.docs.map(d => Object.assign({uid:d.id}, d.data())); apErr = ''; render(); }, fail));
+  apStops.push(onSnapshot(collection(db, 'approved'), qs => { apOk = qs.docs.map(d => Object.assign({uid:d.id}, d.data())); render(); }, fail));
+}
+function renderApprovals() {
+  show('approvalCard', isAdmin() && access === 'ok');
+  if (!isAdmin()) return;
+  const when2 = t => when(tsMs(t));
+  const row = (x, btns, note) => `<div class="acard"><div><h3 style="font-size:19px">${esc(x.email || x.uid)}</h3><p class="note">${note}</p></div><div class="acts">${btns}</div></div>`;
+  // a request left over from an account that's already approved isn't shown (and is tidied away)
+  const okSet = new Set(apOk.map(x => x.uid)), open = apReq.filter(x => !okSet.has(x.uid));
+  apReq.filter(x => okSet.has(x.uid)).forEach(x => deleteDoc(doc(db, 'requests', x.uid)).catch(() => {}));
+  const waiting = open.filter(x => x.status !== 'declined'), declined = open.filter(x => x.status === 'declined');
+  const h = apErr === 'rules'
+    ? '<p class="note">To switch approvals on, paste the new rules into Firebase (Firestore → Rules → Publish). Until then, new accounts only need to confirm their email.</p>'
+    : `<h3 class="aph">Waiting (${waiting.length})</h3>${waiting.map(x => row(x, `<button type="button" class="pri" data-ap="ok" data-uid="${esc(x.uid)}">Approve</button><button type="button" data-ap="no" data-uid="${esc(x.uid)}">Decline</button>`, `Asked ${esc(when2(x.at))}`)).join('') || '<p class="note">Nobody is waiting.</p>'}
+       ${declined.length ? `<h3 class="aph">Declined (${declined.length})</h3>${declined.map(x => row(x, `<button type="button" data-ap="ok" data-uid="${esc(x.uid)}">Approve</button>`, `Asked ${esc(when2(x.at))}`)).join('')}` : ''}
+       <h3 class="aph">Approved (${apOk.length})</h3>${apOk.map(x => row(x, `<button type="button" class="danger${apArmed === x.uid ? ' arm' : ''}" data-ap="rm" data-uid="${esc(x.uid)}">${apArmed === x.uid ? 'Tap again to remove' : 'Remove access'}</button>`, `Approved ${esc(when2(x.at))}`)).join('') || '<p class="note">No approved accounts yet.</p>'}`;
+  setHTML($('apBody'), h);
+}
+async function approvalAction(act, uid) {
+  try {
+    if (act === 'ok') {
+      const r = apReq.find(x => x.uid === uid) || {};
+      await setDoc(doc(db, 'approved', uid), {email:r.email || '', at:serverTimestamp(), by:ADMIN_EMAIL});
+      await deleteDoc(doc(db, 'requests', uid));
+      tip(`${r.email || 'The account'} is approved and can start using the app.`);
+    } else if (act === 'no') {
+      const r = apReq.find(x => x.uid === uid) || {};
+      await setDoc(doc(db, 'requests', uid), {email:r.email || '', at:r.at || serverTimestamp(), status:'declined'});
+    } else if (act === 'rm') {
+      await deleteDoc(doc(db, 'approved', uid));
+    }
+  } catch (e) { showErr(e); }
+}
+
 /* ---------- saving and syncing ---------- */
 function commit(debounce) {
   if (!S || !aid || !user) return;
@@ -158,19 +282,22 @@ function saveLive(st) {
   if (st.liveId) {
     setDoc(doc(db, 'live', st.liveId), liveData(st)).catch(showErr);
     // the players list goes in its own document, written only when it changes (it's the big part)
-    const pool = poolData(st), key = st.liveId + JSON.stringify(pool);
-    if (key !== poolSaved) { poolSaved = key; setDoc(doc(db, 'live', st.liveId + '_pool'), {v:1, owner:user.uid, players:pool}).catch(showErr); }
+    const sid = sheetIdOf(st), pool = poolData(st), key = sid + JSON.stringify(pool);
+    if (key !== poolSaved) { poolSaved = key; setDoc(doc(db, 'live', sid + '_pool'), {v:1, owner:user.uid, players:pool}).catch(showErr); }
     // the live sheet reads this smaller copy, which changes only when a player comes up, is sold or goes unsold
     // (not on every bid), so people watching the sheet don't cost a read per bid
-    const board = boardData(st), bkey = st.liveId + JSON.stringify(board);
-    if (bkey !== boardSaved) { boardSaved = bkey; setDoc(doc(db, 'live', st.liveId + '_board'), board).catch(showErr); }
+    const board = boardData(st), bkey = sid + JSON.stringify(board);
+    if (bkey !== boardSaved) { boardSaved = bkey; setDoc(doc(db, 'live', sid + '_board'), board).catch(showErr); }
     pushSheet(st);
   }
 }
 let poolSaved = '', boardSaved = '';
+// The live sheet has its own id (its link), separate from the captains' live copy, so it can be renewed alone.
+// Auctions from before this have none: their sheet uses the live id, as before.
+const sheetIdOf = st => st.sheetId || st.liveId || null;
 function boardData(st) {
   const L = liveData(st), c = st.current;
-  return {v:1, owner:L.owner, logoId:L.logoId, name:L.name, theme:L.theme, themeCustom:L.themeCustom, unit:L.unit, purse:L.purse, phase:L.phase,
+  return {v:1, owner:L.owner, sheetHash:st.sheetHash || null, logoId:L.logoId, name:L.name, theme:L.theme, themeCustom:L.themeCustom, unit:L.unit, purse:L.purse, phase:L.phase,
     rules:L.rules, teams:L.teams, sold:L.sold, unsold:L.unsold,
     current:c ? {pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', base:c.base} : null};
 }
@@ -183,18 +310,18 @@ function sheetState(st) {
 
 /* ---------- live sheet on Cloudflare ---------- */
 // Every change is sent to the auction's room (worker.js), which forwards it to every open sheet. A push carries
-// the auction's secret sheet key; the room checks it against sheetHash in the public live copy.
+// the auction's secret sheet key; the room checks it against sheetHash in the sheet's board copy in Firebase.
 const pushQ = {for:null, sent:{}, busy:false, next:null, off:false, tries:0, timer:null};
 function pushSheet(st) {
   if (!st || !st.liveId || !st.sheetKey || pushQ.off || isProj()) return;
-  pushQ.next = {liveId:st.liveId, key:st.sheetKey,
+  pushQ.next = {sid:sheetIdOf(st), key:st.sheetKey,
     parts:{state:JSON.stringify(sheetState(st)), pool:JSON.stringify(poolData(st)), logo:JSON.stringify(st === S ? logoData || null : null)}};
   if (!pushQ.busy) flushPush();
 }
 async function flushPush() {
   const job = pushQ.next; if (!job) return;
   pushQ.next = null;
-  if (pushQ.for !== job.liveId + job.key) { pushQ.for = job.liveId + job.key; pushQ.sent = {}; }
+  if (pushQ.for !== job.sid + job.key) { pushQ.for = job.sid + job.key; pushQ.sent = {}; }
   const body = {key:job.key};
   const parts = ['state', 'pool', 'logo'].filter(k => pushQ.sent[k] !== job.parts[k]);
   if (!parts.length) return;
@@ -202,7 +329,7 @@ async function flushPush() {
   pushQ.busy = true;
   let retry = 0;
   try {
-    const r = await fetch(`${location.origin}/api/sheet/${encodeURIComponent(job.liveId)}/push`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    const r = await fetch(`${location.origin}/api/sheet/${encodeURIComponent(job.sid)}/push`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
     if (r.ok) { for (const k of parts) pushQ.sent[k] = job.parts[k]; pushQ.tries = 0; }
     else if ([404, 405, 501].includes(r.status)) pushQ.off = true; // no room here (a copy of the site without Cloudflare): the sheet uses Firebase
     else retry = r.status === 403 ? 5000 : 3000; // 403: the room hasn't seen the new key's hash in Firebase yet
@@ -234,7 +361,7 @@ function liveData(st) {
   return {
     v:1, owner:user.uid, logoId:st.logoId || null, name:st.name || '', theme:st.theme || '', themeCustom:st.themeCustom || null, unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
-    sheetHash:st.sheetHash || null,
+    sheetId:sheetIdOf(st),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN), soldWait:cleanWait(st.soldWait ?? DEFAULT_SOLD_WAIT),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds || []), stopped:!!(st.stopped && st.stopped[t.id])})),
     rules:{minPlayers:(st.rules || {}).minPlayers || 0, minPrice:(st.rules || {}).minPrice || 0, maxPlayers:(st.rules || {}).maxPlayers || 0},
@@ -270,13 +397,33 @@ const allTokens = st => Object.values(st.links || {}).concat(st.auctLink ? [st.a
 function revokeLinks(st) {
   for (const tok of allTokens(st)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
   if (st.liveId) for (const sfx of ['', '_pool', '_board']) deleteDoc(doc(db, 'live', st.liveId + sfx)).catch(() => {});
+  const sid = sheetIdOf(st);
+  if (sid && sid !== st.liveId) for (const sfx of ['_pool', '_board']) deleteDoc(doc(db, 'live', sid + sfx)).catch(() => {});
+  if (sid) closeRoom(sid, st.sheetKey);
 }
 // The live players sheet (sheet.html#<liveId>): view-only, for captains and anyone else following the auction.
 const sheetUrl = id => new URL('sheet.html#' + id, location.href.split(/[?#]/)[0]).href;
 function renderSheetLink() {
   setHTML($('sheetLink'), !S.liveId
     ? `<button type="button" data-sheet="make">Create live sheet link</button>`
-    : `<button type="button" data-sheet="copy">Copy live sheet link</button>${navigator.share ? '<button type="button" data-sheet="share">Share</button>' : ''}<a class="btnlink" href="${esc(sheetUrl(S.liveId))}" target="_blank" rel="noopener">Open</a>`);
+    : `<button type="button" data-sheet="copy">Copy live sheet link</button>${navigator.share ? '<button type="button" data-sheet="share">Share</button>' : ''}<a class="btnlink" href="${esc(sheetUrl(sheetIdOf(S)))}" target="_blank" rel="noopener">Open</a><button type="button" class="danger${armedSheet ? ' arm' : ''}" data-sheet="renew">${armedSheet ? 'Tap again: old link stops working' : 'New link'}</button>`);
+}
+let armedSheet = false, armedSheetTimer;
+// A new sheet link: the old one stops (its viewers are told), captains' and auctioneer's pages follow the new one.
+async function renewSheetLink() {
+  if (!S || !S.liveId) return;
+  const old = sheetIdOf(S), key = S.sheetKey;
+  S.sheetId = randToken();
+  boardSaved = ''; poolSaved = '';
+  commit();
+  tip('The live sheet has a new link. The old link no longer works, so share the new one.');
+  await closeRoom(old, key);
+  for (const sfx of ['_pool', '_board']) deleteDoc(doc(db, 'live', old + sfx)).catch(() => {});
+}
+// Tell a sheet's room that its link is closed: open copies show a message, and it stops serving.
+async function closeRoom(sid, key) {
+  if (!sid || !key || pushQ.off) return;
+  try { await fetch(`${location.origin}/api/sheet/${encodeURIComponent(sid)}/push`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key, closed:true})}); } catch (e) {}
 }
 let bidUnsub = null, bidLive = null, bidSynced = false;
 const lastBidAt = {};
@@ -358,7 +505,7 @@ function go(id, projector) {
   route();
 }
 function route() {
-  const want = user ? new URLSearchParams(location.search).get('a') : null;
+  const want = user && access === 'ok' ? new URLSearchParams(location.search).get('a') : null;
   if (want !== aid) {
     if (docUnsub) docUnsub();
     docUnsub = null; S = null; docMissing = false; aid = want;
@@ -389,7 +536,7 @@ const show = (id, on) => $(id).classList.toggle('hide', !on);
 // would cost an extra read per bid.
 let listFor = null;
 function syncListListener() {
-  const want = user && !(aid && S && S.phase === 'auction') ? user.uid : null;
+  const want = user && access === 'ok' && !(aid && S && S.phase === 'auction') ? user.uid : null;
   if (want === listFor) return;
   if (listUnsub) listUnsub();
   listUnsub = null; listFor = want;
@@ -411,8 +558,8 @@ function render() {
   show('proj', p); show('app', !p);
   if (p) return renderProj();
 
-  const view = user === undefined ? 'loading' : !user ? 'auth' : !aid ? 'list' : !S ? (docMissing ? 'missing' : 'loading') : S.phase;
-  for (const [id, v] of [['loadingView','loading'],['authView','auth'],['listView','list'],['missingView','missing'],['setup','setup'],['auction','auction']]) show(id, view === v);
+  const view = user === undefined ? 'loading' : !user ? 'auth' : access !== 'ok' ? 'access' : !aid ? 'list' : !S ? (docMissing ? 'missing' : 'loading') : S.phase;
+  for (const [id, v] of [['loadingView','loading'],['authView','auth'],['accessView','access'],['listView','list'],['missingView','missing'],['setup','setup'],['auction','auction']]) show(id, view === v);
   show('homeBtn', !!(user && aid));
   show('openProj', !!S); show('projHere', !!S);
   show('outBtn', !!user && !aid);
@@ -431,10 +578,15 @@ function render() {
     $('tTitle').textContent = 'Cricket player auction';
     $('tSub').textContent = 'Sign in to run your auctions';
     $('authNote').textContent = isProj() ? 'Sign in with the same account to show the projector screen.' : 'Each account keeps its own auctions.';
+  } else if (view === 'access') {
+    $('tTitle').textContent = 'Cricket player auction';
+    $('tSub').textContent = 'Signed in as ' + (user.email || '');
+    renderAccess();
   } else if (view === 'list') {
     $('tTitle').textContent = 'My auctions';
     $('tSub').textContent = 'Signed in as ' + (user.email || '');
     renderList();
+    renderApprovals();
   } else if (S) {
     $('tTitle').textContent = S.name || 'Cricket player auction';
     $('tSub').textContent = S.phase === 'setup' ? 'Set up the teams, then start the auction'
@@ -842,6 +994,7 @@ async function restoreBackup(b) {
     data.liveId = orig.liveId || data.liveId || null; // the live sheet link people already have
     data.logoId = orig.logoId || data.logoId || null;
     if (orig.sheetKey) { data.sheetKey = orig.sheetKey; data.sheetHash = orig.sheetHash; }
+    data.sheetId = orig.sheetId || null; // the sheet link people have now
   }
   const open = S && aid === id;
   if (open) clearTimeout(saveTimer); // a half-typed setup change shouldn't land on top of the restored auction
@@ -1261,7 +1414,7 @@ $('authForm').addEventListener('submit', async e => {
   authMsg(''); btn.disabled = true;
   try {
     if (mode === 'in') await signInWithEmailAndPassword(auth, email, pw);
-    else await createUserWithEmailAndPassword(auth, email, pw);
+    else { await createUserWithEmailAndPassword(auth, email, pw); sendVerifyEmail(); } // a new account confirms its email first
     $('aPass').value = '';
   } catch (err) { authMsg(authErr(err), true); }
   finally { btn.disabled = false; }
@@ -1272,6 +1425,19 @@ $('forgotBtn').addEventListener('click', async () => {
   try { await sendPasswordResetEmail(auth, email); authMsg(`If an account exists for ${email}, a password reset email is on its way. Check the spam folder too.`); }
   catch (err) { authMsg(authErr(err), true); }
 });
+$('accBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-acc]'); if (!b) return;
+  if (b.dataset.acc === 'send') sendVerifyEmail();
+  else if (b.dataset.acc === 'check') recheckVerified(true);
+  else { history.replaceState(null, '', location.pathname); signOut(auth); }
+});
+$('apBody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-ap]'); if (!b) return;
+  const uid = b.dataset.uid, act = b.dataset.ap;
+  if (act === 'rm' && apArmed !== uid) { clearTimeout(apArmedTimer); apArmed = uid; apArmedTimer = setTimeout(() => { apArmed = null; render(); }, 4000); render(); return; }
+  apArmed = null; approvalAction(act, uid);
+});
+addEventListener('focus', () => { if (access === 'verify') recheckVerified(false); });
 $('outBtn').addEventListener('click', () => { history.replaceState(null, '', location.pathname); signOut(auth); });
 
 // my auctions
@@ -1483,7 +1649,7 @@ $('resetBtn').addEventListener('click', e => {
   // Captain links stop working (the saved copy remembers them, and Restore switches them back on).
   // The live sheet link and the logo stay.
   for (const tok of allTokens(S)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
-  const keep = {name:S.name, logoId:S.logoId || null, liveId:S.liveId || null, sheetKey:S.sheetKey || null, sheetHash:S.sheetHash || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
+  const keep = {name:S.name, logoId:S.logoId || null, liveId:S.liveId || null, sheetId:S.sheetId || null, sheetKey:S.sheetKey || null, sheetHash:S.sheetHash || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
   S = Object.assign(fresh(keep.name), keep);
   commit();
   poolMessage('');
@@ -1551,8 +1717,13 @@ $('poolUp').addEventListener('click', () => $('poolFile').click());
 $('sheetLink').addEventListener('click', e => {
   const b = e.target.closest('button[data-sheet]'); if (!b || !S) return;
   if (b.dataset.sheet === 'make') { S.liveId = S.liveId || randToken(); commit(); }
-  else if (b.dataset.sheet === 'copy') copyText(sheetUrl(S.liveId), b);
-  else navigator.share({title:`${S.name}: live players sheet`, text:`Follow ${S.name}: who’s sold, to whom, and who’s unsold`, url:sheetUrl(S.liveId)}).catch(() => {});
+  else if (b.dataset.sheet === 'copy') copyText(sheetUrl(sheetIdOf(S)), b);
+  else if (b.dataset.sheet === 'renew') {
+    clearTimeout(armedSheetTimer);
+    if (!armedSheet) { armedSheet = true; armedSheetTimer = setTimeout(() => { armedSheet = false; render(); }, 4000); render(); return; }
+    armedSheet = false; renewSheetLink();
+  }
+  else navigator.share({title:`${S.name}: live players sheet`, text:`Follow ${S.name}: who’s sold, to whom, and who’s unsold`, url:sheetUrl(sheetIdOf(S))}).catch(() => {});
 });
 $('poolFile').addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = '';
@@ -1684,6 +1855,7 @@ $('updBtn').addEventListener('click', () => reloadFresh(newVer));
 onAuthStateChanged(auth, u => {
   window.__appReady = true;
   user = u || null;
+  watchAccess();
   if (listUnsub) listUnsub();
   listUnsub = null; listFor = null; auctions = []; listLoaded = false;
   aid = undefined; // force the open auction to re-subscribe for this account

@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250144';
+import { firebaseConfig, themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250200';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -65,6 +65,7 @@ function render() {
   syncLogo();
   document.title = `${me.name}: bid`;
   $('cTour').textContent = L.name || 'Player auction';
+  $('sheetLink').href = 'sheet.html#' + encodeURIComponent(L.sheetId || liveId);
   $('cTeam').textContent = me.name;
   $('cPurse').textContent = money(left(myTeam));
   $('cMax').textContent = minRule() ? `Max bid ${money(Math.max(0, myLimits().maxBid))}` : '';
@@ -190,7 +191,6 @@ else {
   getDoc(doc(db, 'capLinks', token)).then(snap => {
     if (!snap.exists()) return showMsg('This bid link is no longer active. Ask the auctioneer for a new one.');
     ({liveId, team:myTeam} = snap.data());
-    $('sheetLink').href = 'sheet.html#' + encodeURIComponent(liveId);
     whileVisible(() => onSnapshot(doc(db, 'live', liveId), s => {
       if (!s.exists()) return showMsg('This auction isn’t running any more.');
       L = s.data();

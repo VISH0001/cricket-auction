@@ -26,6 +26,12 @@ On the auction screen, **Create captain links** gives each team its own secret l
 
 Bids are checked and applied by the auctioneer's open control panel: the bid must be for the player still on the block, at the next amount, by a team that can afford it, and outside the team's **bid cooldown** (set on the control panel, to one decimal place). If two captains bid the same amount at the same moment, the first to arrive wins and the other is told. **Replace all links** makes the old links stop working.
 
+## Accounts: email confirmation and approval
+
+New accounts must confirm their email (Firebase sends a link) and then be approved by the organiser (gayarivishal@gmail.com), who sees a "New accounts" card on My auctions with Approve, Decline and Remove access. The Firebase rules in `firestore.rules` enforce this; paste them into Firebase → Firestore → Rules and publish after any change.
+
+The live sheet link can be replaced ("New link"): the old link stops working, and captains' and the auctioneer's pages link to the new one.
+
 ## Auctioneer's phone
 
 The control panel can make one more link, for the auctioneer's own phone. It shows the player on the block and one big button: UNSOLD until the first bid comes in, then SOLD. SOLD stays locked for the wait-before-SOLD time after each new bid, and the control panel ignores a press if a new bid arrived in the meantime. Keep the control panel open, because it applies the presses.

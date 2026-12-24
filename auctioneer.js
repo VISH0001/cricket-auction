@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible } from './shared.js?v=202612250144';
+import { firebaseConfig, themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible } from './shared.js?v=202612250200';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -81,6 +81,7 @@ function render() {
   applyTheme(); syncLogo();
   document.title = `Auctioneer: ${L.name || 'auction'}`;
   $('aTour').textContent = L.name || 'Player auction';
+  $('sheetLink').href = 'sheet.html#' + encodeURIComponent(L.sheetId || liveId);
   setPart('aCounts', L.phase === 'auction' ? `Sold ${L.sold.length}<small>Unsold ${L.unsold.length}</small>` : '');
   const c = L.current, now = Date.now();
   trackLock();
@@ -184,7 +185,6 @@ else {
   getDoc(doc(db, 'capLinks', token)).then(snap => {
     if (!snap.exists() || snap.data().team !== AUCT) return showMsg('This auctioneer link is no longer active. Copy the new one from the control panel.');
     liveId = snap.data().liveId;
-    $('sheetLink').href = 'sheet.html#' + encodeURIComponent(liveId);
     whileVisible(() => onSnapshot(doc(db, 'live', liveId), s => {
       if (!s.exists()) return showMsg('This auction isn’t running any more.');
       L = s.data();
