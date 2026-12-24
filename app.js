@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612242346';
-import { readPlayersFile } from './players.js?v=202612242346';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612242348';
+import { readPlayersFile } from './players.js?v=202612242348';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '24 Dec, 11:46 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '24 Dec, 11:48 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -431,6 +431,7 @@ function renderAuction() {
   const pv = S.pview || 'auto';
   document.querySelectorAll('#pvSeg button').forEach(b => b.classList.toggle('on', b.dataset.pv === pv));
   $('pvNote').textContent = PV_NOTES[pv];
+  $('showBids').checked = S.showBids !== false;
   const sec = pageSec(), custom = pgCustomOpen || !PAGE_PRESETS.includes(sec);
   document.querySelectorAll('#pgSeg button').forEach(b => b.classList.toggle('on', custom ? b.dataset.sec === 'custom' : +b.dataset.sec === sec));
   show('pgCustom', custom);
@@ -764,6 +765,30 @@ function squadPlan() {
   return plan;
 }
 
+// Recent bids for the player on the block (newest first, up to 10). The list is updated in place, so a new bid
+// slides in at the top and the older ones move down and fade.
+function renderRecent(c) {
+  const box = $('pRecent'); if (!box || !c) return;
+  const all = (c.hist || []).filter(h => h.lead).map(h => ({lead:h.lead, bid:h.bid}));
+  if (c.lead) all.push({lead:c.lead, bid:c.bid});
+  const want = all.reverse().slice(0, 10).map(b => Object.assign({key:`${b.bid}:${b.lead}`}, b));
+  box.classList.toggle('hide', !want.length);
+  const ol = box.querySelector('ol'), keep = new Set(want.map(w => w.key));
+  [...ol.children].forEach(li => { if (!keep.has(li.dataset.k)) li.remove(); });
+  want.forEach((w, i) => {
+    let li = [...ol.children].find(x => x.dataset.k === w.key);
+    if (!li) {
+      const t = team(w.lead);
+      li = document.createElement('li'); li.dataset.k = w.key; li.className = 'in';
+      li.style.setProperty('--c', t ? t.color : '#888');
+      li.innerHTML = `<i></i><span>${esc(t ? t.name : '?')}</span><b>${esc(money(w.bid))}</b>`;
+      li.addEventListener('animationend', () => li.classList.remove('in'), {once:true});
+    }
+    if (ol.children[i] !== li) ol.insertBefore(li, ol.children[i] || null);
+    li.style.setProperty('--age', i);
+  });
+}
+
 // The player's name on the projector: as big as fits its column, breaking only between words.
 function fitName() {
   const nm = $('stage').querySelector('.nm'); if (!nm) return;
@@ -859,7 +884,8 @@ function renderProj() {
   } else if (c) {
     const lt = c.lead && team(c.lead);
     const pic = c.photo ? `<div class="pphoto" data-i="${esc(initials(c.name))}">${photoTag(c.photo, 'ph', c.name, 1000)}</div>` : '';
-    h = `<div class="pc${pic ? ' withph' : ''}">${pic}<div>
+    const rb = S.showBids !== false;
+    h = `<div class="pc${pic ? ' withph' : ''}${rb ? ' withrb' : ''}">${pic}<div>
         <div class="lot">${c.sn ? `Player no. ${c.sn}` : `Player #${S.sold.length + S.unsold.length + 1}`}</div>
         <div class="nm">${esc(c.name)}</div>
         ${c.details ? `<div class="pdet">${esc(c.details)}</div>` : ''}
@@ -867,7 +893,7 @@ function renderProj() {
         ${c.unavail ? `<div class="pun">${esc(unavailText(c.unavail))}</div>` : ''}
         <div class="base" style="margin-top:1.5vh">Base price ${esc(money(c.base))}</div>
       </div>
-      <div class="bidbox" id="pBid"></div></div>`;
+      <div class="rcol"><div class="bidbox" id="pBid"></div>${rb ? '<div class="rb hide" id="pRecent"><div class="rbh">Recent bids</div><ol></ol></div>' : ''}</div></div>`;
     bidHTML = `<div class="lab">${lt ? 'Current bid' : 'Opening at'}</div>
         <div class="amt">${bigAmount(lt ? c.bid : c.base, S.unit)}</div>
         ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${esc(lt.name)}</div>` : `<div class="who wait">Waiting for the first bid</div>`}`;
@@ -886,6 +912,7 @@ function renderProj() {
   if (turning && !live) return; // keep the outgoing page on screen until its slide-out ends
   setHTML($('stage'), h);
   const pb = $('pBid'); if (pb) setHTML(pb, bidHTML);
+  renderRecent(c);
   fitName();
   if (plan) {
     fitSquads(plan);
@@ -1247,6 +1274,7 @@ $('pgSec').addEventListener('input', e => {
   if (validSec(v) && v !== S.pageSec) { S.pageSec = v; commit(true); }
 });
 $('pgSec').addEventListener('change', e => { e.target.value = pageSec(); });
+$('showBids').addEventListener('change', e => { S.showBids = e.target.checked; commit(); });
 $('pvSeg').addEventListener('click', e => {
   const b = e.target.closest('button[data-pv]'); if (!b) return;
   S.pview = b.dataset.pv; commit();
