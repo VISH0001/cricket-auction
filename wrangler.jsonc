@@ -1,9 +1,23 @@
-// Cloudflare Workers: serves this folder as a static site (no server code).
-// The Worker in the Cloudflare dashboard must have the same name.
+// Cloudflare Workers settings. The Worker in the Cloudflare dashboard must have the same name.
+// Files in this folder are the website (served free, straight from Cloudflare). worker.js runs only for /api/...
+// and gives each auction a live room for the players sheet (SheetRoom, a Durable Object).
 {
   "name": "cricket",
+  "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "binding": "ASSETS"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "SheetRoom" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SheetRoom"] }
+  ],
+  "vars": {
+    // where the room checks a push's key (the auction's public live copy); public settings, as in shared.js
+    "FIRESTORE_BASE": "https://firestore.googleapis.com/v1/projects/cricket-auction-a6eda/databases/(default)/documents",
+    "FIREBASE_API_KEY": "AIzaSyAsz95y4C_02nJfWThjtnMjku7d9wJ_sCA"
   }
 }

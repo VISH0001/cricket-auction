@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250104';
-import { readPlayersFile } from './players.js?v=202612250104';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250134';
+import { readPlayersFile } from './players.js?v=202612250134';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 1:04 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 1:34 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -164,6 +164,7 @@ function saveLive(st) {
     // (not on every bid), so people watching the sheet don't cost a read per bid
     const board = boardData(st), bkey = st.liveId + JSON.stringify(board);
     if (bkey !== boardSaved) { boardSaved = bkey; setDoc(doc(db, 'live', st.liveId + '_board'), board).catch(showErr); }
+    pushSheet(st);
   }
 }
 let poolSaved = '', boardSaved = '';
@@ -171,7 +172,60 @@ function boardData(st) {
   const L = liveData(st), c = st.current;
   return {v:1, owner:L.owner, logoId:L.logoId, name:L.name, theme:L.theme, themeCustom:L.themeCustom, unit:L.unit, purse:L.purse, phase:L.phase,
     rules:L.rules, teams:L.teams, sold:L.sold, unsold:L.unsold,
-    current:c ? {pid:c.pid || null, sn:c.sn || null, name:c.name, base:c.base} : null};
+    current:c ? {pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', base:c.base} : null};
+}
+// What the Cloudflare room sends to the live sheet: the board plus the current bid (updates there are free).
+function sheetState(st) {
+  const b = boardData(st), c = st.current;
+  if (c) Object.assign(b.current, {bid:c.bid ?? null, lead:c.lead ?? null});
+  return b;
+}
+
+/* ---------- live sheet on Cloudflare ---------- */
+// Every change is sent to the auction's room (worker.js), which forwards it to every open sheet. A push carries
+// the auction's secret sheet key; the room checks it against sheetHash in the public live copy.
+const pushQ = {for:null, sent:{}, busy:false, next:null, off:false, tries:0, timer:null};
+function pushSheet(st) {
+  if (!st || !st.liveId || !st.sheetKey || pushQ.off || isProj()) return;
+  pushQ.next = {liveId:st.liveId, key:st.sheetKey,
+    parts:{state:JSON.stringify(sheetState(st)), pool:JSON.stringify(poolData(st)), logo:JSON.stringify(st === S ? logoData || null : null)}};
+  if (!pushQ.busy) flushPush();
+}
+async function flushPush() {
+  const job = pushQ.next; if (!job) return;
+  pushQ.next = null;
+  if (pushQ.for !== job.liveId + job.key) { pushQ.for = job.liveId + job.key; pushQ.sent = {}; }
+  const body = {key:job.key};
+  const parts = ['state', 'pool', 'logo'].filter(k => pushQ.sent[k] !== job.parts[k]);
+  if (!parts.length) return;
+  for (const k of parts) body[k] = JSON.parse(job.parts[k]);
+  pushQ.busy = true;
+  let retry = 0;
+  try {
+    const r = await fetch(`${location.origin}/api/sheet/${encodeURIComponent(job.liveId)}/push`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    if (r.ok) { for (const k of parts) pushQ.sent[k] = job.parts[k]; pushQ.tries = 0; }
+    else if ([404, 405, 501].includes(r.status)) pushQ.off = true; // no room here (a copy of the site without Cloudflare): the sheet uses Firebase
+    else retry = r.status === 403 ? 5000 : 3000; // 403: the room hasn't seen the new key's hash in Firebase yet
+  } catch (e) { retry = 5000; }
+  pushQ.busy = false;
+  if (retry && pushQ.tries++ < 30) {
+    if (!pushQ.next) pushQ.next = job; // try again (a newer change, if any, replaces it)
+    clearTimeout(pushQ.timer); pushQ.timer = setTimeout(flushPush, retry);
+    return;
+  }
+  if (pushQ.next) flushPush();
+}
+// Each auction with a live sheet gets a secret sheet key (kept in the private auction) and its hash (public).
+let sheetKeyBusy = false;
+async function ensureSheetKey() {
+  if (!S || !S.liveId || S.sheetKey || sheetKeyBusy || isProj() || !(window.crypto && crypto.subtle)) return;
+  sheetKeyBusy = true;
+  try {
+    const key = randToken() + randToken();
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+    const hash = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    if (S && S.liveId && !S.sheetKey) { S.sheetKey = key; S.sheetHash = hash; commit(); }
+  } finally { sheetKeyBusy = false; }
 }
 const poolData = st => (st.pool || []).map((p, i) => ({id:p.id, sn:p.sn || i + 1, name:p.name, role:p.role || '', details:p.details || '', unavail:p.unavail || ''}));
 // What the captains' bid pages can see: a copy of the auction without the links or bid history.
@@ -180,6 +234,7 @@ function liveData(st) {
   return {
     v:1, owner:user.uid, logoId:st.logoId || null, name:st.name || '', theme:st.theme || '', themeCustom:st.themeCustom || null, unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
+    sheetHash:st.sheetHash || null,
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN), soldWait:cleanWait(st.soldWait ?? DEFAULT_SOLD_WAIT),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds || []), stopped:!!(st.stopped && st.stopped[t.id])})),
     rules:{minPlayers:(st.rules || {}).minPlayers || 0, minPrice:(st.rules || {}).minPrice || 0, maxPlayers:(st.rules || {}).maxPlayers || 0},
@@ -347,6 +402,7 @@ function syncListListener() {
   }, showErr);
 }
 function render() {
+  ensureSheetKey();
   syncListListener();
   syncBidListener();
   syncLogo();
@@ -711,7 +767,7 @@ function syncLogo() {
   logoSub = null; logoSubId = want; logoData = null; showLogo(null);
   if (want) logoSub = onSnapshot(doc(db, 'live', want), snap => {
     logoData = snap.exists() ? snap.data().logo || null : null;
-    showLogo(logoData); render();
+    showLogo(logoData); render(); pushSheet(S);
   }, () => {});
 }
 function renderLogoCtl() {
@@ -785,6 +841,7 @@ async function restoreBackup(b) {
   if (orig) {
     data.liveId = orig.liveId || data.liveId || null; // the live sheet link people already have
     data.logoId = orig.logoId || data.logoId || null;
+    if (orig.sheetKey) { data.sheetKey = orig.sheetKey; data.sheetHash = orig.sheetHash; }
   }
   const open = S && aid === id;
   if (open) clearTimeout(saveTimer); // a half-typed setup change shouldn't land on top of the restored auction
@@ -1426,7 +1483,7 @@ $('resetBtn').addEventListener('click', e => {
   // Captain links stop working (the saved copy remembers them, and Restore switches them back on).
   // The live sheet link and the logo stay.
   for (const tok of allTokens(S)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
-  const keep = {name:S.name, logoId:S.logoId || null, liveId:S.liveId || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
+  const keep = {name:S.name, logoId:S.logoId || null, liveId:S.liveId || null, sheetKey:S.sheetKey || null, sheetHash:S.sheetHash || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
   S = Object.assign(fresh(keep.name), keep);
   commit();
   poolMessage('');

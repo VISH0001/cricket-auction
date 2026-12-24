@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible } from './shared.js?v=202612250104';
+import { firebaseConfig, themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible } from './shared.js?v=202612250134';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);

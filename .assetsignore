@@ -8,3 +8,4 @@ wrangler.jsonc
 README.md
 firestore.rules
 .gitignore
+worker.js

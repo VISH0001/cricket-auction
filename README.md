@@ -18,6 +18,8 @@ Photos must be shared in Drive as “Anyone with the link”. They show on the p
 
 In the **Players list** card, **Create live sheet link** gives a view-only page (`sheet.html#<liveId>`) laid out like a spreadsheet: every player from the uploaded sheet, green when sold (with team and price), red when unsold, yellow while on the block. It has counts and filters (yet to come, sold, unsold, by team), search, and each team's spend and purse, and it updates as the auction goes. Captains' bid pages link to it too. It reads `live/<liveId>` and `live/<liveId>_pool` (the players list, written only when it changes), so it needs no extra database rules.
 
+
+The sheet is fed by a small Cloudflare program (`worker.js`): each auction gets a live "room" (a Durable Object) that the control panel sends every change to, and that forwards it to every open sheet. Forwarding is free on Cloudflare, so a big audience doesn't use Firebase reads. Pushes need the auction's secret sheet key, checked against `sheetHash` in the auction's public live copy. If a viewer can't reach the room, the sheet falls back to Firebase (`live/<id>_board`, which changes once per player, not per bid). Pages in the background pause after 20 seconds.
 ## Captain bid links
 
 On the auction screen, **Create captain links** gives each team its own secret link (`captain.html#<token>`). A captain opens it on a phone, with no sign-in, and gets a big BID button that glows while bidding is open. The page shows the player on the block, the current bid and who holds it, and further down their squad, spend and purse left.

@@ -1,7 +1,7 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250104';
+import { firebaseConfig, themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250134';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -15,7 +15,13 @@ const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const unText = u => /^(not\s+available|unavailable)/i.test(u) ? u : `Unavailable: ${u}`;
 
 let logoSub = null, logoSubId = null;
+let liveMode = false, roomLogo = null; // liveMode: the Cloudflare room is feeding the sheet (players list and logo too)
 function syncLogo() {
+  if (liveMode) {
+    if (logoSub) { logoSub(); logoSub = null; logoSubId = null; }
+    showLogo(roomLogo);
+    return;
+  }
   const want = L.logoId || null;
   if (want === logoSubId) return;
   if (logoSub) logoSub();
@@ -105,27 +111,79 @@ $('sSearch').addEventListener('input', e => { query = e.target.value; render(); 
 
 if (!id) showMsg('This link is incomplete. Ask the auctioneer for the live sheet link.');
 else {
-  // The sheet reads live/<id>_board, which changes only when a player comes up, is sold or goes unsold.
-  // (If the control panel hasn't written it yet, it falls back to the full live copy.)
-  let full = null;
-  const fail = err => { console.error(err); showMsg('Couldn’t load the sheet. Check your internet and reload the page.'); };
-  const useFull = on => {
-    if (on && !full) full = onSnapshot(doc(db, 'live', id), s => {
-      if (!s.exists()) return showMsg('This sheet isn’t available any more. Ask the auctioneer for a new link.');
-      L = s.data(); lastAt = Date.now(); render();
-    }, fail);
-    if (!on && full) { full(); full = null; }
-  };
+  // Normally the sheet comes from the auction's Cloudflare room (worker.js): one live connection that receives
+  // every change, bids included, at no cost per viewer. If the room can't be reached (or hasn't heard from the
+  // control panel yet), the sheet reads Firebase instead: live/<id>_board, which changes once per player.
   whileVisible(() => {
-    const stop = onSnapshot(doc(db, 'live', id + '_board'), s => {
-      if (!s.exists()) return useFull(true);
+    const stopRoom = connectRoom();
+    return () => { stopRoom(); useFirebase(false); };
+  });
+}
+addEventListener('hashchange', () => location.reload());
+
+let fb = null; // stops the Firebase listeners
+function useFirebase(on) {
+  if (on && !fb) {
+    let full = null;
+    const fail = err => { console.error(err); if (!liveMode) showMsg('Couldn’t load the sheet. Check your internet and reload the page.'); };
+    const useFull = want => {
+      if (want && !full) full = onSnapshot(doc(db, 'live', id), s => {
+        if (liveMode) return;
+        if (!s.exists()) return showMsg('This sheet isn’t available any more. Ask the auctioneer for a new link.');
+        L = s.data(); lastAt = Date.now(); render();
+      }, fail);
+      if (!want && full) { full(); full = null; }
+    };
+    const stopBoard = onSnapshot(doc(db, 'live', id + '_board'), s => {
+      if (liveMode) return;
+      if (!s.exists()) return useFull(true); // the control panel hasn't written the board yet
       useFull(false);
       L = s.data(); lastAt = Date.now(); render();
     }, fail);
-    return () => { stop(); useFull(false); };
-  });
-  onSnapshot(doc(db, 'live', id + '_pool'), s => { P = s.exists() ? (s.data().players || []) : []; render(); },
-    err => { console.error(err); P = []; render(); });
+    const stopPool = onSnapshot(doc(db, 'live', id + '_pool'), s => {
+      if (liveMode) return;
+      P = s.exists() ? (s.data().players || []) : []; render();
+    }, err => { console.error(err); if (P === null) { P = []; render(); } });
+    fb = () => { stopBoard(); stopPool(); useFull(false); };
+  }
+  if (!on && fb) { fb(); fb = null; }
 }
-addEventListener('hashchange', () => location.reload());
+
+// The live connection to the room, with reconnecting and a keep-alive. Returns a function that closes it.
+function connectRoom() {
+  let ws = null, closed = false, tries = 0, retryTimer = null, fallbackTimer = null, lastMsg = 0, heard = false;
+  const fallback = () => { clearTimeout(fallbackTimer); fallbackTimer = setTimeout(() => { if (!liveMode) useFirebase(true); }, 4000); };
+  const open = () => {
+    if (closed) return;
+    try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/sheet/${encodeURIComponent(id)}/ws`); }
+    catch (e) { useFirebase(true); return; }
+    lastMsg = Date.now();
+    ws.onmessage = e => {
+      lastMsg = Date.now();
+      if (e.data === 'pong') return;
+      let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+      tries = 0; heard = true;
+      if (m.state) { L = m.state; lastAt = Date.now(); liveMode = true; useFirebase(false); clearTimeout(fallbackTimer); }
+      else if (m.hello) { liveMode = false; useFirebase(true); } // the room is empty so far: Firebase until it fills
+      if (m.pool) P = m.pool;
+      if ('logo' in m) roomLogo = m.logo || null;
+      if (liveMode && P === null) P = [];
+      if (L) render();
+    };
+    ws.onclose = () => {
+      if (closed) return;
+      liveMode = false;
+      if (heard) fallback(); else useFirebase(true); // never reached the room: straight to Firebase
+      retryTimer = setTimeout(open, Math.min(30000, 1000 * 2 ** tries++));
+    };
+  };
+  const keepAlive = setInterval(() => {
+    if (!ws || ws.readyState !== 1) return;
+    if (Date.now() - lastMsg > 75000) { try { ws.close(); } catch (e) {} return; } // silent connection: start again
+    try { ws.send('ping'); } catch (e) {}
+  }, 30000);
+  fallback(); // if nothing has arrived in 4 seconds, show the sheet from Firebase meanwhile
+  open();
+  return () => { closed = true; liveMode = false; clearTimeout(retryTimer); clearTimeout(fallbackTimer); clearInterval(keepAlive); try { ws && ws.close(); } catch (e) {} };
+}
 watchVersion(new URL(import.meta.url).searchParams.get('v'), v => reloadFresh(v));
