@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN } from './shared.js';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor } from './shared.js';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -20,7 +20,7 @@ const team = id => L.teams.find(t => t.id === id);
 const spent = id => L.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
 const left = id => L.purse - spent(id);
 const money = n => `${fmt(n)} ${L.unit || ''}`.trim();
-const nextBid = () => { const c = L.current; return c ? (c.lead ? c.bid + L.inc : c.base) : 0; };
+const nextBid = () => { const c = L.current; return c ? (c.lead ? c.bid + incFor(c.bid, L.incTiers, L.inc) : c.base) : 0; };
 const coolMs = () => Math.max(300, cleanCooldown(L.cooldown ?? DEFAULT_COOLDOWN) * 1000);
 
 function showMsg(text) {

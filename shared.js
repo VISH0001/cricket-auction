@@ -33,6 +33,14 @@ export function randToken() {
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+// How much the next bid goes up by when the current bid is `amount`:
+// the first price range whose "up to" covers it, otherwise the flat increment `inc`.
+export function incFor(amount, tiers, inc) {
+  const list = (tiers || []).filter(t => t && t.upTo > 0 && t.inc > 0).sort((a, b) => a.upTo - b.upTo);
+  for (const t of list) if (amount <= t.upTo) return t.inc;
+  return inc > 0 ? inc : 1;
+}
+
 // Bid cooldown, in seconds with one decimal place (0 = none, up to 30).
 export const DEFAULT_COOLDOWN = 1;
 export const cleanCooldown = v => {

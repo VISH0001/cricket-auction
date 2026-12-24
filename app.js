@@ -8,7 +8,7 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown } from './shared.js';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor } from './shared.js';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -73,7 +73,7 @@ let S = null;             // the open auction's state
 let docUnsub = null, docMissing = false;
 let bc = null;            // instant same-computer sync to the projector window
 let proj = null;
-let draft = {name:'', role:'', base:'100'};
+let draft = {name:'', role:'', base:null}; // base null = use the auction's last base price
 let saveTimer = null;
 
 function mkTeams(n, old) {
@@ -88,7 +88,7 @@ function fresh(name) {
 const team = id => S.teams.find(t => t.id === id);
 const spent = id => S.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
 const left = id => S.purse - spent(id);
-const nextBid = () => S.current ? (S.current.lead ? S.current.bid + S.inc : S.current.base) : 0;
+const nextBid = () => S.current ? (S.current.lead ? S.current.bid + incFor(S.current.bid, S.incTiers, S.inc) : S.current.base) : 0;
 const money = n => fmt(n) + ' ' + S.unit;
 const auctionRef = id => doc(db, 'users', user.uid, 'auctions', id);
 
@@ -139,6 +139,7 @@ function liveData(st) {
   const c = st.current, f = st.flash;
   return {
     v:1, owner:user.uid, name:st.name || '', theme:st.theme || '', unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
+    incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color})),
     current:c ? {k:c.k || '', name:c.name, role:c.role || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null} : null,
@@ -254,6 +255,7 @@ function route() {
   if (want !== aid) {
     if (docUnsub) docUnsub();
     docUnsub = null; S = null; docMissing = false; aid = want;
+    draft = {name:'', role:'', base:null};
     try { bc && bc.close(); } catch (e) {}
     bc = null;
     if (aid) {
@@ -349,9 +351,9 @@ function renderSetup() {
 function renderAuction() {
   const c = S.current;
   for (const [id, k] of [['pName','name'],['pRole','role'],['pBase','base']]) {
-    const e = $(id); if (document.activeElement !== e) e.value = draft[k];
+    const e = $(id); if (document.activeElement !== e) e.value = k === 'base' ? (draft.base ?? String(S.lastBase ?? 100)) : draft[k];
   }
-  const ai = $('aInc'); if (document.activeElement !== ai) ai.value = S.inc;
+  renderIncs();
   $('bringBtn').disabled = !!c;
 
   let live;
@@ -393,6 +395,30 @@ function renderAuction() {
     return `<li><span><span class="dot" style="--c:${esc(t.color)}"></span>${esc(x.name)} → ${esc(t.name)}</span><span>${esc(money(x.price))}</span></li>`;
   }).join('') : '<li class="empty">Nobody sold yet.</li>');
   setHTML($('unsoldLog'), S.unsold.length ? S.unsold.slice().reverse().map(x => `<li><span>${esc(x.name)}${x.role ? ' · ' + esc(x.role) : ''}</span><span>Base ${esc(fmt(x.base))}</span></li>`).join('') : '<li class="empty">No unsold players.</li>');
+}
+
+// Bid increment ranges: "up to X → +Y" rows, then a flat increment above the last range.
+const tiersSorted = () => (S.incTiers || []).slice().sort((a, b) => a.upTo - b.upTo);
+function renderIncs() {
+  const tiers = S.incTiers || [], box = $('incRows');
+  if (box.children.length !== tiers.length || box._aid !== aid) {
+    box._aid = aid;
+    box.innerHTML = tiers.map((t, i) => `<div class="inr"><span class="lbl" id="tl${i}"></span><input id="tu${i}" type="number" min="1" inputmode="numeric" aria-label="Range ${i + 1}: up to"><span class="plus">+</span><input id="ti${i}" type="number" min="1" inputmode="numeric" aria-label="Range ${i + 1}: increment"><button type="button" class="x" data-del="${i}" aria-label="Remove this range">✕</button></div>`).join('');
+  }
+  tiers.forEach((t, i) => {
+    const prev = i ? tiers[i - 1].upTo : 0;
+    $('tl' + i).textContent = prev ? `${fmt(prev + 1)} to` : 'Up to';
+    const u = $('tu' + i), n = $('ti' + i);
+    if (document.activeElement !== u) u.value = t.upTo;
+    if (document.activeElement !== n) n.value = t.inc;
+  });
+  const last = tiers.length ? tiers[tiers.length - 1].upTo : 0;
+  $('incAbove').textContent = last ? `Above ${fmt(last)}` : 'Every bid';
+  const ai = $('aInc'); if (document.activeElement !== ai) ai.value = S.inc;
+  const parts = []; let from = 1;
+  for (const t of tiersSorted()) { parts.push(`${fmt(from)}–${fmt(t.upTo)}: +${fmt(t.inc)}`); from = t.upTo + 1; }
+  parts.push(`${tiers.length ? `above ${fmt(from - 1)}` : 'any price'}: +${fmt(S.inc)}`);
+  $('incNote').textContent = 'When the current bid is ' + parts.join(' · ');
 }
 
 function renderLinks() {
@@ -720,15 +746,40 @@ for (const [id, k] of [['pName','name'],['pRole','role'],['pBase','base']]) {
 $('blkForm').addEventListener('submit', e => {
   e.preventDefault();
   if (S.current) return;
-  const name = draft.name.trim(), base = parseInt(draft.base, 10);
+  const name = draft.name.trim(), base = parseInt(draft.base ?? S.lastBase ?? 100, 10);
   if (!name) { tip('Type the player’s name first.'); $('pName').focus(); return; }
   if (!(base >= 0)) { tip('Enter a base price.'); $('pBase').focus(); return; }
   S.current = {k:randToken().slice(0, 12), name, role:draft.role, base, bid:null, lead:null, hist:[]};
   S.flash = null;
-  draft.name = '';
+  S.lastBase = base; // the next player starts from the same base price
+  draft.name = ''; draft.base = null;
   commit();
 });
 $('aInc').addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (v >= 1) { S.inc = v; commit(true); } });
+$('incRows').addEventListener('input', e => {
+  const m = /^t([ui])(\d+)$/.exec(e.target.id); if (!m) return;
+  const t = (S.incTiers || [])[+m[2]], v = parseInt(e.target.value, 10); if (!t || !(v >= 1)) return;
+  if (m[1] === 'u') t.upTo = v; else t.inc = v;
+  commit(true);
+});
+// once a field is left, keep the ranges in price order
+$('incRows').addEventListener('change', () => {
+  if (!S.incTiers) return;
+  const sorted = tiersSorted();
+  if (sorted.some((t, i) => t !== S.incTiers[i])) { S.incTiers = sorted; $('incRows').innerHTML = ''; commit(); }
+  else render();
+});
+$('incRows').addEventListener('click', e => {
+  const b = e.target.closest('button[data-del]'); if (!b) return;
+  S.incTiers.splice(+b.dataset.del, 1); $('incRows').innerHTML = ''; commit();
+});
+$('addInc').addEventListener('click', () => {
+  const tiers = S.incTiers = S.incTiers || [];
+  const last = tiers.length ? tiers[tiers.length - 1] : null;
+  tiers.push({upTo:last ? last.upTo * 2 : Math.max(20, S.inc * 10), inc:last ? last.inc * 2 : S.inc});
+  commit();
+  const i = tiers.length - 1; $('tu' + i).focus(); $('tu' + i).select();
+});
 $('swIn').addEventListener('input', e => {
   const v = parseFloat(e.target.value);
   if (Number.isFinite(v) && v >= 0 && v <= 60) { S.soldWait = cleanWait(v); commit(true); }

@@ -164,6 +164,15 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .live .amt{font-family:var(--cond);font-size:46px;font-weight:800;line-height:1;text-align:right}
 .live .lw{text-align:right;font-weight:600}
 .incrow{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.incs{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.inr{display:flex;align-items:center;gap:8px;margin-top:6px}
+.inr .lbl{flex:0 0 96px;font-size:15px;color:var(--ink)}
+.inr input{width:110px}
+.inr .plus{font-weight:700;color:var(--mute)}
+.inr .sp{flex:0 0 110px}
+.inr .x{min-width:44px;padding:0;color:var(--mute)}
+.addinc{margin-top:10px}
+@media(max-width:400px){.inr .lbl{flex-basis:72px}.inr input{width:86px}.inr .sp{flex-basis:86px}}
 .incrow label{margin:0}
 .incrow input{width:110px}
 .bids{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:8px;margin-top:12px}
@@ -213,8 +222,15 @@ th{font-size:13px;color:var(--mute);font-weight:600}
       <button class="bring" id="bringBtn" type="submit">Bring to auction</button>
     </form>
     <div class="live" id="live"></div>
-    <div class="incrow"><label for="aInc">Bid increment</label><input id="aInc" type="number" min="1" inputmode="numeric"><span class="note" style="margin:0">Tap a team to place its next bid.</span></div>
+    <div class="incs">
+      <label>Bid increments</label>
+      <div id="incRows"></div>
+      <div class="inr"><span class="lbl" id="incAbove">Every bid</span><span class="sp"></span><span class="plus">+</span><input id="aInc" type="number" min="1" inputmode="numeric" aria-label="Increment above the last range"></div>
+      <button type="button" id="addInc" class="addinc">Add a price range</button>
+      <p class="note" id="incNote"></p>
+    </div>
     <div class="incrow" style="margin-top:8px"><label for="swIn">Wait before SOLD</label><input id="swIn" type="number" min="0" max="60" step="0.1" inputmode="decimal"><span class="note" style="margin:0">seconds after the latest bid, so other teams can respond</span></div>
+    <p class="note" style="margin:14px 0 0">Tap a team to place its next bid.</p>
     <div class="bids" id="bids"></div>
     <div class="dec">
       <button class="sold" id="soldBtn" type="button">SOLD</button>
