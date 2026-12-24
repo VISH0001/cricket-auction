@@ -144,7 +144,9 @@ async function placeBid() {
   } catch (err) {
     console.error(err);
     pending = null; coolUntil = 0; render();
-    toast(err && err.code === 'permission-denied' ? 'This link is no longer active. Ask the auctioneer for a new one.' : 'Your bid didn’t send. Check your internet and try again.');
+    toast(err && err.code === 'permission-denied'
+      ? 'The bid was refused by the database. Ask the auctioneer to check the Firestore rules, or for a new link.'
+      : `Your bid didn’t send (${(err && err.code) || 'network'}). Check your internet and try again.`);
   }
 }
 $('bidBtn').addEventListener('click', placeBid);

@@ -157,36 +157,57 @@ function revokeLinks(st) {
   for (const tok of Object.values(st.links || {})) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
   if (st.liveId) deleteDoc(doc(db, 'live', st.liveId)).catch(() => {});
 }
-let bidUnsub = null, bidLive = null;
+let bidUnsub = null, bidLive = null, bidSynced = false;
 const lastBidAt = {};
+let bidLog = []; // the last few bids from captains and what happened to them (shown on the links card)
 const tsMs = t => typeof t === 'number' ? t : t && t.toMillis ? t.toMillis() : Date.now();
 function syncBidListener() {
   const want = user && S && S.liveId && S.phase === 'auction' ? S.liveId : null;
   if (want === bidLive) return;
   if (bidUnsub) bidUnsub();
-  bidUnsub = null; bidLive = want;
+  bidUnsub = null; bidLive = want; bidSynced = false;
   if (!want) return;
-  bidUnsub = onSnapshot(collection(db, 'live', want, 'bids'), qs => {
-    qs.docChanges().filter(ch => ch.type === 'added').map(ch => ch.doc)
-      .sort((a, b) => tsMs(a.data().at) - tsMs(b.data().at))
-      .forEach(handleBid);
-  }, showErr);
+  bidUnsub = onSnapshot(collection(db, 'live', want, 'bids'), {includeMetadataChanges:true}, qs => {
+    const added = qs.docChanges().filter(ch => ch.type === 'added').map(ch => ch.doc)
+      .sort((a, b) => tsMs(a.data().at) - tsMs(b.data().at));
+    if (!bidSynced) {
+      // bids already waiting when this screen started listening are out of date: clear them, don't apply them
+      added.forEach(d => deleteDoc(d.ref).catch(() => {}));
+      if (!qs.metadata.fromCache) bidSynced = true;
+      return;
+    }
+    added.forEach(handleBid);
+  }, err => {
+    console.error(err);
+    logBid(null, 0, err.code === 'permission-denied'
+      ? 'Can’t receive bids: the database rules need updating (Firestore → Rules → paste → Publish).'
+      : 'Can’t receive bids: ' + (err.message || err));
+    render();
+  });
+}
+function logBid(teamId, amt, result) {
+  const t = teamId && S && team(teamId);
+  bidLog.unshift({at:Date.now(), who:t ? t.name : '', amt, result});
+  bidLog = bidLog.slice(0, 4);
 }
 function handleBid(d) {
   const r = d.data();
   deleteDoc(d.ref).catch(() => {});
-  if (!S || S.phase !== 'auction' || bidLive !== S.liveId) return;
-  const c = S.current, at = tsMs(r.at);
-  if (!c || r.pkey !== c.k || !team(r.team)) return;   // bid for a player who is no longer on the block
-  if (Math.abs(Date.now() - at) > 20000) return;       // old request (e.g. this screen was closed)
-  if (c.lead === r.team) return;                       // already the highest bidder
-  if (r.amt !== nextBid() || left(r.team) < r.amt) return; // another team bid first, or not enough purse
+  if (!S || S.phase !== 'auction' || bidLive !== S.liveId || !team(r.team)) return;
+  const c = S.current, at = tsMs(r.at), amt = Number(r.amt);
+  const reject = why => { logBid(r.team, amt, why); render(); };
+  if (!c) return reject('no player on the block');
+  if ((r.pkey || '') !== (c.k || '')) return reject('that player is no longer on the block');
+  if (c.lead === r.team) return reject('already the highest bidder');
+  if (amt !== nextBid()) return reject('another team bid first');
+  if (left(r.team) < amt) return reject('not enough purse');
   const cd = cleanCooldown(S.cooldown ?? DEFAULT_COOLDOWN) * 1000;
-  if (lastBidAt[r.team] && at - lastBidAt[r.team] < cd - 150) return; // too soon after this team's last bid
+  if (lastBidAt[r.team] && at - lastBidAt[r.team] < cd - 150) return reject('too soon (cooldown)'); // both times are the server's clock
   lastBidAt[r.team] = at;
   c.hist = c.hist || [];
   c.hist.push({lead:c.lead, bid:c.bid});
-  c.lead = r.team; c.bid = r.amt;
+  c.lead = r.team; c.bid = amt;
+  logBid(r.team, amt, 'accepted');
   commit();
 }
 async function copyText(text, btn) {
@@ -359,6 +380,9 @@ function renderAuction() {
 }
 
 function renderLinks() {
+  setHTML($('bidAct'), !S.links ? '' : bidLog.length
+    ? '<b>Bid activity</b>' + bidLog.map(x => `<div class="${x.result === 'accepted' ? 'ok' : 'no'}">${new Date(x.at).toLocaleTimeString('en-IN')} · ${x.who ? `${esc(x.who)} ${esc(fmt(x.amt))} · ` : ''}${esc(x.result)}</div>`).join('')
+    : '<b>Bid activity</b><div>No bids from captains yet. Each bid will show here, with whether it was accepted.</div>');
   const cd = $('cdIn'); if (document.activeElement !== cd) cd.value = cleanCooldown(S.cooldown ?? DEFAULT_COOLDOWN).toFixed(1);
   const links = S.links || {}, has = S.teams.some(t => links[t.id]);
   const canShare = !!navigator.share;
