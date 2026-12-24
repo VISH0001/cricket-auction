@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250013';
-import { readPlayersFile } from './players.js?v=202612250013';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250023';
+import { readPlayersFile } from './players.js?v=202612250023';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 12:13 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 12:23 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -449,6 +449,9 @@ function renderAuction() {
   document.querySelectorAll('#pvSeg button').forEach(b => b.classList.toggle('on', b.dataset.pv === pv));
   $('pvNote').textContent = PV_NOTES[pv];
   $('showBids').checked = S.showBids !== false;
+  const ts = teamScale();
+  $('tsVal').textContent = Math.round(ts * 100) + '%';
+  $('tsDown').disabled = ts <= TS_MIN; $('tsUp').disabled = ts >= TS_MAX; $('tsReset').disabled = ts === 1;
   const sec = pageSec(), custom = pgCustomOpen || !PAGE_PRESETS.includes(sec);
   document.querySelectorAll('#pgSeg button').forEach(b => b.classList.toggle('on', custom ? b.dataset.sec === 'custom' : +b.dataset.sec === sec));
   show('pgCustom', custom);
@@ -1039,6 +1042,7 @@ function renderProj() {
   // after SOLD or Unsold the player's card stays up for a few seconds with the result on it
   const res = flashing && !c && f && f.p && S.phase === 'auction' ? f : null;
   const live = projLive() || !!res;
+  $('pTeams').style.setProperty('--ts', teamScale());
   $('pTeams').style.setProperty('--cols', Math.ceil(n / Math.ceil(n / 8)));
   $('pTeams').classList.toggle('hide', !live);
   $('pTitle').textContent = S.name || 'Cricket player auction';
@@ -1089,7 +1093,7 @@ function renderProj() {
     const last = S.sold[S.sold.length - 1], lt = last && team(last.team);
     h = `<div class="idle">${logoData ? `<span class="logob"><img src="${esc(logoData)}" alt=""></span>` : ''}<div class="big">Next player coming up</div>${lt ? `<p>Last sold: ${esc(last.name)} to ${esc(lt.name)} for ${esc(money(last.price))}</p>` : ''}</div>`;
   }
-  setHTML($('pStat'), pageNote + (S.phase === 'auction' ? `<span>Sold <b>${S.sold.length}</b></span><span>Unsold <b>${S.unsold.length}</b></span>` : '<span>Starting soon</span>'));
+  setHTML($('pStat'), pageNote + (S.phase === 'auction' ? '' : '<span>Starting soon</span>'));
   if (flashing && !res) { // an older SOLD/Unsold without the player's card: the full-screen stamp
     const ft = f.team && team(f.team);
     h += f.k === 'sold' && ft
@@ -1511,6 +1515,13 @@ $('pgSec').addEventListener('input', e => {
 });
 $('pgSec').addEventListener('change', e => { e.target.value = pageSec(); });
 $('showBids').addEventListener('change', e => { S.showBids = e.target.checked; commit(); });
+// Text size in the projector's team boxes, 60% to 200% in steps of 10%
+const TS_MIN = .6, TS_MAX = 2;
+const teamScale = () => { const v = Math.round(Number(S && S.teamScale) * 10) / 10; return Number.isFinite(v) && v >= TS_MIN && v <= TS_MAX ? v : 1; };
+const setTeamScale = v => { S.teamScale = Math.min(TS_MAX, Math.max(TS_MIN, Math.round(v * 10) / 10)); commit(); };
+$('tsDown').addEventListener('click', () => setTeamScale(teamScale() - .1));
+$('tsUp').addEventListener('click', () => setTeamScale(teamScale() + .1));
+$('tsReset').addEventListener('click', () => setTeamScale(1));
 $('pvSeg').addEventListener('click', e => {
   const b = e.target.closest('button[data-pv]'); if (!b) return;
   S.pview = b.dataset.pv; commit();
