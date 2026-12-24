@@ -119,6 +119,7 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 td.r,th.r{text-align:right}
 tr.me td{font-weight:700}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:8px}
+.sheetlink{display:flex;align-items:center;justify-content:center;min-height:48px;margin:22px 0 0;border-radius:12px;background:var(--ink);color:var(--field2);font-weight:700;text-decoration:none}
 .top{display:block;margin:28px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:0 22px;min-height:44px}
 </style>
   <h2>Your squad</h2>
@@ -126,6 +127,7 @@ tr.me td{font-weight:700}
   <ul class="plist" id="sList"></ul>
   <h3>All teams</h3>
   <table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Purse left</th></tr></thead><tbody id="sTeams"></tbody></table>
+  <a class="sheetlink" id="sheetLink" target="_blank" rel="noopener">All players: live sheet</a>
   <button class="top" id="topBtn" type="button">Back to bidding</button>
 </section>
 

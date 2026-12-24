@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live players sheet</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#163d8f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--field:#163d8f;--field2:#0a1c45;--accent:#e0312f;--bg:#f4f5f7;--ink:#14171f;--mute:#5b6170;--line:#dde1e7;
+  --sold:#e3f5e8;--soldInk:#11733a;--uns:#fde6e6;--unsInk:#b3261e;--block:#fff1c9;--blockInk:#8a5a00;--cond:"Barlow Condensed","Arial Narrow",Barlow,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:var(--cond);line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="msg" class="msg"><p id="msgText">Connecting…</p></div>
+<style>.msg{min-height:100svh;display:grid;place-items:center;padding:24px;text-align:center;font-size:18px}</style>
+
+<div id="page" class="hide">
+<style>
+.top{background:var(--field);color:#fff;padding:16px clamp(14px,3vw,32px)}
+.top .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 16px}
+.top h1{font-size:clamp(28px,4vw,40px);font-weight:800}
+.top small{display:block;opacity:.85;font-size:14px}
+.liveb{display:flex;align-items:center;gap:8px;font-size:14px;opacity:.9}
+.liveb i{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.7);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+main{max-width:1240px;margin:auto;padding:14px clamp(10px,3vw,32px) 40px;display:grid;gap:14px}
+.onblock{background:var(--block);border:1px solid #f0d58a;border-radius:12px;padding:12px 16px;font-size:16px}
+.onblock b{font-family:var(--cond);font-size:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;border-radius:999px;border:1px solid var(--line);background:#fff;padding:0 14px;font-weight:600;cursor:pointer}
+.chip b{font-family:var(--cond);font-size:18px;margin-left:4px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip.sold{border-left:6px solid var(--soldInk)}.chip.uns{border-left:6px solid var(--unsInk)}.chip.left{border-left:6px solid #b9bec8}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.tools input,.tools select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;font-size:16px}
+.tools input{flex:1 1 220px}
+</style>
+<header class="top"><div class="in">
+  <div><small>Live players sheet</small><h1 id="sTitle"></h1></div>
+  <div class="liveb"><i></i><span id="sUpd">Live</span></div>
+</div></header>
+<main>
+  <div class="onblock hide" id="sBlock"></div>
+  <div class="chips" id="sChips"></div>
+  <div class="tools">
+    <input id="sSearch" type="search" placeholder="Search name, role or serial no." aria-label="Search players">
+    <select id="sTeam" aria-label="Show one team"></select>
+  </div>
+
+<style>
+.tbl{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:#eef0f4;font-size:13px;color:var(--mute);font-weight:700;z-index:1}
+td.no{width:3.2em;text-align:right;color:var(--mute);font-family:var(--cond);font-size:17px;font-weight:700}
+td.nm b{font-weight:600;font-size:16px}
+.rl{display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:6px;background:#fff;color:var(--mute);vertical-align:1px}
+.sub{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.sub.un{color:var(--unsInk)}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+tr.sold{background:var(--sold)}tr.sold td:first-child{box-shadow:inset 6px 0 0 var(--tc,var(--soldInk))}
+tr.uns{background:var(--uns)}tr.uns td:first-child{box-shadow:inset 6px 0 0 var(--unsInk)}
+tr.block{background:var(--block)}tr.block td:first-child{box-shadow:inset 6px 0 0 #e0a800}
+tr.sold .pill{background:var(--soldInk);color:#fff}tr.uns .pill{background:var(--unsInk);color:#fff}tr.block .pill{background:#e0a800;color:#fff}tr.left .pill{background:#e7e9ee;color:var(--mute)}
+.tm{font-weight:600}.tm i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--tc);margin-right:6px}
+td.pr{font-family:var(--cond);font-size:18px;font-weight:700;text-align:right;white-space:nowrap}
+.m{display:none}
+@media(max-width:760px){.w{display:none}.m{display:block}td.st{text-align:right}td.st .tm,td.st .prm{display:block;margin-top:3px;font-size:13px}.prm{font-family:var(--cond);font-size:17px!important;font-weight:700}}
+.empty{padding:18px;color:var(--mute);text-align:center}
+</style>
+  <div class="tbl"><table>
+    <thead><tr><th>No.</th><th>Player</th><th class="w">Role</th><th class="w">Details</th><th class="w">Unavailability</th><th>Status</th><th class="w">Team</th><th class="w" style="text-align:right">Price</th></tr></thead>
+    <tbody id="sRows"></tbody>
+  </table></div>
+
+<style>
+.teams h2{font-size:24px;font-weight:700;margin:10px 0 8px}
+.teams table td,.teams table th{padding:8px 10px}
+.teams td.r,.teams th.r{text-align:right}
+</style>
+  <section class="teams">
+    <h2>Teams</h2>
+    <div class="tbl"><table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th></tr></thead><tbody id="sTeams"></tbody></table></div>
+  </section>
+  <p style="color:var(--mute);font-size:13px;margin:0">This page updates by itself as players are sold. Green rows are sold, red rows are unsold, yellow is on the block now.</p>
+</main>
+</div>
+
+<script type="module" src="sheet.js"></script>
+</body>
+</html>

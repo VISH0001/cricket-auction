@@ -1,0 +1,99 @@
+// Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { firebaseConfig, THEMES, esc, fmt } from './shared.js';
+
+const db = getFirestore(initializeApp(firebaseConfig));
+const $ = id => document.getElementById(id);
+const id = decodeURIComponent(location.hash.slice(1)).trim();
+let L = null, P = null, lastAt = 0;
+let filter = 'all', teamF = '', query = '';
+
+function showMsg(t) { $('msgText').textContent = t; $('msg').classList.remove('hide'); $('page').classList.add('hide'); }
+function setHTML(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const unText = u => /^(not\s+available|unavailable)/i.test(u) ? u : `Unavailable: ${u}`;
+
+function rows() {
+  const sold = Array.isArray(L.sold) ? L.sold : [], uns = Array.isArray(L.unsold) ? L.unsold : [], c = L.current;
+  const soldBy = new Map(sold.filter(x => x.pid).map(x => [x.pid, x]));
+  const unsSet = new Set(uns.filter(x => x.pid).map(x => x.pid));
+  const out = (P || []).map(p => {
+    const s = soldBy.get(p.id);
+    const st = c && c.pid === p.id ? 'block' : s ? 'sold' : unsSet.has(p.id) ? 'uns' : 'left';
+    return Object.assign({st, team:s ? s.team : null, price:s ? s.price : null}, p);
+  }).sort((a, b) => a.sn - b.sn);
+  // players typed in by hand (not on the uploaded list)
+  for (const x of sold) if (!x.pid) out.push({sn:null, name:x.name, role:x.role, st:'sold', team:x.team, price:x.price});
+  for (const x of uns) if (!x.pid) out.push({sn:null, name:x.name, role:x.role, st:'uns'});
+  if (c && !c.pid) out.push({sn:null, name:c.name, role:c.role, details:c.details, st:'block'});
+  return out;
+}
+
+function render() {
+  if (!L || P === null) return;
+  $('msg').classList.add('hide'); $('page').classList.remove('hide');
+  const th = THEMES.find(t => t.id === L.theme) || THEMES[0];
+  document.documentElement.style.setProperty('--field', th.field);
+  document.documentElement.style.setProperty('--accent', th.accent);
+  document.querySelector('meta[name=theme-color]').content = th.field;
+  document.title = `${L.name || 'Auction'}: live players sheet`;
+  $('sTitle').textContent = L.name || 'Player auction';
+  const team = tid => (L.teams || []).find(t => t.id === tid);
+
+  // on the block now
+  const c = L.current, lt = c && c.lead && team(c.lead);
+  setHTML($('sBlock'), c ? `On the block now: <b>${esc(c.name)}</b>${c.sn ? ` (no. ${esc(c.sn)})` : ''} · ${lt ? `highest bid <b>${esc(fmt(c.bid))}</b> by ${esc(lt.name)}` : `opening at ${esc(fmt(c.base))}`}` : '');
+  $('sBlock').classList.toggle('hide', !c);
+
+  const all = rows();
+  const count = k => all.filter(r => r.st === k).length;
+  setHTML($('sChips'), [['all', 'All', all.length], ['left', 'Yet to come', count('left') + count('block')], ['sold', 'Sold', count('sold')], ['uns', 'Unsold', count('uns')]]
+    .map(([k, label, n]) => `<button type="button" class="chip ${k}${filter === k ? ' on' : ''}" data-f="${k}">${label}<b>${n}</b></button>`).join(''));
+
+  const sel = $('sTeam');
+  const opts = '<option value="">All teams</option>' + (L.teams || []).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  if (sel._h !== opts) { sel.innerHTML = opts; sel._h = opts; sel.value = teamF; }
+
+  const q = norm(query);
+  const shown = all.filter(r => (filter === 'all' || r.st === filter || (filter === 'left' && r.st === 'block'))
+    && (!teamF || r.team === teamF)
+    && (!q || norm(`${r.name} ${r.role} ${r.details}`).includes(q) || String(r.sn) === q));
+  setHTML($('sRows'), shown.length ? shown.map(r => {
+    const t = r.team && team(r.team);
+    const status = {sold:'Sold', uns:'Unsold', block:'On the block', left:'Yet to come'}[r.st];
+    const tm = t ? `<span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span>` : '';
+    return `<tr class="${r.st}"${t ? ` style="--tc:${esc(t.color)}"` : ''}>
+      <td class="no">${r.sn ?? '–'}</td>
+      <td class="nm"><b>${esc(r.name)}</b><span class="m">${r.role ? `<span class="rl" style="margin:0">${esc(r.role)}</span>` : ''}</span>
+        ${r.details ? `<span class="sub m">${esc(r.details)}</span>` : ''}${r.unavail ? `<span class="sub un m">${esc(unText(r.unavail))}</span>` : ''}</td>
+      <td class="w">${esc(r.role || '')}</td>
+      <td class="w">${esc(r.details || '')}</td>
+      <td class="w" style="color:var(--unsInk)">${esc(r.unavail || '')}</td>
+      <td class="st"><span class="pill">${status}</span><span class="m">${tm}${r.price != null ? `<span class="prm">${esc(fmt(r.price))}</span>` : ''}</span></td>
+      <td class="w">${tm}</td>
+      <td class="w pr">${r.price != null ? esc(fmt(r.price)) : ''}</td></tr>`;
+  }).join('') : `<tr><td colspan="8" class="empty">${all.length ? 'No players match.' : 'No players yet.'}</td></tr>`);
+
+  const sold = Array.isArray(L.sold) ? L.sold : [];
+  setHTML($('sTeams'), (L.teams || []).map(t => {
+    const mine = sold.filter(x => x.team === t.id), spent = mine.reduce((a, x) => a + x.price, 0);
+    return `<tr><td><span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span></td><td class="r">${mine.length}</td><td class="r">${fmt(spent)}</td><td class="r"><b>${fmt((L.purse || 0) - spent)}</b></td></tr>`;
+  }).join(''));
+  $('sUpd').textContent = `Live · updated ${new Date(lastAt).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', second:'2-digit'})}`;
+}
+
+$('sChips').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) { filter = b.dataset.f; render(); } });
+$('sTeam').addEventListener('change', e => { teamF = e.target.value; render(); });
+$('sSearch').addEventListener('input', e => { query = e.target.value; render(); });
+
+if (!id) showMsg('This link is incomplete. Ask the auctioneer for the live sheet link.');
+else {
+  onSnapshot(doc(db, 'live', id), s => {
+    if (!s.exists()) return showMsg('This sheet isn’t available any more. Ask the auctioneer for a new link.');
+    L = s.data(); lastAt = Date.now(); render();
+  }, err => { console.error(err); showMsg('Couldn’t load the sheet. Check your internet and reload the page.'); });
+  onSnapshot(doc(db, 'live', id + '_pool'), s => { P = s.exists() ? (s.data().players || []) : []; render(); },
+    err => { console.error(err); P = []; render(); });
+}
+addEventListener('hashchange', () => location.reload());

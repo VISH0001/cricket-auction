@@ -14,6 +14,10 @@ Download the blank sheet (`players-template.xlsx`, also linked from the app), fi
 
 Photos must be shared in Drive as “Anyone with the link”. They show on the projector, the captains' pages and the control panel; if a photo can't load, the player's initials show instead. `players.js` reads the sheet in the browser, with no extra library.
 
+## Live players sheet
+
+In the **Players list** card, **Create live sheet link** gives a view-only page (`sheet.html#<liveId>`) laid out like a spreadsheet: every player from the uploaded sheet, green when sold (with team and price), red when unsold, yellow while on the block. It has counts and filters (yet to come, sold, unsold, by team), search, and each team's spend and purse, and it updates as the auction goes. Captains' bid pages link to it too. It reads `live/<liveId>` and `live/<liveId>_pool` (the players list, written only when it changes), so it needs no extra database rules.
+
 ## Captain bid links
 
 On the auction screen, **Create captain links** gives each team its own secret link (`captain.html#<token>`). A captain opens it on a phone, with no sign-in, and gets a big BID button that glows while bidding is open. The page shows the player on the block, the current bid and who holds it, and further down their squad, spend and purse left.
@@ -30,6 +34,7 @@ Bids are checked and applied by the auctioneer's open control panel: the bid mus
 
 - `index.html`, `app.js`: the auctioneer's app (sign-in, auctions, control panel, projector), using Firebase Authentication (email and password) and Cloud Firestore
 - `captain.html`, `captain.js`: the captains' bid page
+- `sheet.html`, `sheet.js`: the live players sheet
 - `shared.js`: Firebase config, themes and helpers used by both (including Drive photo links)
 - `players.js`: reads the uploaded players sheet (.xlsx or .csv)
 - `players-template.xlsx`: the blank players sheet

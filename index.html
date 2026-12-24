@@ -135,6 +135,8 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 #startBtn{margin-top:18px}
 #setup{display:grid;gap:18px}
 .btnlink{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;color:inherit;text-decoration:none}
+.sheetrow{display:grid;gap:6px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.sheetrow .plabel{font-weight:600}
 .pool{list-style:none;margin:10px 0 0;padding:0;max-height:420px;overflow:auto}
 .pool li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .pool li>div{flex:1}
@@ -175,6 +177,11 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
     <input type="file" id="poolFile" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
   </div>
   <p class="note" id="poolInfo"></p>
+  <div class="sheetrow">
+    <span class="plabel">Live players sheet</span>
+    <span class="note" style="margin:0">A view-only page for captains: sold rows turn green, unsold rows red, updated as you go.</span>
+    <div class="prow" id="sheetLink"></div>
+  </div>
   <input id="poolSearch" type="search" placeholder="Search players" aria-label="Search players" class="hide" style="margin-top:10px">
   <ul class="pool" id="poolList"></ul>
 </div>

@@ -133,8 +133,15 @@ function commit(debounce) {
 }
 function saveAll(ref, st) {
   setDoc(ref, JSON.parse(JSON.stringify(st))).catch(showErr);
-  if (st.liveId) setDoc(doc(db, 'live', st.liveId), liveData(st)).catch(showErr);
+  if (st.liveId) {
+    setDoc(doc(db, 'live', st.liveId), liveData(st)).catch(showErr);
+    // the players list goes in its own document, written only when it changes (it's the big part)
+    const pool = poolData(st), key = st.liveId + JSON.stringify(pool);
+    if (key !== poolSaved) { poolSaved = key; setDoc(doc(db, 'live', st.liveId + '_pool'), {v:1, owner:user.uid, players:pool}).catch(showErr); }
+  }
 }
+let poolSaved = '';
+const poolData = st => (st.pool || []).map((p, i) => ({id:p.id, sn:p.sn || i + 1, name:p.name, role:p.role || '', details:p.details || '', unavail:p.unavail || ''}));
 // What the captains' bid pages can see: a copy of the auction without the links or bid history.
 function liveData(st) {
   const c = st.current, f = st.flash;
@@ -143,9 +150,9 @@ function liveData(st) {
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color})),
-    current:c ? {k:c.k || '', name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null} : null,
-    sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team})),
-    unsold:st.unsold.length,
+    current:c ? {k:c.k || '', pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null} : null,
+    sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team, pid:x.pid || null, t:x.t || 0})),
+    unsold:st.unsold.map(x => ({name:x.name, role:x.role || '', pid:x.pid || null})),
     flash:f ? {k:f.k, name:f.name, price:f.price ?? null, team:f.team ?? null, t:f.t} : null,
     rev:st.rev || 0, updated:st.updated
   };
@@ -172,7 +179,14 @@ async function createLinks(replace) {
 }
 function revokeLinks(st) {
   for (const tok of Object.values(st.links || {})) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
-  if (st.liveId) deleteDoc(doc(db, 'live', st.liveId)).catch(() => {});
+  if (st.liveId) { deleteDoc(doc(db, 'live', st.liveId)).catch(() => {}); deleteDoc(doc(db, 'live', st.liveId + '_pool')).catch(() => {}); }
+}
+// The live players sheet (sheet.html#<liveId>): view-only, for captains and anyone else following the auction.
+const sheetUrl = id => new URL('sheet.html#' + id, location.href.split(/[?#]/)[0]).href;
+function renderSheetLink() {
+  setHTML($('sheetLink'), !S.liveId
+    ? `<button type="button" data-sheet="make">Create live sheet link</button>`
+    : `<button type="button" data-sheet="copy">Copy live sheet link</button>${navigator.share ? '<button type="button" data-sheet="share">Share</button>' : ''}<a class="btnlink" href="${esc(sheetUrl(S.liveId))}" target="_blank" rel="noopener">Open</a>`);
 }
 let bidUnsub = null, bidLive = null, bidSynced = false;
 const lastBidAt = {};
@@ -500,6 +514,7 @@ function snMessage(text, bad) {
 }
 let poolQuery = '';
 function renderPool() {
+  renderSheetLink();
   const card = $('poolCard'), host = S.phase === 'setup' ? $('poolHostSetup') : $('poolHostAuction');
   if (card.parentNode !== host) host.appendChild(card);
   const pool = S.pool || [];
@@ -986,6 +1001,12 @@ $('poolList').addEventListener('click', e => {
   bringFromPool((S.pool || []).find(p => p.id === b.dataset.bring));
 });
 $('poolUp').addEventListener('click', () => $('poolFile').click());
+$('sheetLink').addEventListener('click', e => {
+  const b = e.target.closest('button[data-sheet]'); if (!b || !S) return;
+  if (b.dataset.sheet === 'make') { S.liveId = S.liveId || randToken(); commit(); }
+  else if (b.dataset.sheet === 'copy') copyText(sheetUrl(S.liveId), b);
+  else navigator.share({title:`${S.name}: live players sheet`, text:`Follow ${S.name}: who’s sold, to whom, and who’s unsold`, url:sheetUrl(S.liveId)}).catch(() => {});
+});
 $('poolFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && S) importPlayers(f); });
 $('poolSearch').addEventListener('input', e => { poolQuery = e.target.value; render(); });
 let armedPool = false, armedPoolTimer;

@@ -168,6 +168,7 @@ else {
   getDoc(doc(db, 'capLinks', token)).then(snap => {
     if (!snap.exists()) return showMsg('This bid link is no longer active. Ask the auctioneer for a new one.');
     ({liveId, team:myTeam} = snap.data());
+    $('sheetLink').href = 'sheet.html#' + encodeURIComponent(liveId);
     onSnapshot(doc(db, 'live', liveId), s => {
       if (!s.exists()) return showMsg('This auction isn’t running any more.');
       L = s.data();
