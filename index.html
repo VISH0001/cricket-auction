@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* moved: the old GitHub address forwards to the new one, keeping the page and any link code after # */
+if (location.hostname === 'vish0001.github.io') location.replace('https://cricket.tournamentauction.workers.dev' + location.pathname.replace(/^\/cricket-auction/, '') + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#163d8f">
 <title>Cricket player auction</title>
@@ -205,7 +207,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612250033" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612250101" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -570,6 +572,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612250033"></script>
+<script type="module" src="app.js?v=202612250101"></script>
 </body>
 </html>
