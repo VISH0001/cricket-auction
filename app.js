@@ -457,7 +457,7 @@ function bringFromPool(p) {
   const base = parseInt(draft.base ?? S.lastBase ?? 100, 10);
   if (!(base >= 0)) { tip('Enter a base price first.'); $('pBase').focus(); return; }
   S.unsold = S.unsold.filter(x => x.pid !== p.id); // an unsold player coming back for another round
-  S.current = {k:randToken().slice(0, 12), pid:p.id, name:p.name, role:'', details:p.details || '', unavail:p.unavail || '', photo:p.photo || '', base, bid:null, lead:null, hist:[]};
+  S.current = {k:randToken().slice(0, 12), pid:p.id, name:p.name, role:p.role || '', details:p.details || '', unavail:p.unavail || '', photo:p.photo || '', base, bid:null, lead:null, hist:[]};
   S.flash = null; S.lastBase = base; draft.base = null;
   commit();
 }
@@ -487,7 +487,7 @@ function renderPool() {
     const tag = s.k === 'sold' ? `<span class="tag" style="--c:${esc(tm ? tm.color : '#888')}">${esc(tm ? tm.name : 'Sold')} · ${esc(fmt(s.price))}</span>`
       : s.k === 'block' ? '<span class="tag on">On the block</span>'
       : `${s.k === 'unsold' ? '<span class="tag">Unsold</span>' : ''}<button type="button" data-bring="${esc(p.id)}" ${S.phase !== 'auction' || S.current ? 'disabled' : ''}>Bring</button>`;
-    return `<li><span class="av" style="--c:${p.photo ? 'var(--field)' : 'var(--mute)'}">${esc(initials(p.name))}</span><div><b>${esc(p.name)}</b>${p.details ? `<small>${esc(p.details)}</small>` : ''}${p.unavail ? `<small class="un">${esc(unavailText(p.unavail))}</small>` : ''}</div>${tag}</li>`;
+    return `<li><span class="av" style="--c:${p.photo ? 'var(--field)' : 'var(--mute)'}">${esc(initials(p.name))}</span><div><b>${esc(p.name)}${p.role ? ` <em>${esc(p.role)}</em>` : ''}</b>${p.details ? `<small>${esc(p.details)}</small>` : ''}${p.unavail ? `<small class="un">${esc(unavailText(p.unavail))}</small>` : ''}</div>${tag}</li>`;
   }).join('') || (pool.length ? '<li class="empty">No players match.</li>' : ''));
 }
 async function importPlayers(file) {

@@ -1,5 +1,5 @@
 // Reads the players sheet (.xlsx or .csv) in the browser, with no extra library.
-// Columns are found by their headings: Name, Details, Unavailability, Photo (Google Drive link).
+// Columns are found by their headings: Name, Details, Role, Unavailability, Photo (Google Drive link).
 
 export async function readPlayersFile(file) {
   const isCsv = /\.csv$/i.test(file.name) || /csv/.test(file.type);
@@ -11,16 +11,17 @@ export async function readPlayersFile(file) {
 const COLS = {
   name: /^\s*(player\s*)?name/i,
   details: /detail|info|about|descr|second/i,
+  role: /^\s*(role|category|type|speciali[sz]ation|skill)/i,
   unavail: /unavail|not\s*avail|availab/i,
   photo: /photo|image|picture|pic|drive|link/i
 };
 function toPlayers(rows) {
   // the heading row is the first one (of the first 10) that has a "Name" cell
   let h = rows.slice(0, 10).findIndex(r => r && r.some(c => COLS.name.test(c || '')));
-  const col = {name:0, details:1, unavail:2, photo:3};
+  const col = {name:0, details:1, role:2, unavail:3, photo:4};
   if (h >= 0) {
     const head = rows[h].map(c => String(c || '')), used = new Set();
-    for (const k of ['name', 'unavail', 'photo', 'details']) {
+    for (const k of ['name', 'role', 'unavail', 'photo', 'details']) {
       col[k] = head.findIndex((c, j) => !used.has(j) && COLS[k].test(c));
       if (col[k] >= 0) used.add(col[k]);
     }
@@ -34,9 +35,20 @@ function toPlayers(rows) {
     let photo = get('photo');
     const link = row.links && col.photo >= 0 ? row.links[col.photo] : '';
     if (link && !/^https?:/i.test(photo)) photo = link; // a cell showing text but linking to the photo
-    out.push({name:name.slice(0, 80), details:get('details').slice(0, 200), unavail:get('unavail').slice(0, 160), photo:photo.slice(0, 500)});
+    out.push({name:name.slice(0, 80), details:get('details').slice(0, 200), role:cleanRole(get('role')), unavail:get('unavail').slice(0, 160), photo:photo.slice(0, 500)});
   }
   return out;
+}
+
+// Common ways of writing the four roles become the app's names for them; anything else is kept as typed.
+function cleanRole(r) {
+  const k = r.toLowerCase().replace(/[^a-z]/g, '');
+  if (!k) return '';
+  if (/^(wk|wicketkeeper|keeper|wkbat|wkbatter|wkbatsman|wicketkeeperbatter|wicketkeeperbatsman)$/.test(k)) return 'Wicket-keeper';
+  if (/^(ar|allrounder|allround)$/.test(k)) return 'All-rounder';
+  if (/^(bat|batter|batsman|batsmen|batting)$/.test(k)) return 'Batter';
+  if (/^(bowl|bowler|bowling)$/.test(k)) return 'Bowler';
+  return r.slice(0, 30);
 }
 
 /* ---------- CSV ---------- */
