@@ -1,7 +1,7 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, esc, fmt, watchVersion, reloadFresh, withUnit } from './shared.js?v=202612242310';
+import { firebaseConfig, THEMES, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo } from './shared.js?v=202612242331';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -13,6 +13,15 @@ function showMsg(t) { $('msgText').textContent = t; $('msg').classList.remove('h
 function setHTML(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } }
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const unText = u => /^(not\s+available|unavailable)/i.test(u) ? u : `Unavailable: ${u}`;
+
+let logoSub = null, logoSubId = null;
+function syncLogo() {
+  const want = L.logoId || null;
+  if (want === logoSubId) return;
+  if (logoSub) logoSub();
+  logoSub = null; logoSubId = want; showLogo(null);
+  if (want) logoSub = onSnapshot(doc(db, 'live', want), s => showLogo(s.exists() ? s.data().logo : null), () => {});
+}
 
 function rows() {
   const sold = Array.isArray(L.sold) ? L.sold : [], uns = Array.isArray(L.unsold) ? L.unsold : [], c = L.current;
@@ -39,6 +48,7 @@ function render() {
   document.querySelector('meta[name=theme-color]').content = th.field;
   document.title = `${L.name || 'Auction'}: live players sheet`;
   $('sTitle').textContent = L.name || 'Player auction';
+  syncLogo();
   const team = tid => (L.teams || []).find(t => t.id === tid);
   const money = n => withUnit(n, L.unit);
   $('thPrice').textContent = L.unit ? `Price (${L.unit})` : 'Price';

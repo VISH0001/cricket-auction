@@ -88,6 +88,41 @@ export function reloadFresh(v) {
   location.replace(u.href);
 }
 
+// Tournament logo: any image file → a PNG (or WebP) data URL at most 512 px across, small enough to store.
+export async function makeLogo(file) {
+  if (!/^image\//.test(file.type) && !/\.(png|jpe?g|webp|gif|svg|bmp)$/i.test(file.name)) throw new Error('Choose an image file (PNG, JPG, WebP or SVG).');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, bad) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => bad(new Error(/hei[cf]$/i.test(file.name) ? 'This is an iPhone HEIC photo. Save it as JPG or PNG first.' : 'Couldn’t open that image. Try a PNG or JPG.'));
+      i.src = url;
+    });
+    for (const max of [512, 384, 256]) {
+      let w = img.naturalWidth || max, h = img.naturalHeight || max;
+      const k = Math.min(1, max / Math.max(w, h)); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      let data = cv.toDataURL('image/png');
+      if (data.length > 250000) data = cv.toDataURL('image/webp', 0.9);
+      if (data.length <= 250000) return data;
+    }
+    throw new Error('That image is too detailed to use. Try a simpler or smaller logo.');
+  } finally { URL.revokeObjectURL(url); }
+}
+// Put the logo (a data URL) into every <img data-logo> on the page and use it as the tab icon.
+export function showLogo(data) {
+  document.querySelectorAll('[data-logo]').forEach(el => {
+    el.classList.toggle('hide', !data);
+    const img = el.tagName === 'IMG' ? el : el.querySelector('img');
+    if (img && data && img.src !== data) img.src = data;
+  });
+  let icon = document.querySelector('link[rel=icon]');
+  if (data) { if (!icon) { icon = document.createElement('link'); icon.rel = 'icon'; document.head.appendChild(icon); } icon.href = data; }
+  else if (icon) icon.remove();
+}
+
 // Photos: a Google Drive share link becomes an image address a page can show.
 // (The photo must be shared in Drive as "Anyone with the link".)
 export function driveId(link) {

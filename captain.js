@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount } from './shared.js?v=202612242310';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo } from './shared.js?v=202612242331';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -43,6 +43,14 @@ function applyTheme() {
 }
 
 /* ---------- rendering ---------- */
+let logoSub = null, logoSubId = null;
+function syncLogo() {
+  const want = L.logoId || null;
+  if (want === logoSubId) return;
+  if (logoSub) logoSub();
+  logoSub = null; logoSubId = want; showLogo(null);
+  if (want) logoSub = onSnapshot(doc(db, 'live', want), s => showLogo(s.exists() ? s.data().logo : null), () => {});
+}
 // only touch the block when it changes, so the player's photo doesn't reload on every update
 function setPart(id, h) { const el = $(id); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
 function setBlock(player, cur = '') { setPart('cPlayer', player); setPart('cCur', cur); }
@@ -52,6 +60,7 @@ function render() {
   if (!me) return showMsg('This team is no longer part of the auction. Ask the auctioneer for a new link.');
   $('msg').classList.add('hide'); $('bidScreen').classList.remove('hide'); $('squad').classList.remove('hide');
   applyTheme();
+  syncLogo();
   document.title = `${me.name}: bid`;
   $('cTour').textContent = L.name || 'Player auction';
   $('cTeam').textContent = me.name;

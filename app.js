@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount } from './shared.js?v=202612242310';
-import { readPlayersFile } from './players.js?v=202612242310';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo } from './shared.js?v=202612242331';
+import { readPlayersFile } from './players.js?v=202612242331';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '24 Dec, 11:10 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '24 Dec, 11:31 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -151,7 +151,7 @@ const poolData = st => (st.pool || []).map((p, i) => ({id:p.id, sn:p.sn || i + 1
 function liveData(st) {
   const c = st.current, f = st.flash;
   return {
-    v:1, owner:user.uid, name:st.name || '', theme:st.theme || '', unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
+    v:1, owner:user.uid, logoId:st.logoId || null, name:st.name || '', theme:st.theme || '', unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds)})),
@@ -299,6 +299,7 @@ const show = (id, on) => $(id).classList.toggle('hide', !on);
 
 function render() {
   syncBidListener();
+  syncLogo();
   applyTheme(S && S.theme ? S.theme : savedTheme());
   const p = isProj() && user && S;
   show('proj', p); show('app', !p);
@@ -352,6 +353,7 @@ function renderList() {
 
 function renderSetup() {
   renderPool();
+  renderLogoCtl();
   for (const [id, k] of [['sName','name'],['sPurse','purse'],['sInc','inc'],['sUnit','unit']]) {
     const e = $(id); if (document.activeElement !== e) e.value = S[k];
   }
@@ -376,6 +378,7 @@ function renderAuction() {
   }
   renderIncs();
   renderPool();
+  renderLogoCtl();
   $('bringBtn').disabled = !!c;
 
   let live, liveBid = '';
@@ -564,6 +567,43 @@ async function importPlayers(file) {
     console.error(err);
     poolMessage(`Couldn’t read ${file.name}. ${err && err.message ? err.message : 'Save it as Excel (.xlsx) or CSV and try again.'}`, 'bad');
   }
+}
+
+/* ---------- tournament logo ---------- */
+// Stored as its own small document, live/<logoId>, so it isn't re-sent with every bid; the captains' pages
+// and the live sheet find it through logoId in the live copy of the auction.
+let logoData = null, logoSub = null, logoSubId = null, logoMsgText = '', logoMsgBad = false;
+function syncLogo() {
+  const want = S && S.logoId ? S.logoId : null;
+  if (want === logoSubId) return;
+  if (logoSub) logoSub();
+  logoSub = null; logoSubId = want; logoData = null; showLogo(null);
+  if (want) logoSub = onSnapshot(doc(db, 'live', want), snap => {
+    logoData = snap.exists() ? snap.data().logo || null : null;
+    showLogo(logoData); render();
+  }, () => {});
+}
+function renderLogoCtl() {
+  const h = `${logoData ? `<span class="logob"><img src="${esc(logoData)}" alt="Tournament logo"></span>` : '<span class="nologo">No logo</span>'}
+    <button type="button" data-logo-act="up">${logoData ? 'Replace logo' : 'Upload logo'}</button>
+    ${logoData ? '<button type="button" class="danger" data-logo-act="rm">Remove</button>' : ''}
+    <p class="note ${logoMsgBad ? 'err' : ''}">${esc(logoMsgText || 'PNG, JPG, WebP or SVG. A logo with a transparent background looks best.')}</p>`;
+  document.querySelectorAll('[data-logoctl]').forEach(el => setHTML(el, h));
+}
+async function uploadLogo(file) {
+  logoMsgText = 'Preparing the logo…'; logoMsgBad = false; renderLogoCtl();
+  try {
+    const data = await makeLogo(file);
+    const id = S.logoId || randToken();
+    await setDoc(doc(db, 'live', id), {v:1, owner:user.uid, kind:'logo', logo:data, updated:Date.now()});
+    logoData = data; showLogo(data);
+    if (S.logoId !== id) { S.logoId = id; commit(); }
+    logoMsgText = 'Logo saved. It shows on the projector, the captains’ pages and the live sheet.';
+  } catch (err) {
+    console.error(err); logoMsgBad = true;
+    logoMsgText = 'Couldn’t use that logo. ' + (err && err.code === 'permission-denied' ? 'The database refused it: check the Firestore rules.' : (err && err.message) || '');
+  }
+  render();
 }
 
 /* ---------- adding to purses ---------- */
@@ -777,7 +817,7 @@ function renderProj() {
         ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${esc(lt.name)}</div>` : `<div class="who wait">Waiting for the first bid</div>`}`;
   } else {
     const last = S.sold[S.sold.length - 1], lt = last && team(last.team);
-    h = `<div class="idle"><div class="big">Next player coming up</div>${lt ? `<p>Last sold: ${esc(last.name)} to ${esc(lt.name)} for ${esc(money(last.price))}</p>` : ''}</div>`;
+    h = `<div class="idle">${logoData ? `<span class="logob"><img src="${esc(logoData)}" alt=""></span>` : ''}<div class="big">Next player coming up</div>${lt ? `<p>Last sold: ${esc(last.name)} to ${esc(lt.name)} for ${esc(money(last.price))}</p>` : ''}</div>`;
   }
   setHTML($('pStat'), pageNote + (S.phase === 'auction' ? `<span>Sold <b>${S.sold.length}</b></span><span>Unsold <b>${S.unsold.length}</b></span>` : '<span>Starting soon</span>'));
   const f = S.flash;
@@ -868,7 +908,7 @@ $('aList').addEventListener('click', e => {
     clearTimeout(armedDelTimer);
     if (armedDel !== id) { armedDel = id; armedDelTimer = setTimeout(() => { armedDel = null; render(); }, 4000); render(); return; }
     armedDel = null;
-    const a = auctions.find(x => x.id === id); if (a) revokeLinks(a);
+    const a = auctions.find(x => x.id === id); if (a) { revokeLinks(a); if (a.logoId) deleteDoc(doc(db, 'live', a.logoId)).catch(() => {}); }
     deleteDoc(auctionRef(id)).catch(showErr);
   }
 });
@@ -1031,7 +1071,7 @@ $('resetBtn').addEventListener('click', e => {
   if (!armed) { b.textContent = 'Tap again to erase everything'; b.classList.add('arm'); armed = setTimeout(() => { armed = null; b.textContent = 'Reset this auction'; b.classList.remove('arm'); }, 4000); return; }
   clearTimeout(armed); armed = null; b.textContent = 'Reset this auction'; b.classList.remove('arm');
   revokeLinks(S);
-  const keep = {name:S.name, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
+  const keep = {name:S.name, logoId:S.logoId || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
   S = Object.assign(fresh(keep.name), keep);
   commit();
 });
@@ -1057,6 +1097,12 @@ $('snForm').addEventListener('submit', e => {
   $('snIn').value = '';
   snMessage(`${p.name} (no. ${v}) is on the block${s.k === 'unsold' ? ' again' : ''}.`);
 });
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-logo-act]'); if (!b || !S) return;
+  if (b.dataset.logoAct === 'up') $('logoFile').click();
+  else { const id = S.logoId; S.logoId = null; logoMsgText = 'Logo removed.'; logoMsgBad = false; commit(); if (id) deleteDoc(doc(db, 'live', id)).catch(() => {}); }
+});
+$('logoFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && S) uploadLogo(f); });
 $('addPurseBtn').addEventListener('click', () => { pfOpen = true; pfError(''); render(); $('pfAmt').focus(); });
 $('pfCancel').addEventListener('click', () => { pfOpen = false; pfError(''); render(); });
 $('purseForm').addEventListener('submit', addToPurse);

@@ -20,6 +20,10 @@ button{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
 button:disabled{opacity:.4;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--ball);outline-offset:2px}
 .hide{display:none!important}
+.logob{flex:none;display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:22%;padding:6px;box-shadow:0 2px 10px rgba(0,0,0,.18);overflow:hidden}
+.logob img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.logob.sm{width:52px;height:52px}
+.ttl{display:flex;align-items:center;gap:14px;min-width:0}
 .go{background:var(--field);color:#fff;border-color:var(--field);font-size:18px;padding:0 26px}
 .danger{color:var(--ball);border-color:var(--ball);background:transparent}
 .danger.arm{background:var(--ball);color:#fff}
@@ -55,7 +59,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .empty{color:var(--mute);font-size:15px;margin:0}
 </style>
 <header class="top"><div class="in">
-  <div><h1 id="tTitle">Cricket player auction</h1><small id="tSub"></small></div>
+  <div class="ttl"><span class="logob sm hide" data-logo><img alt="Tournament logo"></span><div><h1 id="tTitle">Cricket player auction</h1><small id="tSub"></small></div></div>
   <div class="acts">
     <button id="homeBtn" class="hide" type="button">← My auctions</button>
     <button id="openProj" class="pri hide" type="button">Open projector screen</button>
@@ -65,6 +69,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 </div></header>
 
 <main>
+<input type="file" id="logoFile" accept="image/*,.svg" hidden>
 <div id="updBar" class="tip hide" role="status" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between"><span>A new version of the app is ready. Reload to get it. Your auction is saved.</span><button type="button" id="updBtn" class="go" style="font-size:16px">Reload now</button></div>
 <div id="tip" class="tip hide" role="status"></div>
 
@@ -164,6 +169,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
     <div><label for="sInc">Bid increment</label><input id="sInc" type="number" min="1" inputmode="numeric"></div>
     <div><label for="sUnit">Money unit</label><input id="sUnit" maxlength="10"></div>
   </div>
+  <div style="margin-top:16px"><label>Tournament logo</label><div class="logoctl" data-logoctl></div></div>
   <div style="margin-top:16px"><label>Theme (also changes the projector screen)</label><div class="themes" data-themes></div></div>
   <div class="trows" id="teamRows"></div>
   <p class="note">Team names are examples — type your own. The number of teams is locked once the auction starts.</p>
@@ -175,7 +181,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612242310" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612242331" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -242,6 +248,10 @@ img.broken{visibility:hidden}
 .pv{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .pv .seg{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;max-width:420px}
 .pv #pgSeg{grid-template-columns:repeat(4,minmax(0,1fr));max-width:480px}
+.logoctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.logoctl .logob{width:64px;height:64px}
+.logoctl .nologo{width:64px;height:64px;border:2px dashed var(--line);border-radius:22%;display:grid;place-items:center;color:var(--mute);font-size:12px;text-align:center}
+.logoctl .note{flex-basis:100%;margin:0}
 .pgc{display:flex;gap:10px;align-items:center;margin-top:8px;color:var(--mute);font-size:15px}
 .cdrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:14px}
 .cdrow label{margin:0;color:var(--ink);font-size:15px}
@@ -378,9 +388,11 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
       <ul class="log" id="unsoldLog"></ul>
     </div>
     <div class="card">
-      <h2>Theme</h2>
-      <p class="note" style="margin:-4px 0 12px">Changes this screen and the projector screen.</p>
+      <h2>Theme and logo</h2>
+      <p class="note" style="margin:-4px 0 12px">Changes this screen, the projector, the captains’ pages and the live sheet.</p>
       <div class="themes" data-themes></div>
+      <label style="margin-top:16px">Tournament logo</label>
+      <div class="logoctl" data-logoctl></div>
     </div>
     <div class="card">
       <h2>Start over</h2>
@@ -398,6 +410,8 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
 <style>
 #proj{position:fixed;inset:0;z-index:10;background:var(--pbg);color:var(--pink);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;color-scheme:dark}
 .pTop{position:relative;display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:1.8vh 2.6vw;background:var(--pbar)}
+.pTop .logob{width:clamp(44px,6.4vh,96px);height:clamp(44px,6.4vh,96px);padding:clamp(4px,.7vh,9px)}
+.idle .logob{width:clamp(120px,24vh,300px);height:clamp(120px,24vh,300px);padding:clamp(12px,2.4vh,30px);margin-bottom:3vh;animation:pop .6s ease-out}
 .pTop h2{font-size:clamp(22px,3.2vw,60px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pStat{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);display:flex;gap:2.4vw;white-space:nowrap}
 .pStat b{color:var(--pstrong)}
@@ -468,7 +482,7 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
 @keyframes stamp{from{transform:rotate(-5deg) scale(2.2);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
 </style>
 <div class="pctl"><button id="fsBtn" type="button">Full screen</button><button id="backBtn" type="button">Back to control panel</button></div>
-<div class="pTop"><h2 id="pTitle"></h2><div class="pStat" id="pStat"></div></div>
+<div class="pTop"><div class="ttl"><span class="logob hide" data-logo><img alt=""></span><h2 id="pTitle"></h2></div><div class="pStat" id="pStat"></div></div>
 <div class="stage" id="stage"></div>
 <div class="pTeams" id="pTeams"></div>
 </section>
@@ -479,6 +493,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612242310"></script>
+<script type="module" src="app.js?v=202612242331"></script>
 </body>
 </html>
