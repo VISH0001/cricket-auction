@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn } from './shared.js?v=202612242340';
-import { readPlayersFile } from './players.js?v=202612242340';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612242346';
+import { readPlayersFile } from './players.js?v=202612242346';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '24 Dec, 11:40 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '24 Dec, 11:46 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -54,14 +54,16 @@ const THEME_KEY = 'cricketAuction.theme'; // last theme picked on this device, u
 const $ = id => document.getElementById(id);
 const isProj = () => location.hash === '#projector';
 const savedTheme = () => { try { return localStorage.getItem(THEME_KEY) || 'royal'; } catch (e) { return 'royal'; } };
+const savedCustom = () => { try { return JSON.parse(localStorage.getItem(THEME_KEY + '.custom')) || null; } catch (e) { return null; } };
 let themeNow = null;
-function applyTheme(id) {
-  const t = THEMES.find(x => x.id === id) || THEMES[0];
-  if (t.id === themeNow) return;
-  themeNow = t.id;
+function applyTheme(id, custom) {
+  const t = themeFor(id, custom), key = [t.id, t.field, t.accent].join();
+  if (key === themeNow) return;
+  themeNow = key;
   const r = document.documentElement;
   r.style.setProperty('--field', t.field); r.style.setProperty('--field2', t.field2);
   r.style.setProperty('--glow', t.glow); r.style.setProperty('--ball', t.accent);
+  r.style.setProperty('--ballInk', inkOn(t.accent)); r.style.setProperty('--fieldInk', inkOn(t.field));
   r.classList.toggle('plight', !!t.light);
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t.field;
 }
@@ -85,7 +87,7 @@ function mkTeams(n, old) {
 }
 function fresh(name) {
   const now = Date.now();
-  return {v:1, phase:'setup', name:name || 'Premier League 2026', theme:savedTheme(), purse:10000, inc:50, unit:'pts', teams:mkTeams(4, []), current:null, sold:[], unsold:[], flash:null, cooldown:DEFAULT_COOLDOWN, soldWait:DEFAULT_SOLD_WAIT, created:now, updated:now};
+  return {v:1, phase:'setup', name:name || 'Premier League 2026', theme:savedTheme(), themeCustom:savedCustom(), purse:10000, inc:50, unit:'pts', teams:mkTeams(4, []), current:null, sold:[], unsold:[], flash:null, cooldown:DEFAULT_COOLDOWN, soldWait:DEFAULT_SOLD_WAIT, created:now, updated:now};
 }
 const team = id => S.teams.find(t => t.id === id);
 const spent = id => S.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
@@ -162,7 +164,7 @@ const poolData = st => (st.pool || []).map((p, i) => ({id:p.id, sn:p.sn || i + 1
 function liveData(st) {
   const c = st.current, f = st.flash;
   return {
-    v:1, owner:user.uid, logoId:st.logoId || null, name:st.name || '', theme:st.theme || '', unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
+    v:1, owner:user.uid, logoId:st.logoId || null, name:st.name || '', theme:st.theme || '', themeCustom:st.themeCustom || null, unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds), stopped:!!(st.stopped && st.stopped[t.id])})),
@@ -312,7 +314,7 @@ const show = (id, on) => $(id).classList.toggle('hide', !on);
 function render() {
   syncBidListener();
   syncLogo();
-  applyTheme(S && S.theme ? S.theme : savedTheme());
+  applyTheme(S && S.theme ? S.theme : savedTheme(), S ? S.themeCustom : savedCustom());
   const p = isProj() && user && S;
   show('proj', p); show('app', !p);
   if (p) return renderProj();
@@ -325,8 +327,13 @@ function render() {
 
   if (S) {
     const cur = S.theme || savedTheme();
-    const h = THEMES.map(t => `<button type="button" class="sw${t.id === cur ? ' on' : ''}" data-theme="${t.id}" aria-pressed="${t.id === cur}" style="--a:${t.light ? '#ffffff' : t.glow};--b:${t.light ? '#dbe2ec' : t.field2};--x:${t.accent}"><i></i>${t.name}</button>`).join('');
-    document.querySelectorAll('[data-themes]').forEach(el => setHTML(el, h));
+    const ct = themeFor('custom', S.themeCustom);
+    const h = THEMES.concat([ct]).map(t => `<button type="button" class="sw${t.id === cur ? ' on' : ''}" data-theme="${t.id}" aria-pressed="${t.id === cur}" style="--a:${t.light ? '#ffffff' : t.glow};--b:${t.light ? '#dbe2ec' : t.field2};--x:${t.accent}"><i></i>${t.id === 'custom' ? 'Custom colours' : t.name}</button>`).join('')
+      + (cur === 'custom' ? `<div class="custc"><label>Main colour <input type="color" data-cc="field" value="${ct.field}"></label><label>Accent colour <input type="color" data-cc="accent" value="${ct.accent}"></label></div>` : '');
+    document.querySelectorAll('[data-themes]').forEach(el => {
+      if (el.contains(document.activeElement) && document.activeElement.type === 'color') return; // don't redraw while a colour is being picked
+      setHTML(el, h);
+    });
   }
   if (view === 'auth') {
     $('tTitle').textContent = 'Cricket player auction';
@@ -1257,8 +1264,16 @@ try {
 document.addEventListener('click', e => {
   const b = e.target.closest('button[data-theme]'); if (!b || !S) return;
   S.theme = b.dataset.theme;
+  if (S.theme === 'custom' && !S.themeCustom) S.themeCustom = savedCustom() || {field:'#163d8f', accent:'#e0312f'};
   try { localStorage.setItem(THEME_KEY, S.theme); } catch (err) {}
   commit();
+});
+// custom colours: change live as the colour is picked
+document.addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.cc; if (!k || !S) return;
+  S.themeCustom = Object.assign({field:'#163d8f', accent:'#e0312f'}, S.themeCustom, {[k]:e.target.value});
+  try { localStorage.setItem(THEME_KEY + '.custom', JSON.stringify(S.themeCustom)); } catch (err) {}
+  commit(true);
 });
 
 // projector

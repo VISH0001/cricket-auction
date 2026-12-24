@@ -1,7 +1,7 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits } from './shared.js?v=202612242340';
+import { firebaseConfig, themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits } from './shared.js?v=202612242346';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -42,7 +42,7 @@ function rows() {
 function render() {
   if (!L || P === null) return;
   $('msg').classList.add('hide'); $('page').classList.remove('hide');
-  const th = THEMES.find(t => t.id === L.theme) || THEMES[0];
+  const th = themeFor(L.theme, L.themeCustom);
   document.documentElement.style.setProperty('--field', th.field);
   document.documentElement.style.setProperty('--accent', th.accent);
   document.querySelector('meta[name=theme-color]').content = th.field;

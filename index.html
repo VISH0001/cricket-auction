@@ -26,11 +26,14 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .ttl{display:flex;align-items:center;gap:14px;min-width:0}
 .go{background:var(--field);color:#fff;border-color:var(--field);font-size:18px;padding:0 26px}
 .danger{color:var(--ball);border-color:var(--ball);background:transparent}
-.danger.arm{background:var(--ball);color:#fff}
+.danger.arm{background:var(--ball);color:var(--ballInk,#fff)}
 .themes{display:flex;flex-wrap:wrap;gap:8px}
 .sw{display:flex;align-items:center;gap:8px;padding:0 14px 0 6px;font-weight:600}
 .sw i{width:32px;height:32px;border-radius:8px;flex:none;border:1px solid var(--line);background:linear-gradient(135deg,var(--a) 0 55%,var(--b) 55% 82%,var(--x) 82%)}
 .sw.on{outline:3px solid var(--accent);outline-offset:1px}
+.custc{flex-basis:100%;display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:4px}
+.custc label{display:flex;align-items:center;gap:8px;margin:0;color:var(--ink);font-size:15px}
+.custc input{width:52px;min-height:40px;padding:2px}
 html.plight{--pbg:radial-gradient(ellipse at 50% 38%,#ffffff 0%,#eef2f7 55%,#dbe2ec 100%);--pink:#14213d;--pstrong:#0b1530;--pbar:rgba(20,33,61,.07);--ppanel:#ffffff;--pborder:rgba(20,33,61,.14);--pcard:#ffffff;--pteams:rgba(20,33,61,.06);--pflash:#f4f6fa;--prole:#ffffff}
 html.plight .role{background:var(--field)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -46,7 +49,7 @@ html.plight .role{background:var(--field)}
 .top small{display:block;opacity:.85;font-size:15px}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .top button{background:transparent;color:var(--chalk);border-color:rgba(255,255,255,.4)}
-.top button.pri{background:var(--ball);border-color:var(--ball);color:#fff}
+.top button.pri{background:var(--ball);border-color:var(--ball);color:var(--ballInk,#fff)}
 main{max-width:1240px;margin:auto;padding:20px clamp(16px,3vw,32px) 48px;display:grid;gap:18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
 .card h2{font-size:26px;font-weight:700;margin-bottom:12px}
@@ -157,7 +160,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .pool .av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font:700 13px/1 var(--cond)}
 .pool .tag{flex:none;font-size:13px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--c,var(--line));color:#fff}
 .pool .tag:not([style]){background:var(--line);color:var(--ink)}
-.pool .tag.on{background:var(--ball);color:#fff}
+.pool .tag.on{background:var(--ball);color:var(--ballInk,#fff)}
 .pool button{flex:none;min-height:38px}
 </style>
 <div class="card">
@@ -193,7 +196,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612242340" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612242346" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -279,7 +282,7 @@ img.broken{visibility:hidden}
 .lk .url{flex-basis:100%;font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pgc input{width:110px}
 .pv #pgSeg button{padding:0 6px}
-.dec .sold{background:var(--ball);color:#fff;border-color:var(--ball);font-size:18px;padding:0 30px;min-width:170px;font-variant-numeric:tabular-nums}
+.dec .sold{background:var(--ball);color:var(--ballInk,#fff);border-color:var(--ball);font-size:18px;padding:0 30px;min-width:170px;font-variant-numeric:tabular-nums}
 .dec .sold:disabled{opacity:.55}
 .acts1{margin:4px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
 table{width:100%;border-collapse:collapse;font-size:15px}
@@ -289,7 +292,7 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .stopb{min-height:34px;padding:0 10px;font-size:13px;color:var(--ball);border-color:var(--ball);background:transparent}
-.stopb.on{background:var(--ball);color:#fff}
+.stopb.on{background:var(--ball);color:var(--ballInk,#fff)}
 tr.stopped td{opacity:.75}
 .bids button.stopped{background:repeating-linear-gradient(135deg,transparent 0 8px,light-dark(#f1f2f4,#22262e) 8px 16px)}
 .pform{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:grid;gap:6px}
@@ -454,12 +457,13 @@ tr.stopped td{opacity:.75}
 .bidbox .unit.pre,.pt .tp .unit.pre{margin:0 .1em 0 0}
 .pt .tp .unit{font-size:.5em;opacity:.8;margin-left:.15em}
 .who{margin-top:1.6vh;font-family:var(--cond);font-weight:700;font-size:clamp(22px,3.2vw,60px);line-height:1.1;padding:.15em .6em;border-radius:.3em;display:inline-block;background:var(--c,transparent)}
+.who:not(.wait){color:#fff}
 .who.wait{font-family:Barlow,system-ui,sans-serif;font-weight:500;font-size:clamp(16px,2vw,36px);opacity:.85}
 .idle{text-align:center}
 .idle .big{font-family:var(--cond);font-weight:800;font-size:clamp(44px,6.5vw,140px);line-height:1}
 .idle p{font-size:clamp(16px,2.1vw,38px);opacity:.88;margin:.6em 0 0}
 .flash{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:2vh;background:var(--pflash);text-align:center;animation:fade .3s ease-out}
-.stamp{font-family:var(--cond);font-weight:800;font-size:clamp(70px,15vw,320px);line-height:.9;color:#fff;background:var(--ball);padding:.04em .3em .08em;border-radius:.08em;transform:rotate(-5deg);animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
+.stamp{font-family:var(--cond);font-weight:800;font-size:clamp(70px,15vw,320px);line-height:.9;color:var(--ballInk,#fff);background:var(--ball);padding:.04em .3em .08em;border-radius:.08em;transform:rotate(-5deg);animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
 .stamp.uns{background:#5d6b64}
 .flash .fl1{font-family:var(--cond);font-weight:800;font-size:clamp(34px,5vw,110px);line-height:1}
 .flash .fl2{font-size:clamp(18px,2.6vw,50px)}
@@ -494,8 +498,8 @@ tr.stopped td{opacity:.75}
 .sql li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--cond);font-weight:600;font-size:1.08em}
 .sql em{font-style:normal;font-size:.72em;opacity:.7;margin-left:.35em}
 .sql b{font-family:var(--cond);font-weight:700;color:var(--pstrong);white-space:nowrap}
-.sql li.new{background:var(--ball);color:#fff;margin:0 -.35em;padding-inline:.35em;border-radius:.3em;border-color:transparent}
-.sql li.new b{color:#fff}
+.sql li.new{background:var(--ball);color:var(--ballInk,#fff);margin:0 -.35em;padding-inline:.35em;border-radius:.3em;border-color:transparent}
+.sql li.new b{color:var(--ballInk,#fff)}
 .sqe{opacity:.6;font-style:italic;padding-top:.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @keyframes pop{from{transform:scale(.8);opacity:.3}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -513,6 +517,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612242340"></script>
+<script type="module" src="app.js?v=202612242346"></script>
 </body>
 </html>

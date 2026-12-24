@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits } from './shared.js?v=202612242340';
+import { firebaseConfig, themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits } from './shared.js?v=202612242346';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -37,7 +37,7 @@ function toast(text, good) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hide'), 3500);
 }
 function applyTheme() {
-  const th = THEMES.find(x => x.id === L.theme) || THEMES[0], r = document.documentElement.style, me = team(myTeam);
+  const th = themeFor(L.theme, L.themeCustom), r = document.documentElement.style, me = team(myTeam);
   r.setProperty('--field', th.field); r.setProperty('--field2', th.field2);
   r.setProperty('--glow', th.light ? th.field : th.glow); r.setProperty('--accent', th.accent);
   r.setProperty('--tc', me ? me.color : th.accent);

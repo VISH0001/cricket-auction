@@ -18,8 +18,40 @@ export const THEMES = [
   {id:'teal',     name:'Ocean teal',    field:'#0b5563', field2:'#052b33', glow:'#14798b', accent:'#f05a28'},
   {id:'saffron',  name:'Saffron',       field:'#a84300', field2:'#4f1f00', glow:'#d4680c', accent:'#1f3c88'},
   {id:'green',    name:'Classic green', field:'#0b4a33', field2:'#06301f', glow:'#12643f', accent:'#c8232b'},
-  {id:'bright',   name:'Bright (for daylight)', field:'#1d3557', field2:'#0f1f36', glow:'#ffffff', accent:'#d62828', light:true}
+  {id:'crimson',  name:'Crimson & gold', field:'#9b1020', field2:'#45060f', glow:'#c8243a', accent:'#f5c518'},
+  {id:'emerald',  name:'Emerald',       field:'#047857', field2:'#022c22', glow:'#0a9b72', accent:'#fde047'},
+  {id:'sunset',   name:'Sunset',        field:'#c2410c', field2:'#4c0f1f', glow:'#ef6b3a', accent:'#ffe066'},
+  {id:'magenta',  name:'Magenta',       field:'#9d174d', field2:'#3f0820', glow:'#d02a6c', accent:'#fde047'},
+  {id:'sky',      name:'Sky blue',      field:'#0369a1', field2:'#082f49', glow:'#0ea5e9', accent:'#f97316'},
+  {id:'indigo',   name:'Indigo',        field:'#3730a3', field2:'#1a1650', glow:'#5048e5', accent:'#22d3ee'},
+  {id:'steel',    name:'Steel grey',    field:'#334155', field2:'#0f172a', glow:'#4b5b73', accent:'#38bdf8'},
+  {id:'coffee',   name:'Coffee',        field:'#5b3a29', field2:'#261710', glow:'#7f523a', accent:'#f4a261'},
+  {id:'blackgold',name:'Black & gold',  field:'#1a1a1a', field2:'#050505', glow:'#333333', accent:'#d4af37'},
+  {id:'charcoal', name:'Charcoal & lime', field:'#2b2f36', field2:'#101215', glow:'#424853', accent:'#84cc16'},
+  {id:'bright',   name:'Bright (for daylight)', field:'#1d3557', field2:'#0f1f36', glow:'#ffffff', accent:'#d62828', light:true},
+  {id:'paper',    name:'Paper (light)', field:'#7c2d12', field2:'#431407', glow:'#ffffff', accent:'#c2410c', light:true}
 ];
+const HEX = /^#[0-9a-f]{6}$/i;
+function mix(hex, to, t) {
+  const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+  return '#' + [16, 8, 0].map(s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t).toString(16).padStart(2, '0')).join('');
+}
+// The colours for a theme id; "custom" is built from the auction's own main and accent colours.
+export function themeFor(id, custom) {
+  if (id === 'custom') {
+    const field = custom && HEX.test(custom.field) ? custom.field : '#163d8f';
+    const accent = custom && HEX.test(custom.accent) ? custom.accent : '#e0312f';
+    return {id:'custom', name:'Custom', field, field2:mix(field, '#000000', .55), glow:mix(field, '#ffffff', .18), accent};
+  }
+  return THEMES.find(t => t.id === id) || THEMES[0];
+}
+// Text colour that reads on a given background: dark on light colours (gold, yellow, lime), white otherwise.
+export function inkOn(hex) {
+  if (!HEX.test(hex || '')) return '#fff';
+  const n = parseInt(hex.slice(1), 16), lin = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
+  const L = .2126 * lin((n >> 16) & 255) + .7152 * lin((n >> 8) & 255) + .0722 * lin(n & 255);
+  return L > .4 ? '#14171f' : '#fff';
+}
 
 export const ROLE_SHORT = {'Batter':'BAT', 'Bowler':'BOWL', 'All-rounder':'AR', 'Wicket-keeper':'WK'};
 
