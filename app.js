@@ -8,7 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor } from './shared.js';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials } from './shared.js';
+import { readPlayersFile } from './players.js';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -142,7 +143,7 @@ function liveData(st) {
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color})),
-    current:c ? {k:c.k || '', name:c.name, role:c.role || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null} : null,
+    current:c ? {k:c.k || '', name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null} : null,
     sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team})),
     unsold:st.unsold.length,
     flash:f ? {k:f.k, name:f.name, price:f.price ?? null, team:f.team ?? null, t:f.t} : null,
@@ -331,6 +332,7 @@ function renderList() {
 }
 
 function renderSetup() {
+  renderPool();
   for (const [id, k] of [['sName','name'],['sPurse','purse'],['sInc','inc'],['sUnit','unit']]) {
     const e = $(id); if (document.activeElement !== e) e.value = S[k];
   }
@@ -354,16 +356,18 @@ function renderAuction() {
     const e = $(id); if (document.activeElement !== e) e.value = k === 'base' ? (draft.base ?? String(S.lastBase ?? 100)) : draft[k];
   }
   renderIncs();
+  renderPool();
   $('bringBtn').disabled = !!c;
 
-  let live;
-  if (!c) live = `<div><div class="pn">No player on the block</div><div class="meta">Enter a player above and press “Bring to auction”.</div></div>`;
+  let live, liveBid = '';
+  if (!c) live = `<div><div class="pn">No player on the block</div><div class="meta">${(S.pool || []).length ? 'Press “Random player”, pick one from the players list, or type a player above.' : 'Enter a player above and press “Bring to auction”.'}</div></div>`;
   else {
     const lt = c.lead && team(c.lead);
-    live = `<div><div class="pn">${esc(c.name)}</div><div class="meta">${c.role ? esc(c.role) + ' · ' : ''}Base ${esc(money(c.base))}</div></div>
-      <div><div class="amt">${esc(fmt(lt ? c.bid : c.base))}</div><div class="lw">${lt ? 'Highest: ' + esc(lt.name) : 'No bids yet'}</div></div>`;
+    live = `<div class="lp">${c.photo ? `<span class="lph" data-i="${esc(initials(c.name))}">${photoTag(c.photo, 'ph', c.name, 200)}</span>` : ''}<div><div class="pn">${esc(c.name)}</div>${c.details ? `<div class="meta">${esc(c.details)}</div>` : ''}${c.unavail ? `<div class="meta un">${esc(unavailText(c.unavail))}</div>` : ''}<div class="meta">${c.role ? esc(c.role) + ' · ' : ''}Base ${esc(money(c.base))}</div></div></div>`;
+    liveBid = `<div class="amt">${esc(fmt(lt ? c.bid : c.base))}</div><div class="lw">${lt ? 'Highest: ' + esc(lt.name) : 'No bids yet'}</div>`;
   }
-  setHTML($('live'), live);
+  setHTML($('liveP'), live); setHTML($('liveB'), liveBid);
+  renderPick();
 
   const nb = nextBid();
   setHTML($('bids'), S.teams.map(t => {
@@ -437,6 +441,76 @@ function renderLinks() {
 }
 let armedLinks = false, armedLinksTimer;
 
+/* ---------- players list (uploaded sheet) ---------- */
+const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const unavailText = u => /^(not\s+available|unavailable|unavail)/i.test(u) ? u : `Unavailable: ${u}`;
+function poolStatus(p) {
+  const c = S.current;
+  if (c && c.pid === p.id) return {k:'block'};
+  const sd = S.sold.find(x => x.pid === p.id); if (sd) return {k:'sold', team:sd.team, price:sd.price};
+  if (S.unsold.some(x => x.pid === p.id)) return {k:'unsold'};
+  return {k:'left'};
+}
+const poolWith = k => (S.pool || []).filter(p => poolStatus(p).k === k);
+function bringFromPool(p) {
+  if (!p || S.current || S.phase !== 'auction') return;
+  const base = parseInt(draft.base ?? S.lastBase ?? 100, 10);
+  if (!(base >= 0)) { tip('Enter a base price first.'); $('pBase').focus(); return; }
+  S.unsold = S.unsold.filter(x => x.pid !== p.id); // an unsold player coming back for another round
+  S.current = {k:randToken().slice(0, 12), pid:p.id, name:p.name, role:'', details:p.details || '', unavail:p.unavail || '', photo:p.photo || '', base, bid:null, lead:null, hist:[]};
+  S.flash = null; S.lastBase = base; draft.base = null;
+  commit();
+}
+function pickRandom(k) {
+  const list = poolWith(k); if (!list.length) return;
+  const r = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+  bringFromPool(list[Math.floor(r * list.length)]);
+}
+function renderPick() {
+  const n = (S.pool || []).length, left = poolWith('left').length, uns = poolWith('unsold').length;
+  setHTML($('pickRow'), !n ? '' : `<button type="button" class="go" data-pick="left" ${S.current || !left ? 'disabled' : ''}>Random player</button>
+    ${!left && uns ? `<button type="button" data-pick="unsold" ${S.current ? 'disabled' : ''}>Random unsold player</button>` : ''}
+    <span class="note" style="margin:0">${left ? `${left} of ${n} players still to auction` : uns ? `Everyone has been up once. ${uns} unsold can go again.` : `All ${n} players are done.`}</span>`);
+}
+let poolQuery = '';
+function renderPool() {
+  const card = $('poolCard'), host = S.phase === 'setup' ? $('poolHostSetup') : $('poolHostAuction');
+  if (card.parentNode !== host) host.appendChild(card);
+  const pool = S.pool || [];
+  show('poolClear', pool.length > 0); show('poolSearch', pool.length > 8);
+  const st = pool.map(poolStatus), count = k => st.filter(x => x.k === k).length;
+  $('poolInfo').textContent = !pool.length ? 'No players list yet.'
+    : `${pool.length} players · ${count('left')} still to auction · ${count('sold')} sold · ${count('unsold')} unsold${count('block') ? ' · 1 on the block' : ''}`;
+  const q = norm(poolQuery);
+  setHTML($('poolList'), pool.map((p, i) => [p, st[i]]).filter(([p]) => !q || norm(p.name + ' ' + p.details).includes(q)).map(([p, s]) => {
+    const tm = s.k === 'sold' && team(s.team);
+    const tag = s.k === 'sold' ? `<span class="tag" style="--c:${esc(tm ? tm.color : '#888')}">${esc(tm ? tm.name : 'Sold')} · ${esc(fmt(s.price))}</span>`
+      : s.k === 'block' ? '<span class="tag on">On the block</span>'
+      : `${s.k === 'unsold' ? '<span class="tag">Unsold</span>' : ''}<button type="button" data-bring="${esc(p.id)}" ${S.phase !== 'auction' || S.current ? 'disabled' : ''}>Bring</button>`;
+    return `<li><span class="av" style="--c:${p.photo ? 'var(--field)' : 'var(--mute)'}">${esc(initials(p.name))}</span><div><b>${esc(p.name)}</b>${p.details ? `<small>${esc(p.details)}</small>` : ''}${p.unavail ? `<small class="un">${esc(unavailText(p.unavail))}</small>` : ''}</div>${tag}</li>`;
+  }).join('') || (pool.length ? '<li class="empty">No players match.</li>' : ''));
+}
+async function importPlayers(file) {
+  try {
+    const list = await readPlayersFile(file);
+    if (!list.length) { tip('No players found in that file. Put the names in a column headed “Name”, one player per row.'); return; }
+    // keep the same ids for players already in the list, so their sold / unsold status carries over
+    // (players with the same name are matched in the order they appear)
+    const old = new Map();
+    for (const p of S.pool || []) { const k = norm(p.name); if (!old.has(k)) old.set(k, []); old.get(k).push(p.id); }
+    S.pool = list.map(p => {
+      const ids = old.get(norm(p.name));
+      return Object.assign({id:ids && ids.length ? ids.shift() : randToken().slice(0, 10)}, p);
+    });
+    const withPhoto = list.filter(p => p.photo).length;
+    commit();
+    tip(`Loaded ${list.length} players from ${file.name}${withPhoto ? `, ${withPhoto} with photos` : ''}.`);
+  } catch (err) {
+    console.error(err);
+    tip('Couldn’t read that file. Save it as Excel (.xlsx) or CSV and try again. ' + (err && err.message ? err.message : ''));
+  }
+}
+
 // The SOLD stamp shows for a few seconds from when this screen first sees it,
 // so it works even if the projector computer's clock is a little off.
 let flashKey = null, flashAt = 0;
@@ -506,6 +580,17 @@ function squadPlan() {
   return plan;
 }
 
+// The player's name on the projector: as big as fits its column, breaking only between words.
+function fitName() {
+  const nm = $('stage').querySelector('.nm'); if (!nm) return;
+  const key = nm.textContent + '|' + nm.clientWidth;
+  if (nm._fit === key) return;
+  nm._fit = key;
+  const widest = Math.max(1, ...nm.textContent.split(/\s+/).map(w => textEm(w, 800)));
+  const fs = Math.max(28, Math.min(160, innerWidth * (nm.closest('.withph') ? 0.066 : 0.076), (nm.clientWidth - 4) / (widest * 1.03)));
+  nm.style.fontSize = fs.toFixed(1) + 'px';
+}
+
 // Width of a piece of text in em, in the board's condensed font (measured once, then cached).
 const emCache = new Map();
 let measureCtx = null;
@@ -567,7 +652,7 @@ function renderProj() {
   $('pTitle').textContent = S.name || 'Cricket player auction';
 
   const c = S.current;
-  let h, plan = null, pageNote = '', pages = 1;
+  let h, plan = null, pageNote = '', pages = 1, bidHTML = '';
   if (!live) {
     plan = squadPlan();
     const g = plan.groups; pages = g.length;
@@ -589,17 +674,19 @@ function renderProj() {
     }
   } else if (c) {
     const lt = c.lead && team(c.lead);
-    h = `<div class="pc"><div>
+    const pic = c.photo ? `<div class="pphoto" data-i="${esc(initials(c.name))}">${photoTag(c.photo, 'ph', c.name, 1000)}</div>` : '';
+    h = `<div class="pc${pic ? ' withph' : ''}">${pic}<div>
         <div class="lot">Player #${S.sold.length + S.unsold.length + 1}</div>
         <div class="nm">${esc(c.name)}</div>
+        ${c.details ? `<div class="pdet">${esc(c.details)}</div>` : ''}
         ${c.role ? `<div class="role">${esc(c.role)}</div>` : ''}
+        ${c.unavail ? `<div class="pun">${esc(unavailText(c.unavail))}</div>` : ''}
         <div class="base" style="margin-top:1.5vh">Base price ${esc(money(c.base))}</div>
       </div>
-      <div class="bidbox">
-        <div class="lab">${lt ? 'Current bid' : 'Opening at'}</div>
+      <div class="bidbox" id="pBid"></div></div>`;
+    bidHTML = `<div class="lab">${lt ? 'Current bid' : 'Opening at'}</div>
         <div class="amt">${esc(fmt(lt ? c.bid : c.base))}<span class="unit">${esc(S.unit)}</span></div>
-        ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${esc(lt.name)}</div>` : `<div class="who wait">Waiting for the first bid</div>`}
-      </div></div>`;
+        ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${esc(lt.name)}</div>` : `<div class="who wait">Waiting for the first bid</div>`}`;
   } else {
     const last = S.sold[S.sold.length - 1], lt = last && team(last.team);
     h = `<div class="idle"><div class="big">Next player coming up</div>${lt ? `<p>Last sold: ${esc(last.name)} to ${esc(lt.name)} for ${esc(money(last.price))}</p>` : ''}</div>`;
@@ -614,6 +701,8 @@ function renderProj() {
   }
   if (turning && !live) return; // keep the outgoing page on screen until its slide-out ends
   setHTML($('stage'), h);
+  const pb = $('pBid'); if (pb) setHTML(pb, bidHTML);
+  fitName();
   if (plan) {
     fitSquads(plan);
     if (turnNext || lastKind !== 'squads' || (wasFlashing && !flashing)) {
@@ -749,7 +838,7 @@ $('blkForm').addEventListener('submit', e => {
   const name = draft.name.trim(), base = parseInt(draft.base ?? S.lastBase ?? 100, 10);
   if (!name) { tip('Type the player’s name first.'); $('pName').focus(); return; }
   if (!(base >= 0)) { tip('Enter a base price.'); $('pBase').focus(); return; }
-  S.current = {k:randToken().slice(0, 12), name, role:draft.role, base, bid:null, lead:null, hist:[]};
+  S.current = {k:randToken().slice(0, 12), name, role:draft.role, details:'', unavail:'', photo:'', base, bid:null, lead:null, hist:[]};
   S.flash = null;
   S.lastBase = base; // the next player starts from the same base price
   draft.name = ''; draft.base = null;
@@ -808,26 +897,27 @@ $('soldBtn').addEventListener('click', () => {
     updateSoldBtn(); return;
   }
   const t = Date.now();
-  S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t});
+  S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t, pid:c.pid || null});
   S.flash = {k:'sold', name:c.name, price:c.bid, team:c.lead, t};
   S.current = null; commit();
   $('pName').focus();
 });
 $('unsoldBtn').addEventListener('click', () => {
   const c = S.current; if (!c || c.lead) return;
-  S.unsold.push({name:c.name, role:c.role, base:c.base});
+  S.unsold.push({name:c.name, role:c.role, base:c.base, pid:c.pid || null});
   S.flash = {k:'unsold', name:c.name, t:Date.now()};
   S.current = null; commit();
 });
 $('pullBtn').addEventListener('click', () => {
   const c = S.current; if (!c) return;
-  draft.name = c.name; draft.role = c.role; draft.base = String(c.base);
+  if (!c.pid) { draft.name = c.name; draft.role = c.role; draft.base = String(c.base); } // a listed player just goes back to the list
   S.current = null; S.flash = null; commit();
 });
 $('undoSaleBtn').addEventListener('click', () => {
   if (S.current || !S.sold.length) return;
   const x = S.sold.pop();
-  S.current = {k:randToken().slice(0, 12), name:x.name, role:x.role, base:x.base, bid:x.price, lead:x.team, bidAt:Date.now(), hist:[]};
+  const p = x.pid && (S.pool || []).find(q => q.id === x.pid);
+  S.current = {k:randToken().slice(0, 12), pid:x.pid || null, name:x.name, role:x.role, details:p ? p.details : '', unavail:p ? p.unavail : '', photo:p ? p.photo : '', base:x.base, bid:x.price, lead:x.team, bidAt:Date.now(), hist:[]};
   S.flash = null; commit();
   tip(`${x.name} is back on the block at ${money(x.price)}. Sell again, or take them off the block.`);
 });
@@ -842,6 +932,22 @@ $('resetBtn').addEventListener('click', e => {
   commit();
 });
 
+$('pickRow').addEventListener('click', e => { const b = e.target.closest('button[data-pick]'); if (b && !b.disabled) pickRandom(b.dataset.pick); });
+$('poolList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-bring]'); if (!b || b.disabled) return;
+  bringFromPool((S.pool || []).find(p => p.id === b.dataset.bring));
+});
+$('poolUp').addEventListener('click', () => $('poolFile').click());
+$('poolFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && S) importPlayers(f); });
+$('poolSearch').addEventListener('input', e => { poolQuery = e.target.value; render(); });
+let armedPool = false, armedPoolTimer;
+$('poolClear').addEventListener('click', e => {
+  const b = e.currentTarget; clearTimeout(armedPoolTimer);
+  if (!armedPool) { armedPool = true; b.textContent = 'Tap again to remove the list'; b.classList.add('arm'); armedPoolTimer = setTimeout(() => { armedPool = false; b.textContent = 'Remove list'; b.classList.remove('arm'); }, 4000); return; }
+  armedPool = false; b.textContent = 'Remove list'; b.classList.remove('arm');
+  S.pool = []; commit();
+});
+watchPhotos();
 $('capBody').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !S) return;
   const links = S.links || {};

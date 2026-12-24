@@ -45,18 +45,26 @@ button{font:inherit;color:inherit;cursor:pointer}
 .block .pn{font-family:var(--cond);font-weight:800;font-size:clamp(30px,9vw,42px);line-height:1;margin:2px 0 6px;overflow-wrap:anywhere}
 .role{display:inline-block;background:var(--ink);color:var(--field2);font-weight:700;font-size:13px;border-radius:999px;padding:2px 10px;margin-right:6px}
 .base{color:var(--mute);font-size:15px}
+#cCur:empty{display:none}
 .cur{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .cur .amt{font-family:var(--cond);font-weight:800;font-size:clamp(34px,10vw,48px);line-height:1}
 .cur .amt small{font-size:.4em;color:var(--mute);margin-left:4px}
 .who{font-family:var(--cond);font-weight:700;font-size:20px;line-height:1.15;padding:.15em .55em;border-radius:.3em;background:var(--c,transparent);color:#fff;text-align:right;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who.none{background:none;color:var(--mute);font-family:Barlow,system-ui,sans-serif;font-weight:500;font-size:16px}
 .idle{text-align:center;padding:10px 0;color:var(--mute);font-size:17px}
+.pl{display:flex;gap:14px;align-items:flex-start}
+.cph{position:relative;flex:none;width:clamp(74px,24vw,104px);aspect-ratio:4/5;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.12)}
+.cph::before{content:attr(data-i);position:absolute;inset:0;display:grid;place-items:center;font:800 30px/1 var(--cond);opacity:.6}
+.cph img{position:relative;width:100%;height:100%;object-fit:cover}
+img.broken{visibility:hidden}
+.det{font-size:15px;line-height:1.3;margin:0 0 6px}
+.un{display:inline-block;font-size:14px;font-weight:600;border-left:3px solid #ff6b6b;background:rgba(255,255,255,.08);padding:2px 8px;border-radius:4px;margin:0 0 8px}
 </style>
   <header class="ctop">
     <div style="min-width:0"><div class="tour" id="cTour"></div><span class="chip" id="cTeam"></span></div>
     <div class="purse"><small>Purse left</small><b id="cPurse"></b></div>
   </header>
-  <section class="block" id="cBlock" aria-live="polite"></section>
+  <section class="block" aria-live="polite"><div id="cPlayer"></div><div id="cCur"></div></section>
 
 <style>
 .btnwrap{position:relative;width:min(72vw,300px,38svh);aspect-ratio:1;place-self:center;margin:6px 0}

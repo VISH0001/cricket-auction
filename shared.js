@@ -47,3 +47,28 @@ export const cleanCooldown = v => {
   const n = Math.round(Number(v) * 10) / 10;
   return Number.isFinite(n) && n >= 0 && n <= 30 ? n : DEFAULT_COOLDOWN;
 };
+
+// Photos: a Google Drive share link becomes an image address a page can show.
+// (The photo must be shared in Drive as "Anyone with the link".)
+export function driveId(link) {
+  const s = String(link || '');
+  const m = s.match(/\/d\/([\w-]{20,})/) || s.match(/[?&]id=([\w-]{20,})/);
+  return m ? m[1] : '';
+}
+export function photoTag(link, cls, alt, size = 800) {
+  const id = driveId(link);
+  const src = id ? `https://drive.google.com/thumbnail?id=${id}&sz=w${size}` : /^https:\/\//i.test(link || '') ? link : '';
+  if (!src) return '';
+  const second = id ? ` data-alt="https://lh3.googleusercontent.com/d/${id}=w${size}"` : '';
+  return `<img class="${cls}" src="${esc(src)}"${second} alt="${esc(alt || '')}" referrerpolicy="no-referrer">`;
+}
+// If a photo doesn't load, try Drive's other address, then hide it (its frame shows the player's initials).
+export function watchPhotos() {
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    if (img.dataset.alt) { const a = img.dataset.alt; delete img.dataset.alt; img.src = a; }
+    else img.classList.add('broken');
+  }, true);
+}
+export const initials = name => String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');

@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor } from './shared.js';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials } from './shared.js';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -43,6 +43,9 @@ function applyTheme() {
 }
 
 /* ---------- rendering ---------- */
+// only touch the block when it changes, so the player's photo doesn't reload on every update
+function setPart(id, h) { const el = $(id); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+function setBlock(player, cur = '') { setPart('cPlayer', player); setPart('cCur', cur); }
 function render() {
   if (!L) return;
   const me = team(myTeam);
@@ -59,15 +62,19 @@ function render() {
   checkFlash();
 
   // player on the block and the current bid
-  if (L.phase !== 'auction') $('cBlock').innerHTML = `<div class="idle">The auction hasn’t started yet.</div>`;
-  else if (!c) $('cBlock').innerHTML = `<div class="idle">Waiting for the next player…</div>`;
+  if (L.phase !== 'auction') setBlock(`<div class="idle">The auction hasn’t started yet.</div>`);
+  else if (!c) setBlock(`<div class="idle">Waiting for the next player…</div>`);
   else {
     const lt = c.lead && team(c.lead);
-    $('cBlock').innerHTML = `<div class="lab">On the block</div>
+    const un = c.unavail ? (/^(not\s+available|unavailable)/i.test(c.unavail) ? c.unavail : `Unavailable: ${c.unavail}`) : '';
+    const head = `<div class="lab">On the block</div>
       <div class="pn">${esc(c.name)}</div>
-      ${c.role ? `<span class="role">${esc(c.role)}</span>` : ''}<span class="base">Base price ${esc(money(c.base))}</span>
-      <div class="cur"><div><div class="lab">${lt ? 'Current bid' : 'Opening bid'}</div><div class="amt">${esc(fmt(lt ? c.bid : c.base))}<small>${esc(L.unit || '')}</small></div></div>
-      ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${c.lead === myTeam ? 'Your team' : esc(lt.name)}</div>` : '<div class="who none">No bids yet</div>'}</div>`;
+      ${c.details ? `<div class="det">${esc(c.details)}</div>` : ''}
+      ${un ? `<div class="un">${esc(un)}</div>` : ''}
+      ${c.role ? `<span class="role">${esc(c.role)}</span>` : ''}<span class="base">Base price ${esc(money(c.base))}</span>`;
+    setBlock(c.photo ? `<div class="pl"><span class="cph" data-i="${esc(initials(c.name))}">${photoTag(c.photo, 'ph', c.name, 400)}</span><div>${head}</div></div>` : head,
+      `<div class="cur"><div><div class="lab">${lt ? 'Current bid' : 'Opening bid'}</div><div class="amt">${esc(fmt(lt ? c.bid : c.base))}<small>${esc(L.unit || '')}</small></div></div>
+      ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${c.lead === myTeam ? 'Your team' : esc(lt.name)}</div>` : '<div class="who none">No bids yet</div>'}</div>`);
   }
 
   // the bid button
@@ -150,6 +157,7 @@ async function placeBid() {
   }
 }
 $('bidBtn').addEventListener('click', placeBid);
+watchPhotos();
 $('moreBtn').addEventListener('click', () => $('squad').scrollIntoView({behavior:'smooth'}));
 $('topBtn').addEventListener('click', () => scrollTo({top:0, behavior:'smooth'}));
 setInterval(() => { if (L && pending) render(); }, 1000);
