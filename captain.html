@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Captain bid</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a1c45">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--field:#163d8f;--field2:#0a1c45;--glow:#2459c4;--accent:#e0312f;--tc:#e0312f;--ink:#f4f6fb;--mute:rgba(244,246,251,.72);--line:rgba(255,255,255,.14);--panel:rgba(0,0,0,.26);--cond:"Barlow Condensed","Arial Narrow","Roboto Condensed",Barlow,system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--field2)}
+body{margin:0;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;background:radial-gradient(ellipse at 50% 28%,var(--glow) 0%,var(--field) 42%,var(--field2) 100%) fixed;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+h1,h2,h3{font-family:var(--cond);margin:0;line-height:1.05}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="msg" class="msgscreen">
+<style>
+.msgscreen{min-height:100svh;display:grid;place-items:center;padding:24px;text-align:center}
+.msgscreen p{max-width:420px;font-size:18px;margin:0}
+</style>
+<p id="msgText">Connecting…</p>
+</div>
+
+<main id="bidScreen" class="screen hide">
+<style>
+.screen{min-height:100svh;max-width:560px;margin:auto;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:12px;padding:max(14px,env(safe-area-inset-top)) 18px max(12px,env(safe-area-inset-bottom))}
+.ctop{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.tour{font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-block;background:var(--tc);color:#fff;font-family:var(--cond);font-weight:800;font-size:26px;line-height:1.1;padding:.1em .45em;border-radius:.3em;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.purse{text-align:right;flex:none}
+.purse small{display:block;font-size:13px;color:var(--mute)}
+.purse b{font-family:var(--cond);font-size:26px;font-weight:800}
+.block{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.block .lab{font-size:13px;color:var(--mute)}
+.block .pn{font-family:var(--cond);font-weight:800;font-size:clamp(30px,9vw,42px);line-height:1;margin:2px 0 6px;overflow-wrap:anywhere}
+.role{display:inline-block;background:var(--ink);color:var(--field2);font-weight:700;font-size:13px;border-radius:999px;padding:2px 10px;margin-right:6px}
+.base{color:var(--mute);font-size:15px}
+.cur{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.cur .amt{font-family:var(--cond);font-weight:800;font-size:clamp(34px,10vw,48px);line-height:1}
+.cur .amt small{font-size:.4em;color:var(--mute);margin-left:4px}
+.who{font-family:var(--cond);font-weight:700;font-size:20px;line-height:1.15;padding:.15em .55em;border-radius:.3em;background:var(--c,transparent);color:#fff;text-align:right;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who.none{background:none;color:var(--mute);font-family:Barlow,system-ui,sans-serif;font-weight:500;font-size:16px}
+.idle{text-align:center;padding:10px 0;color:var(--mute);font-size:17px}
+</style>
+  <header class="ctop">
+    <div style="min-width:0"><div class="tour" id="cTour"></div><span class="chip" id="cTeam"></span></div>
+    <div class="purse"><small>Purse left</small><b id="cPurse"></b></div>
+  </header>
+  <section class="block" id="cBlock" aria-live="polite"></section>
+
+<style>
+.btnwrap{position:relative;width:min(72vw,300px,38svh);aspect-ratio:1;place-self:center;margin:6px 0}
+.ring{position:absolute;inset:0;transform:rotate(-90deg);pointer-events:none}
+.ring circle{fill:none;stroke-width:3}
+.ring .track{stroke:rgba(255,255,255,.12)}
+.ring .prog{stroke:var(--ink);stroke-linecap:butt;stroke-dasharray:100;stroke-dashoffset:100}
+.bid{position:absolute;inset:8%;border-radius:50%;border:0;color:#fff;display:grid;place-content:center;gap:2px;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+  background:radial-gradient(circle at 35% 28%,color-mix(in srgb,var(--tc) 65%,#fff) 0%,var(--tc) 50%,color-mix(in srgb,var(--tc) 70%,#000) 100%);
+  box-shadow:0 12px 30px rgba(0,0,0,.45),inset 0 -8px 16px rgba(0,0,0,.25);transition:transform .08s,filter .3s,opacity .3s}
+.bid .bl{font-family:var(--cond);font-weight:800;font-size:clamp(44px,15vw,76px);line-height:.9}
+.bid .ba{font-family:var(--cond);font-weight:700;font-size:clamp(18px,5.4vw,26px);opacity:.95}
+.bid.live{animation:glow 1.5s ease-in-out infinite}
+.bid.live:active{transform:scale(.94)}
+.bid.off{filter:grayscale(.75) brightness(.55);cursor:not-allowed}
+.bid.cool{filter:brightness(.7);cursor:wait}
+.bid.lead{box-shadow:0 0 0 6px rgba(255,255,255,.3),0 0 40px 8px color-mix(in srgb,var(--tc) 55%,transparent),inset 0 -8px 16px rgba(0,0,0,.25);cursor:default}
+.bid.lead .bl{font-size:clamp(30px,10vw,50px)}
+@keyframes glow{
+  0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--tc) 55%,transparent),0 0 18px 2px color-mix(in srgb,var(--tc) 40%,transparent),inset 0 -8px 16px rgba(0,0,0,.25);filter:brightness(.88)}
+  50%{box-shadow:0 0 0 16px color-mix(in srgb,var(--tc) 0%,transparent),0 0 64px 20px color-mix(in srgb,var(--tc) 75%,transparent),inset 0 -8px 16px rgba(0,0,0,.25);filter:brightness(1.15)}}
+.status{text-align:center;font-size:18px;font-weight:600;margin:0;min-height:1.5em}
+.more{justify-self:center;background:none;border:0;color:var(--mute);font-size:15px;padding:8px 14px;min-height:44px}
+.more::after{content:"";display:inline-block;width:.5em;height:.5em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-left:.5em;vertical-align:.15em;animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateY(3px) rotate(45deg)}}
+</style>
+  <div class="btnwrap">
+    <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="48"/><circle class="prog" id="cdRing" cx="50" cy="50" r="48" pathLength="100"/></svg>
+    <button id="bidBtn" class="bid off" type="button"><span class="bl" id="bidLbl">BID</span><span class="ba" id="bidAmt"></span></button>
+  </div>
+  <p class="status" id="cStatus" role="status"></p>
+  <button class="more" id="moreBtn" type="button">Your squad and purse</button>
+</main>
+
+<section id="squad" class="squad hide">
+<style>
+.squad{max-width:560px;margin:auto;padding:22px 18px max(28px,env(safe-area-inset-bottom))}
+.squad h2{font-size:30px;font-weight:800;margin-bottom:12px}
+.squad h3{font-size:22px;font-weight:700;margin:26px 0 8px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stats small{display:block;font-size:13px;color:var(--mute)}
+.stats b{font-family:var(--cond);font-size:28px;font-weight:800;line-height:1.1}
+.plist{list-style:none;margin:12px 0 0;padding:0}
+.plist li{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:17px}
+.plist li em{font-style:normal;font-size:12px;color:var(--mute);margin-left:8px}
+.plist li b{font-family:var(--cond);font-size:20px}
+.empty{color:var(--mute);margin:12px 0 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 4px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.r,th.r{text-align:right}
+tr.me td{font-weight:700}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:8px}
+.top{display:block;margin:28px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:0 22px;min-height:44px}
+</style>
+  <h2>Your squad</h2>
+  <div class="stats"><div><small>Players</small><b id="sCount"></b></div><div><small>Spent</small><b id="sSpent"></b></div><div><small>Purse left</small><b id="sLeft"></b></div></div>
+  <ul class="plist" id="sList"></ul>
+  <h3>All teams</h3>
+  <table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Purse left</th></tr></thead><tbody id="sTeams"></tbody></table>
+  <button class="top" id="topBtn" type="button">Back to bidding</button>
+</section>
+
+<style>
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(92vw,480px);background:rgba(0,0,0,.85);color:#fff;border-radius:12px;padding:12px 16px;font-size:16px;text-align:center;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.toast.good{background:#167a3e}
+</style>
+<div id="toast" class="toast hide" role="status"></div>
+
+<script type="module" src="captain.js"></script>
+</body>
+</html>

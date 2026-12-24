@@ -1,9 +1,42 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
     // Each signed-in person can read and change only their own auctions.
     match /users/{userId}/auctions/{auctionId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // The copy of an auction that the captains' bid pages read.
+    // Anyone who has its (unguessable) id can read it; nobody can list them; only its owner can change it.
+    match /live/{liveId} {
+      allow get: if true;
+      allow create: if request.auth != null && request.resource.data.owner == request.auth.uid;
+      allow update: if request.auth != null && resource.data.owner == request.auth.uid
+                    && request.resource.data.owner == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+
+      // Bids from captains. Only a valid captain link for that team and auction can send one.
+      // Only the auction's owner can read them (their control panel checks and applies them) and remove them.
+      match /bids/{bidId} {
+        allow create: if request.resource.data.keys().hasOnly(['team', 'token', 'amt', 'pkey', 'at'])
+          && request.resource.data.token is string
+          && request.resource.data.amt is number
+          && request.resource.data.at == request.time
+          && exists(/databases/$(database)/documents/capLinks/$(request.resource.data.token))
+          && get(/databases/$(database)/documents/capLinks/$(request.resource.data.token)).data.liveId == liveId
+          && get(/databases/$(database)/documents/capLinks/$(request.resource.data.token)).data.team == request.resource.data.team;
+        allow read, delete: if request.auth != null
+          && get(/databases/$(database)/documents/live/$(liveId)).data.owner == request.auth.uid;
+      }
+    }
+
+    // Captain links: secret token → which auction and team it bids for.
+    // Readable only by someone who already has the token; only the owner can create or remove them.
+    match /capLinks/{token} {
+      allow get: if true;
+      allow create: if request.auth != null && request.resource.data.owner == request.auth.uid;
+      allow update, delete: if request.auth != null && resource.data.owner == request.auth.uid;
     }
   }
 }

@@ -8,6 +8,12 @@ Live site: https://vish0001.github.io/cricket-auction/
 - **Control panel:** put a player on the block, tap a team to raise the bid, mark them SOLD or Unsold, and undo a bid or a sale if needed.
 - **Projector screen:** a full-screen view of the current player, the current bid, the leading team, a SOLD stamp and every team's remaining purse. It updates live, on the same computer or on a different one signed in to the same account.
 
+## Captain bid links
+
+On the auction screen, **Create captain links** gives each team its own secret link (`captain.html#<token>`). A captain opens it on a phone, with no sign-in, and gets a big BID button that glows while bidding is open. The page shows the player on the block, the current bid and who holds it, and further down their squad, spend and purse left.
+
+Bids are checked and applied by the auctioneer's open control panel: the bid must be for the player still on the block, at the next amount, by a team that can afford it, and outside the team's **bid cooldown** (set on the control panel, to one decimal place). If two captains bid the same amount at the same moment, the first to arrive wins and the other is told. **Replace all links** makes the old links stop working.
+
 ## Running an auction with a projector
 
 **Same laptop:** press Windows key + P and choose Extend. Open the auction, click **Open projector screen**, drag that window onto the projector and click **Full screen**.
@@ -16,8 +22,13 @@ Live site: https://vish0001.github.io/cricket-auction/
 
 ## How it's built
 
-- `index.html`: page layout and styles
-- `app.js`: app logic, using Firebase Authentication (email and password) and Cloud Firestore
-- `firestore.rules`: the database rules. Each user can read and write only `users/{their uid}/auctions/*`. Paste them into Firebase console → Firestore → Rules.
+- `index.html`, `app.js`: the auctioneer's app (sign-in, auctions, control panel, projector), using Firebase Authentication (email and password) and Cloud Firestore
+- `captain.html`, `captain.js`: the captains' bid page
+- `shared.js`: Firebase config, themes and helpers used by both
+- `firestore.rules`: the database rules. Paste them into Firebase console → Firestore → Rules.
+  - `users/{uid}/auctions/*`: only that user.
+  - `live/{liveId}`: the copy of an auction that bid pages read. Readable by anyone holding its unguessable id, never listable, written only by its owner.
+  - `live/{liveId}/bids/*`: created only with a valid captain token for that team; read and removed only by the owner.
+  - `capLinks/{token}`: which auction and team a token belongs to. Readable only with the token.
 
 The Firebase config in `app.js` is public by design. The rules are what protect the data.

@@ -1,0 +1,173 @@
+// Captain's bid page: opened from a team's secret link (captain.html#<token>). No sign-in needed.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import {
+  getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN } from './shared.js';
+
+const db = getFirestore(initializeApp(firebaseConfig));
+const $ = id => document.getElementById(id);
+const token = decodeURIComponent(location.hash.slice(1)).trim();
+
+let L = null;            // the auction as the captains see it (live/<liveId>)
+let liveId = null, myTeam = null;
+let coolUntil = 0, coolTimer = null;
+let pending = null;      // the bid we sent and are waiting to see accepted
+let flashKey = null, flashAt = 0;
+
+/* ---------- small helpers ---------- */
+const team = id => L.teams.find(t => t.id === id);
+const spent = id => L.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
+const left = id => L.purse - spent(id);
+const money = n => `${fmt(n)} ${L.unit || ''}`.trim();
+const nextBid = () => { const c = L.current; return c ? (c.lead ? c.bid + L.inc : c.base) : 0; };
+const coolMs = () => Math.max(300, cleanCooldown(L.cooldown ?? DEFAULT_COOLDOWN) * 1000);
+
+function showMsg(text) {
+  $('msgText').textContent = text;
+  $('msg').classList.remove('hide');
+  $('bidScreen').classList.add('hide'); $('squad').classList.add('hide');
+}
+let toastTimer;
+function toast(text, good) {
+  const t = $('toast');
+  t.textContent = text; t.classList.toggle('good', !!good); t.classList.remove('hide');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hide'), 3500);
+}
+function applyTheme() {
+  const th = THEMES.find(x => x.id === L.theme) || THEMES[0], r = document.documentElement.style, me = team(myTeam);
+  r.setProperty('--field', th.field); r.setProperty('--field2', th.field2);
+  r.setProperty('--glow', th.light ? th.field : th.glow); r.setProperty('--accent', th.accent);
+  r.setProperty('--tc', me ? me.color : th.accent);
+  document.querySelector('meta[name=theme-color]').content = th.field2;
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  if (!L) return;
+  const me = team(myTeam);
+  if (!me) return showMsg('This team is no longer part of the auction. Ask the auctioneer for a new link.');
+  $('msg').classList.add('hide'); $('bidScreen').classList.remove('hide'); $('squad').classList.remove('hide');
+  applyTheme();
+  document.title = `${me.name}: bid`;
+  $('cTour').textContent = L.name || 'Player auction';
+  $('cTeam').textContent = me.name;
+  $('cPurse').textContent = money(left(myTeam));
+
+  const c = L.current, now = Date.now();
+  checkPending();
+  checkFlash();
+
+  // player on the block and the current bid
+  if (L.phase !== 'auction') $('cBlock').innerHTML = `<div class="idle">The auction hasn’t started yet.</div>`;
+  else if (!c) $('cBlock').innerHTML = `<div class="idle">Waiting for the next player…</div>`;
+  else {
+    const lt = c.lead && team(c.lead);
+    $('cBlock').innerHTML = `<div class="lab">On the block</div>
+      <div class="pn">${esc(c.name)}</div>
+      ${c.role ? `<span class="role">${esc(c.role)}</span>` : ''}<span class="base">Base price ${esc(money(c.base))}</span>
+      <div class="cur"><div><div class="lab">${lt ? 'Current bid' : 'Opening bid'}</div><div class="amt">${esc(fmt(lt ? c.bid : c.base))}<small>${esc(L.unit || '')}</small></div></div>
+      ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${c.lead === myTeam ? 'Your team' : esc(lt.name)}</div>` : '<div class="who none">No bids yet</div>'}</div>`;
+  }
+
+  // the bid button
+  const btn = $('bidBtn'), nb = nextBid();
+  let cls = 'off', lbl = 'BID', amt = '', status = '';
+  if (L.phase !== 'auction') { status = 'Bidding opens when the auction starts.'; }
+  else if (!c) { lbl = 'WAIT'; status = 'Waiting for the next player'; }
+  else if (c.lead === myTeam) { cls = 'lead'; lbl = 'TOP BID'; amt = money(c.bid); status = 'You’re the highest bidder'; }
+  else if (left(myTeam) < nb) { amt = money(nb); status = `Not enough purse to bid ${money(nb)}`; }
+  else if (now < coolUntil) { cls = 'cool'; amt = money(nb); status = pending ? 'Bid sent…' : 'Wait a moment…'; }
+  else { cls = 'live'; amt = money(nb); status = `Tap to bid ${money(nb)}`; }
+  btn.className = 'bid ' + cls;
+  btn.setAttribute('aria-disabled', String(cls !== 'live'));
+  btn.setAttribute('aria-label', cls === 'live' ? `Bid ${money(nb)}` : status);
+  $('bidLbl').textContent = lbl; $('bidAmt').textContent = amt;
+  $('cStatus').textContent = status;
+
+  renderSquad();
+}
+
+function renderSquad() {
+  const mine = L.sold.filter(x => x.team === myTeam);
+  $('sCount').textContent = mine.length;
+  $('sSpent').textContent = fmt(spent(myTeam));
+  $('sLeft').textContent = fmt(left(myTeam));
+  $('sList').innerHTML = mine.length
+    ? mine.map(x => `<li><span>${esc(x.name)}${x.role ? `<em>${esc(ROLE_SHORT[x.role] || x.role)}</em>` : ''}</span><b>${esc(money(x.price))}</b></li>`).join('')
+    : '<li class="empty">No players bought yet.</li>';
+  $('sTeams').innerHTML = L.teams.map(t => `<tr class="${t.id === myTeam ? 'me' : ''}"><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${L.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(left(t.id))}</td></tr>`).join('');
+}
+
+// Tell the captain what happened to the bid they sent.
+function checkPending() {
+  if (!pending) return;
+  const c = L.current;
+  if (!c || c.k !== pending.pkey) { pending = null; return; }
+  if (c.lead === myTeam && c.bid === pending.amt) { pending = null; toast(`Bid accepted: ${money(c.bid)}`, true); navigator.vibrate?.([20, 40, 20]); return; }
+  if (c.lead && c.lead !== myTeam && c.bid >= pending.amt) { pending = null; toast(`${team(c.lead)?.name || 'Another team'} got there first`); return; }
+  if (Date.now() - pending.t > 5000) { pending = null; toast('Your bid wasn’t picked up. Ask the auctioneer to keep the auction screen open.'); }
+}
+
+// Sold / unsold news, shown once as a message.
+function checkFlash() {
+  const f = L.flash;
+  if (!f || f.t === flashKey) return;
+  flashKey = f.t;
+  if (flashAt === 0 && Math.abs(Date.now() - f.t) > 30000) { flashAt = 1; return; } // old news on first load
+  flashAt = Date.now();
+  if (f.k === 'sold') {
+    const ft = team(f.team);
+    if (f.team === myTeam) { toast(`You bought ${f.name} for ${money(f.price)}!`, true); navigator.vibrate?.([30, 60, 30, 60, 30]); }
+    else toast(`${f.name} sold to ${ft ? ft.name : 'another team'} for ${money(f.price)}`);
+  } else toast(`${f.name} went unsold`);
+}
+
+/* ---------- bidding ---------- */
+function startRing(ms) {
+  const ring = $('cdRing');
+  ring.style.transition = 'none'; ring.style.strokeDashoffset = '0';
+  void ring.getBoundingClientRect();
+  ring.style.transition = `stroke-dashoffset ${ms}ms linear`; ring.style.strokeDashoffset = '100';
+}
+async function placeBid() {
+  if (!L || $('bidBtn').className !== 'bid live') return;
+  const c = L.current, amt = nextBid(), ms = coolMs();
+  coolUntil = Date.now() + ms;
+  pending = {amt, pkey:c.k, t:Date.now()};
+  startRing(ms);
+  clearTimeout(coolTimer); coolTimer = setTimeout(render, ms + 20);
+  navigator.vibrate?.(25);
+  render();
+  try {
+    await addDoc(collection(db, 'live', liveId, 'bids'), {team:myTeam, token, amt, pkey:c.k, at:serverTimestamp()});
+  } catch (err) {
+    console.error(err);
+    pending = null; coolUntil = 0; render();
+    toast(err && err.code === 'permission-denied' ? 'This link is no longer active. Ask the auctioneer for a new one.' : 'Your bid didn’t send. Check your internet and try again.');
+  }
+}
+$('bidBtn').addEventListener('click', placeBid);
+$('moreBtn').addEventListener('click', () => $('squad').scrollIntoView({behavior:'smooth'}));
+$('topBtn').addEventListener('click', () => scrollTo({top:0, behavior:'smooth'}));
+setInterval(() => { if (L && pending) render(); }, 1000);
+
+/* ---------- start ---------- */
+if (!token) showMsg('This link is incomplete. Ask the auctioneer to send your team’s bid link again.');
+else {
+  getDoc(doc(db, 'capLinks', token)).then(snap => {
+    if (!snap.exists()) return showMsg('This bid link is no longer active. Ask the auctioneer for a new one.');
+    ({liveId, team:myTeam} = snap.data());
+    onSnapshot(doc(db, 'live', liveId), s => {
+      if (!s.exists()) return showMsg('This auction isn’t running any more.');
+      L = s.data();
+      render();
+    }, err => { console.error(err); showMsg('Lost the connection to the auction. Check your internet and reload the page.'); });
+  }).catch(err => {
+    console.error(err);
+    showMsg(err && err.code === 'permission-denied'
+      ? 'The auction’s database rules need updating. Ask the auctioneer to paste the latest rules into Firebase.'
+      : 'Could not connect. Check your internet and reload the page.');
+  });
+}
+addEventListener('hashchange', () => location.reload());

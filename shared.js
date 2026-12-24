@@ -1,0 +1,41 @@
+// Shared by the auctioneer app (app.js) and the captains' bid page (captain.js).
+
+// This config is public by design: access is controlled by the Firestore rules (see firestore.rules).
+export const firebaseConfig = {
+  apiKey: 'AIzaSyAsz95y4C_02nJfWThjtnMjku7d9wJ_sCA',
+  authDomain: 'cricket-auction-a6eda.firebaseapp.com',
+  projectId: 'cricket-auction-a6eda',
+  storageBucket: 'cricket-auction-a6eda.firebasestorage.app',
+  messagingSenderId: '622008570091',
+  appId: '1:622008570091:web:0288b76005ee64bd52eeae'
+};
+
+export const THEMES = [
+  {id:'royal',    name:'Royal blue',    field:'#163d8f', field2:'#0a1c45', glow:'#2459c4', accent:'#e0312f'},
+  {id:'midnight', name:'Midnight',      field:'#1f2330', field2:'#0b0c12', glow:'#353b50', accent:'#e0312f'},
+  {id:'maroon',   name:'Maroon',        field:'#6d1027', field2:'#330612', glow:'#921e3b', accent:'#e8a317'},
+  {id:'purple',   name:'Purple',        field:'#4a1880', field2:'#200a3d', glow:'#6b2cb3', accent:'#f2b632'},
+  {id:'teal',     name:'Ocean teal',    field:'#0b5563', field2:'#052b33', glow:'#14798b', accent:'#f05a28'},
+  {id:'saffron',  name:'Saffron',       field:'#a84300', field2:'#4f1f00', glow:'#d4680c', accent:'#1f3c88'},
+  {id:'green',    name:'Classic green', field:'#0b4a33', field2:'#06301f', glow:'#12643f', accent:'#c8232b'},
+  {id:'bright',   name:'Bright (for daylight)', field:'#1d3557', field2:'#0f1f36', glow:'#ffffff', accent:'#d62828', light:true}
+];
+
+export const ROLE_SHORT = {'Batter':'BAT', 'Bowler':'BOWL', 'All-rounder':'AR', 'Wicket-keeper':'WK'};
+
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const fmt = n => Number(n || 0).toLocaleString('en-IN');
+
+// Random, URL-safe id that can't be guessed (128 bits).
+export function randToken() {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// Bid cooldown, in seconds with one decimal place (0 = none, up to 30).
+export const DEFAULT_COOLDOWN = 1;
+export const cleanCooldown = v => {
+  const n = Math.round(Number(v) * 10) / 10;
+  return Number.isFinite(n) && n >= 0 && n <= 30 ? n : DEFAULT_COOLDOWN;
+};

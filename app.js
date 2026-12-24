@@ -8,16 +8,7 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-
-// This config is public by design: access is controlled by the Firestore rules (see firestore.rules).
-const firebaseConfig = {
-  apiKey: 'AIzaSyAsz95y4C_02nJfWThjtnMjku7d9wJ_sCA',
-  authDomain: 'cricket-auction-a6eda.firebaseapp.com',
-  projectId: 'cricket-auction-a6eda',
-  storageBucket: 'cricket-auction-a6eda.firebasestorage.app',
-  messagingSenderId: '622008570091',
-  appId: '1:622008570091:web:0288b76005ee64bd52eeae'
-};
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown } from './shared.js';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -43,19 +34,7 @@ const pageMs = () => pageSec() * 1000;
 let pgCustomOpen = false;
 const FLASH_MS = 6000;
 const THEME_KEY = 'cricketAuction.theme'; // last theme picked on this device, used for new auctions
-const THEMES = [
-  {id:'royal',    name:'Royal blue',    field:'#163d8f', field2:'#0a1c45', glow:'#2459c4', accent:'#e0312f'},
-  {id:'midnight', name:'Midnight',      field:'#1f2330', field2:'#0b0c12', glow:'#353b50', accent:'#e0312f'},
-  {id:'maroon',   name:'Maroon',        field:'#6d1027', field2:'#330612', glow:'#921e3b', accent:'#e8a317'},
-  {id:'purple',   name:'Purple',        field:'#4a1880', field2:'#200a3d', glow:'#6b2cb3', accent:'#f2b632'},
-  {id:'teal',     name:'Ocean teal',    field:'#0b5563', field2:'#052b33', glow:'#14798b', accent:'#f05a28'},
-  {id:'saffron',  name:'Saffron',       field:'#a84300', field2:'#4f1f00', glow:'#d4680c', accent:'#1f3c88'},
-  {id:'green',    name:'Classic green', field:'#0b4a33', field2:'#06301f', glow:'#12643f', accent:'#c8232b'},
-  {id:'bright',   name:'Bright (for daylight)', field:'#1d3557', field2:'#0f1f36', glow:'#ffffff', accent:'#d62828', light:true}
-];
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt = n => Number(n || 0).toLocaleString('en-IN');
 const isProj = () => location.hash === '#projector';
 const savedTheme = () => { try { return localStorage.getItem(THEME_KEY) || 'royal'; } catch (e) { return 'royal'; } };
 let themeNow = null;
@@ -89,7 +68,7 @@ function mkTeams(n, old) {
 }
 function fresh(name) {
   const now = Date.now();
-  return {v:1, phase:'setup', name:name || 'Premier League 2026', theme:savedTheme(), purse:10000, inc:50, unit:'pts', teams:mkTeams(4, []), current:null, sold:[], unsold:[], flash:null, created:now, updated:now};
+  return {v:1, phase:'setup', name:name || 'Premier League 2026', theme:savedTheme(), purse:10000, inc:50, unit:'pts', teams:mkTeams(4, []), current:null, sold:[], unsold:[], flash:null, cooldown:DEFAULT_COOLDOWN, created:now, updated:now};
 }
 const team = id => S.teams.find(t => t.id === id);
 const spent = id => S.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
@@ -132,9 +111,95 @@ function commit(debounce) {
   const ref = auctionRef(aid);
   clearTimeout(saveTimer);
   // typing in setup fields is saved half a second after the last keystroke; everything else at once
-  if (debounce) saveTimer = setTimeout(() => setDoc(ref, JSON.parse(JSON.stringify(st))).catch(showErr), 500);
-  else setDoc(ref, data).catch(showErr);
+  if (debounce) saveTimer = setTimeout(() => saveAll(ref, st), 500);
+  else saveAll(ref, st);
   render();
+}
+function saveAll(ref, st) {
+  setDoc(ref, JSON.parse(JSON.stringify(st))).catch(showErr);
+  if (st.liveId) setDoc(doc(db, 'live', st.liveId), liveData(st)).catch(showErr);
+}
+// What the captains' bid pages can see: a copy of the auction without the links or bid history.
+function liveData(st) {
+  const c = st.current, f = st.flash;
+  return {
+    v:1, owner:user.uid, name:st.name || '', theme:st.theme || '', unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
+    cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN),
+    teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color})),
+    current:c ? {k:c.k || '', name:c.name, role:c.role || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null} : null,
+    sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team})),
+    unsold:st.unsold.length,
+    flash:f ? {k:f.k, name:f.name, price:f.price ?? null, team:f.team ?? null, t:f.t} : null,
+    rev:st.rev || 0, updated:st.updated
+  };
+}
+
+/* ---------- captain bid links ---------- */
+// Each team gets an unguessable token. capLinks/<token> tells the bid page which auction and team it is for;
+// live/<liveId> is the copy of the auction the bid pages read; captains' bids arrive in live/<liveId>/bids,
+// and this screen checks and applies them (right amount, right player, team can afford it, cooldown).
+const captainUrl = tok => new URL('captain.html#' + tok, location.href.split(/[?#]/)[0]).href;
+async function createLinks(replace) {
+  if (!S || !user) return;
+  const old = replace ? Object.values(S.links || {}) : [];
+  S.liveId = S.liveId || randToken();
+  S.links = replace ? {} : Object.assign({}, S.links);
+  for (const t of S.teams) if (!S.links[t.id]) S.links[t.id] = randToken();
+  const links = S.links, liveId = S.liveId, uid = user.uid;
+  commit();
+  try {
+    await Promise.all(S.teams.map(t => setDoc(doc(db, 'capLinks', links[t.id]), {liveId, team:t.id, owner:uid})));
+    await Promise.all(old.map(tok => deleteDoc(doc(db, 'capLinks', tok))));
+    if (replace) tip('New links are ready. The old links no longer work, so send the new ones to the captains.');
+  } catch (err) { showErr(err); }
+}
+function revokeLinks(st) {
+  for (const tok of Object.values(st.links || {})) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
+  if (st.liveId) deleteDoc(doc(db, 'live', st.liveId)).catch(() => {});
+}
+let bidUnsub = null, bidLive = null;
+const lastBidAt = {};
+const tsMs = t => typeof t === 'number' ? t : t && t.toMillis ? t.toMillis() : Date.now();
+function syncBidListener() {
+  const want = user && S && S.liveId && S.phase === 'auction' ? S.liveId : null;
+  if (want === bidLive) return;
+  if (bidUnsub) bidUnsub();
+  bidUnsub = null; bidLive = want;
+  if (!want) return;
+  bidUnsub = onSnapshot(collection(db, 'live', want, 'bids'), qs => {
+    qs.docChanges().filter(ch => ch.type === 'added').map(ch => ch.doc)
+      .sort((a, b) => tsMs(a.data().at) - tsMs(b.data().at))
+      .forEach(handleBid);
+  }, showErr);
+}
+function handleBid(d) {
+  const r = d.data();
+  deleteDoc(d.ref).catch(() => {});
+  if (!S || S.phase !== 'auction' || bidLive !== S.liveId) return;
+  const c = S.current, at = tsMs(r.at);
+  if (!c || r.pkey !== c.k || !team(r.team)) return;   // bid for a player who is no longer on the block
+  if (Math.abs(Date.now() - at) > 20000) return;       // old request (e.g. this screen was closed)
+  if (c.lead === r.team) return;                       // already the highest bidder
+  if (r.amt !== nextBid() || left(r.team) < r.amt) return; // another team bid first, or not enough purse
+  const cd = cleanCooldown(S.cooldown ?? DEFAULT_COOLDOWN) * 1000;
+  if (lastBidAt[r.team] && at - lastBidAt[r.team] < cd - 150) return; // too soon after this team's last bid
+  lastBidAt[r.team] = at;
+  c.hist = c.hist || [];
+  c.hist.push({lead:c.lead, bid:c.bid});
+  c.lead = r.team; c.bid = r.amt;
+  commit();
+}
+async function copyText(text, btn) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e2) {}
+    ta.remove();
+  }
+  if (btn) { const was = btn.textContent; btn.textContent = ok ? 'Copied ✓' : 'Copy failed'; setTimeout(() => { btn.textContent = was; }, 1600); }
 }
 function receive(st) {
   if (!st || st.v !== 1) return;
@@ -175,6 +240,7 @@ function setHTML(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } }
 const show = (id, on) => $(id).classList.toggle('hide', !on);
 
 function render() {
+  syncBidListener();
   applyTheme(S && S.theme ? S.theme : savedTheme());
   const p = isProj() && user && S;
   show('proj', p); show('app', !p);
@@ -281,6 +347,7 @@ function renderAuction() {
   document.querySelectorAll('#pgSeg button').forEach(b => b.classList.toggle('on', custom ? b.dataset.sec === 'custom' : +b.dataset.sec === sec));
   show('pgCustom', custom);
   const ps = $('pgSec'); if (document.activeElement !== ps) ps.value = sec;
+  renderLinks();
 
   setHTML($('teamTbl'), S.teams.map(t => `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(spent(t.id))}</td><td class="r"><b>${fmt(left(t.id))}</b></td></tr>`).join(''));
 
@@ -290,6 +357,19 @@ function renderAuction() {
   }).join('') : '<li class="empty">Nobody sold yet.</li>');
   setHTML($('unsoldLog'), S.unsold.length ? S.unsold.slice().reverse().map(x => `<li><span>${esc(x.name)}${x.role ? ' · ' + esc(x.role) : ''}</span><span>Base ${esc(fmt(x.base))}</span></li>`).join('') : '<li class="empty">No unsold players.</li>');
 }
+
+function renderLinks() {
+  const cd = $('cdIn'); if (document.activeElement !== cd) cd.value = cleanCooldown(S.cooldown ?? DEFAULT_COOLDOWN).toFixed(1);
+  const links = S.links || {}, has = S.teams.some(t => links[t.id]);
+  const canShare = !!navigator.share;
+  setHTML($('capBody'), !has
+    ? `<button type="button" class="go" data-act="make">Create captain links</button>`
+    : S.teams.map(t => links[t.id] ? `<div class="lk"><span class="dot" style="--c:${esc(t.color)}"></span><span class="tn">${esc(t.name)}</span>
+        <button type="button" data-copy="${esc(t.id)}">Copy</button>${canShare ? `<button type="button" data-share="${esc(t.id)}">Share</button>` : ''}
+        <span class="url">${esc(captainUrl(links[t.id]))}</span></div>` : `<div class="lk"><span class="dot" style="--c:${esc(t.color)}"></span><span class="tn">${esc(t.name)}</span><span class="note">No link yet</span></div>`).join('') +
+      `<div class="dec"><button type="button" data-act="all">Copy all links</button>${S.teams.some(t => !links[t.id]) ? '<button type="button" data-act="make">Create missing links</button>' : ''}<button type="button" class="danger${armedLinks ? ' arm' : ''}" data-act="replace">${armedLinks ? 'Tap again: old links stop working' : 'Replace all links'}</button></div>`);
+}
+let armedLinks = false, armedLinksTimer;
 
 // The SOLD stamp shows for a few seconds from when this screen first sees it,
 // so it works even if the projector computer's clock is a little off.
@@ -306,7 +386,6 @@ const PV_NOTES = {
   squads: 'The projector keeps showing the squads board, even during bidding.',
   live: 'The projector keeps showing the bidding view, even between players.'
 };
-const ROLE_SHORT = {'Batter':'BAT', 'Bowler':'BOWL', 'All-rounder':'AR', 'Wicket-keeper':'WK'};
 const projLive = () => S.phase === 'auction' && ((S.pview || 'auto') === 'live' || ((S.pview || 'auto') === 'auto' && !!S.current));
 
 function squadsHTML(teams, roles) {
@@ -546,6 +625,7 @@ $('aList').addEventListener('click', e => {
     clearTimeout(armedDelTimer);
     if (armedDel !== id) { armedDel = id; armedDelTimer = setTimeout(() => { armedDel = null; render(); }, 4000); render(); return; }
     armedDel = null;
+    const a = auctions.find(x => x.id === id); if (a) revokeLinks(a);
     deleteDoc(auctionRef(id)).catch(showErr);
   }
 });
@@ -603,7 +683,7 @@ $('blkForm').addEventListener('submit', e => {
   const name = draft.name.trim(), base = parseInt(draft.base, 10);
   if (!name) { tip('Type the player’s name first.'); $('pName').focus(); return; }
   if (!(base >= 0)) { tip('Enter a base price.'); $('pBase').focus(); return; }
-  S.current = {name, role:draft.role, base, bid:null, lead:null, hist:[]};
+  S.current = {k:randToken().slice(0, 12), name, role:draft.role, base, bid:null, lead:null, hist:[]};
   S.flash = null;
   draft.name = '';
   commit();
@@ -644,7 +724,7 @@ $('pullBtn').addEventListener('click', () => {
 $('undoSaleBtn').addEventListener('click', () => {
   if (S.current || !S.sold.length) return;
   const x = S.sold.pop();
-  S.current = {name:x.name, role:x.role, base:x.base, bid:x.price, lead:x.team, hist:[]};
+  S.current = {k:randToken().slice(0, 12), name:x.name, role:x.role, base:x.base, bid:x.price, lead:x.team, hist:[]};
   S.flash = null; commit();
   tip(`${x.name} is back on the block at ${money(x.price)}. Sell again, or take them off the block.`);
 });
@@ -653,11 +733,32 @@ $('resetBtn').addEventListener('click', e => {
   const b = e.currentTarget;
   if (!armed) { b.textContent = 'Tap again to erase everything'; b.classList.add('arm'); armed = setTimeout(() => { armed = null; b.textContent = 'Reset this auction'; b.classList.remove('arm'); }, 4000); return; }
   clearTimeout(armed); armed = null; b.textContent = 'Reset this auction'; b.classList.remove('arm');
+  revokeLinks(S);
   const keep = {name:S.name, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
   S = Object.assign(fresh(keep.name), keep);
   commit();
 });
 
+$('capBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !S) return;
+  const links = S.links || {};
+  if (b.dataset.copy) copyText(captainUrl(links[b.dataset.copy]), b);
+  else if (b.dataset.share) {
+    const t = team(b.dataset.share);
+    navigator.share({title:`${t.name}: bid link`, text:`${t.name} captain's bid link for ${S.name}`, url:captainUrl(links[t.id])}).catch(() => {});
+  } else if (b.dataset.act === 'make') createLinks(false);
+  else if (b.dataset.act === 'all') copyText(S.teams.filter(t => links[t.id]).map(t => `${t.name}: ${captainUrl(links[t.id])}`).join('\n'), b);
+  else if (b.dataset.act === 'replace') {
+    clearTimeout(armedLinksTimer);
+    if (!armedLinks) { armedLinks = true; armedLinksTimer = setTimeout(() => { armedLinks = false; render(); }, 4000); render(); return; }
+    armedLinks = false; createLinks(true);
+  }
+});
+$('cdIn').addEventListener('input', e => {
+  const v = parseFloat(e.target.value);
+  if (Number.isFinite(v) && v >= 0 && v <= 30) { S.cooldown = cleanCooldown(v); commit(true); }
+});
+$('cdIn').addEventListener('change', e => { e.target.value = cleanCooldown(S.cooldown ?? DEFAULT_COOLDOWN).toFixed(1); });
 $('pgSeg').addEventListener('click', e => {
   const b = e.target.closest('button[data-sec]'); if (!b) return;
   if (b.dataset.sec === 'custom') { pgCustomOpen = true; render(); $('pgSec').focus(); $('pgSec').select(); return; }
