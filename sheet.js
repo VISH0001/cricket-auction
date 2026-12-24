@@ -1,7 +1,7 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, esc, fmt } from './shared.js?v=202612242253';
+import { firebaseConfig, THEMES, esc, fmt } from './shared.js?v=202612242255';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -78,7 +78,7 @@ function render() {
   const sold = Array.isArray(L.sold) ? L.sold : [];
   setHTML($('sTeams'), (L.teams || []).map(t => {
     const mine = sold.filter(x => x.team === t.id), spent = mine.reduce((a, x) => a + x.price, 0);
-    return `<tr><td><span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span></td><td class="r">${mine.length}</td><td class="r">${fmt(spent)}</td><td class="r"><b>${fmt((L.purse || 0) - spent)}</b></td></tr>`;
+    return `<tr><td><span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span></td><td class="r">${mine.length}</td><td class="r">${fmt(spent)}</td><td class="r"><b>${fmt((L.purse || 0) + (t.extra || 0) - spent)}</b></td></tr>`;
   }).join(''));
   $('sUpd').textContent = `Live · updated ${new Date(lastAt).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', second:'2-digit'})}`;
 }

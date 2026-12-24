@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials } from './shared.js?v=202612242253';
-import { readPlayersFile } from './players.js?v=202612242253';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials } from './shared.js?v=202612242255';
+import { readPlayersFile } from './players.js?v=202612242255';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '24 Dec, 10:53 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '24 Dec, 10:55 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -89,7 +89,9 @@ function fresh(name) {
 }
 const team = id => S.teams.find(t => t.id === id);
 const spent = id => S.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
-const left = id => S.purse - spent(id);
+// Purse top-ups: S.purseAdds = [{id, all, teams:[team ids], amt, t}] (amt can be negative to take some away)
+const added = (id, adds = S.purseAdds) => (adds || []).reduce((a, x) => a + (x.all || (x.teams || []).includes(id) ? x.amt : 0), 0);
+const left = id => S.purse + added(id) - spent(id);
 const nextBid = () => S.current ? (S.current.lead ? S.current.bid + incFor(S.current.bid, S.incTiers, S.inc) : S.current.base) : 0;
 const money = n => fmt(n) + ' ' + S.unit;
 const auctionRef = id => doc(db, 'users', user.uid, 'auctions', id);
@@ -152,7 +154,7 @@ function liveData(st) {
     v:1, owner:user.uid, name:st.name || '', theme:st.theme || '', unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN),
-    teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color})),
+    teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds)})),
     current:c ? {k:c.k || '', pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null} : null,
     sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team, pid:x.pid || null, t:x.t || 0})),
     unsold:st.unsold.map(x => ({name:x.name, role:x.role || '', pid:x.pid || null})),
@@ -409,7 +411,8 @@ function renderAuction() {
   const ps = $('pgSec'); if (document.activeElement !== ps) ps.value = sec;
   renderLinks();
 
-  setHTML($('teamTbl'), S.teams.map(t => `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(spent(t.id))}</td><td class="r"><b>${fmt(left(t.id))}</b></td></tr>`).join(''));
+  setHTML($('teamTbl'), S.teams.map(t => { const ex = added(t.id); return `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(spent(t.id))}</td><td class="r"><b>${fmt(left(t.id))}</b>${ex ? `<small class="ex">${ex > 0 ? '+' : '−'}${fmt(Math.abs(ex))} added</small>` : ''}</td></tr>`; }).join(''));
+  renderPurseAdds();
 
   setHTML($('soldLog'), S.sold.length ? S.sold.slice().reverse().map(x => {
     const t = team(x.team) || {name:'?', color:'#888'};
@@ -557,6 +560,39 @@ async function importPlayers(file) {
     console.error(err);
     poolMessage(`Couldn’t read ${file.name}. ${err && err.message ? err.message : 'Save it as Excel (.xlsx) or CSV and try again.'}`, 'bad');
   }
+}
+
+/* ---------- adding to purses ---------- */
+let pfOpen = false;
+function renderPurseAdds() {
+  show('purseForm', pfOpen); show('addPurseBtn', !pfOpen);
+  if (pfOpen) {
+    const box = $('pfTeams'), h = S.teams.map(t => `<label class="opt"><input type="checkbox" value="${esc(t.id)}"><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</label>`).join('');
+    if (box._h !== h) { box.innerHTML = h; box._h = h; }
+    show('pfTeams', document.querySelector('input[name=pfWho]:checked').value === 'some');
+  }
+  const adds = (S.purseAdds || []).slice().reverse();
+  setHTML($('purseLog'), adds.length ? '<b>Purse changes</b>' + adds.map((x, i) => {
+    const who = x.all ? 'all teams' : x.teams.map(id => team(id)?.name || '?').join(', ');
+    return `<div class="pl"><span>${x.amt > 0 ? '+' : '−'}${esc(fmt(Math.abs(x.amt)))} to ${esc(who)} <small>${new Date(x.t).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'})}</small></span><button type="button" data-undo="${esc(x.id)}">Undo</button></div>`;
+  }).join('') : '');
+}
+function pfError(text) { $('pfErr').textContent = text; show('pfErr', !!text); }
+function addToPurse(e) {
+  e.preventDefault();
+  const amt = Math.round(Number($('pfAmt').value));
+  if (!Number.isFinite(amt) || amt === 0) return pfError('Type an amount, like 500 (or −500 to take some away).');
+  const all = document.querySelector('input[name=pfWho]:checked').value === 'all';
+  const teams = all ? [] : [...$('pfTeams').querySelectorAll('input:checked')].map(i => i.value);
+  if (!all && !teams.length) return pfError('Tick at least one team.');
+  const entry = {id:randToken().slice(0, 8), all, teams, amt, t:Date.now()};
+  const adds = (S.purseAdds || []).concat([entry]);
+  const short = S.teams.filter(t => S.purse + added(t.id, adds) - spent(t.id) < 0);
+  if (short.length) return pfError(`That would leave ${short.map(t => t.name).join(', ')} with less than 0 in the purse.`);
+  S.purseAdds = adds;
+  pfOpen = false; $('pfAmt').value = ''; pfError('');
+  commit();
+  tip(`${amt > 0 ? 'Added' : 'Took away'} ${money(Math.abs(amt))} ${amt > 0 ? 'to' : 'from'} ${all ? 'every team’s' : teams.map(id => team(id).name + '’s').join(', ')} purse.`);
 }
 
 // The SOLD stamp shows for a few seconds from when this screen first sees it,
@@ -1001,6 +1037,17 @@ $('snForm').addEventListener('submit', e => {
   bringFromPool(p);
   $('snIn').value = '';
   snMessage(`${p.name} (no. ${v}) is on the block${s.k === 'unsold' ? ' again' : ''}.`);
+});
+$('addPurseBtn').addEventListener('click', () => { pfOpen = true; pfError(''); render(); $('pfAmt').focus(); });
+$('pfCancel').addEventListener('click', () => { pfOpen = false; pfError(''); render(); });
+$('purseForm').addEventListener('submit', addToPurse);
+$('purseForm').addEventListener('change', e => { if (e.target.name === 'pfWho') render(); });
+$('purseLog').addEventListener('click', e => {
+  const b = e.target.closest('button[data-undo]'); if (!b) return;
+  const adds = (S.purseAdds || []).filter(x => x.id !== b.dataset.undo);
+  const short = S.teams.filter(t => S.purse + added(t.id, adds) - spent(t.id) < 0);
+  if (short.length) { tip(`Can’t undo: ${short.map(t => t.name).join(', ')} has already spent that money.`); return; }
+  S.purseAdds = adds; commit();
 });
 $('pickRow').addEventListener('click', e => { const b = e.target.closest('button[data-pick]'); if (b && !b.disabled) pickRandom(b.dataset.pick); });
 $('poolList').addEventListener('click', e => {

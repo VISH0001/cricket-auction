@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials } from './shared.js?v=202612242253';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials } from './shared.js?v=202612242255';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -13,12 +13,12 @@ let L = null;            // the auction as the captains see it (live/<liveId>)
 let liveId = null, myTeam = null;
 let coolUntil = 0, coolTimer = null;
 let pending = null;      // the bid we sent and are waiting to see accepted
-let flashKey = null, flashAt = 0;
+let flashKey = null, flashAt = 0, lastExtra = null;
 
 /* ---------- small helpers ---------- */
 const team = id => L.teams.find(t => t.id === id);
 const spent = id => L.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
-const left = id => L.purse - spent(id);
+const left = id => L.purse + ((team(id) || {}).extra || 0) - spent(id);
 const money = n => `${fmt(n)} ${L.unit || ''}`.trim();
 const nextBid = () => { const c = L.current; return c ? (c.lead ? c.bid + incFor(c.bid, L.incTiers, L.inc) : c.base) : 0; };
 const coolMs = () => Math.max(300, cleanCooldown(L.cooldown ?? DEFAULT_COOLDOWN) * 1000);
@@ -56,6 +56,9 @@ function render() {
   $('cTour').textContent = L.name || 'Player auction';
   $('cTeam').textContent = me.name;
   $('cPurse').textContent = money(left(myTeam));
+  const ex = me.extra || 0;
+  if (lastExtra !== null && ex !== lastExtra) toast(`Your purse ${ex > lastExtra ? 'went up' : 'went down'} by ${money(Math.abs(ex - lastExtra))}`, ex > lastExtra);
+  lastExtra = ex;
 
   const c = L.current, now = Date.now();
   checkPending();

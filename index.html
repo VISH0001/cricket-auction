@@ -174,7 +174,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612242253" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612242255" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -261,6 +261,19 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
 th{font-size:13px;color:var(--mute);font-weight:600}
 .r{text-align:right}
+td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.pform{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:grid;gap:6px}
+.pform input[type=number]{max-width:200px}
+.pform fieldset{border:0;padding:0;margin:8px 0 0;display:grid;gap:4px}
+.pform legend{font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.opt{display:flex;align-items:center;gap:10px;min-height:40px;margin:0;color:var(--ink);font-size:16px;font-weight:500;cursor:pointer}
+.opt input{width:20px;height:20px;min-height:0;margin:0}
+.pfteams{display:grid;gap:2px;padding-left:30px}
+.plog{margin-top:12px;font-size:14px}
+.plog:empty{display:none}
+.plog .pl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.plog small{color:var(--mute);margin-left:6px}
+.plog button{min-height:36px}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:-1px}
 .log{list-style:none;margin:0;padding:0;max-height:380px;overflow:auto}
 .log li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -336,6 +349,21 @@ th{font-size:13px;color:var(--mute);font-weight:600}
     <div class="card">
       <h2>Teams</h2>
       <table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th></tr></thead><tbody id="teamTbl"></tbody></table>
+      <div class="dec"><button type="button" id="addPurseBtn">Add to purse</button></div>
+      <form class="pform hide" id="purseForm">
+        <label for="pfAmt">Amount to add</label>
+        <input id="pfAmt" type="number" step="1" inputmode="numeric" placeholder="e.g. 500">
+        <p class="note" style="margin:4px 0 0">Use a minus amount, like −500, to take some away.</p>
+        <fieldset>
+          <legend>Add it to</legend>
+          <label class="opt"><input type="radio" name="pfWho" value="all" checked> All teams</label>
+          <label class="opt"><input type="radio" name="pfWho" value="some"> Only some teams</label>
+          <div class="pfteams hide" id="pfTeams"></div>
+        </fieldset>
+        <p class="err hide" id="pfErr"></p>
+        <div class="dec"><button type="submit" class="go">Add to purse</button><button type="button" id="pfCancel">Cancel</button></div>
+      </form>
+      <div class="plog" id="purseLog"></div>
     </div>
     <div class="card">
       <h2>Sold players</h2>
@@ -446,6 +474,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612242253"></script>
+<script type="module" src="app.js?v=202612242255"></script>
 </body>
 </html>
