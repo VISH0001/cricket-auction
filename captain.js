@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials } from './shared.js';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials } from './shared.js?v=202612242253';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);

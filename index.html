@@ -135,6 +135,9 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 #startBtn{margin-top:18px}
 #setup{display:grid;gap:18px}
 .btnlink{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;color:inherit;text-decoration:none}
+.poolmsg{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-weight:600}
+.poolmsg.good{background:light-dark(#e3f5e8,#143521);border-color:light-dark(#9fd8b2,#2f6b44)}
+.poolmsg.bad{background:light-dark(#fde6e6,#3d1717);border-color:light-dark(#f2a7a7,#7a2b2b);color:light-dark(#8a1c14,#ffb4ab)}
 .sheetrow{display:grid;gap:6px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .sheetrow .plabel{font-weight:600}
 .pool{list-style:none;margin:10px 0 0;padding:0;max-height:420px;overflow:auto}
@@ -171,11 +174,13 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx" download>Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612242253" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
-    <input type="file" id="poolFile" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+    <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
   </div>
+  <p class="poolmsg hide" id="poolMsg" role="status"></p>
+  <p class="note" style="margin:8px 0 0">Excel (.xlsx) or CSV. From Google Sheets: File → Download → Microsoft Excel (.xlsx). From Numbers: File → Export To → Excel.</p>
   <p class="note" id="poolInfo"></p>
   <div class="sheetrow">
     <span class="plabel">Live players sheet</span>
@@ -354,6 +359,7 @@ th{font-size:13px;color:var(--mute);font-weight:600}
   </div>
 </div>
 </section>
+<p class="note" id="appVer" style="text-align:center;margin:8px 0 0"></p>
 </main>
 </div>
 
@@ -440,6 +446,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=202612242253"></script>
 </body>
 </html>

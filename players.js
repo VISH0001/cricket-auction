@@ -3,7 +3,11 @@
 // Each player gets a serial number (sn): the sheet's S.No if it has one, otherwise their order in the sheet.
 
 export async function readPlayersFile(file) {
-  const isCsv = /\.csv$/i.test(file.name) || /csv/.test(file.type);
+  const name = file.name || '';
+  if (/\.xls$/i.test(name)) throw new Error('This is an old-style Excel file (.xls). In Excel, choose File → Save As → Excel Workbook (.xlsx), then upload that.');
+  if (/\.numbers$/i.test(name)) throw new Error('This is a Numbers file. In Numbers, choose File → Export To → Excel, then upload the .xlsx file.');
+  if (/\.ods$/i.test(name)) throw new Error('This is an OpenDocument file (.ods). Save it as Excel (.xlsx) or CSV, then upload that.');
+  const isCsv = /\.(csv|txt)$/i.test(name) || /csv/.test(file.type);
   const rows = isCsv ? parseCSV(await file.text()) : await readXlsx(await file.arrayBuffer());
   return toPlayers(rows);
 }
@@ -11,7 +15,7 @@ export async function readPlayersFile(file) {
 /* ---------- rows → players ---------- */
 const COLS = {
   sn: /^\s*((s|sr|sl)\.?\s*no\.?|serial(\s*(no\.?|number))?|#|no\.?)\s*$/i,
-  name: /^\s*(player\s*)?name/i,
+  name: /^\s*(player('?s)?\s*)?(full\s*)?name\b|^\s*players?\s*$/i,
   details: /detail|info|about|descr|second/i,
   role: /^\s*(role|category|type|speciali[sz]ation|skill)/i,
   unavail: /unavail|not\s*avail|availab/i,
@@ -21,13 +25,14 @@ function toPlayers(rows) {
   // the heading row is the first one (of the first 10) that has a "Name" cell
   let h = rows.slice(0, 10).findIndex(r => r && r.some(c => COLS.name.test(c || '')));
   const col = {sn:-1, name:0, details:1, role:2, unavail:3, photo:4};
-  if (h >= 0) {
+  if (h < 0) throw new Error('Couldn’t find a column headed “Name”. Keep the first row as headings (S.No, Name, Details, Role, Unavailability, Photo).');
+  {
     const head = rows[h].map(c => String(c || '')), used = new Set();
     for (const k of ['sn', 'name', 'role', 'unavail', 'photo', 'details']) {
       col[k] = head.findIndex((c, j) => !used.has(j) && COLS[k].test(c));
       if (col[k] >= 0) used.add(col[k]);
     }
-  } else h = -1;
+  }
   const out = [];
   for (let r = h + 1; r < rows.length; r++) {
     const row = rows[r]; if (!row) continue;
@@ -82,8 +87,13 @@ function parseCSV(text) {
 /* ---------- XLSX (a zip of XML files) ---------- */
 const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 async function inflate(u8) {
-  const stream = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  try {
+    const stream = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch (e) { // older browsers: fall back to the fflate library
+    const { inflateSync } = await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js');
+    return inflateSync(u8);
+  }
 }
 async function unzip(buf, wanted) {
   const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
@@ -105,25 +115,26 @@ async function unzip(buf, wanted) {
   }
   return out;
 }
-const relId = el => el.getAttributeNS(REL_NS, 'id') || el.getAttribute('r:id');
+const relId = el => el.getAttributeNS(REL_NS, 'id') || el.getAttribute('r:id') || [...el.attributes].find(a => a.localName === 'id')?.value;
+const tags = (node, name) => [...node.getElementsByTagNameNS('*', name)];
 const colIndex = ref => { let n = 0; for (const ch of ref.replace(/\d+$/, '').toUpperCase()) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
 
 async function readXlsx(buf) {
   const files = await unzip(buf, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml|worksheets\/_rels\/[^/]+\.rels)$/.test(n));
   const xml = name => files[name] ? new DOMParser().parseFromString(new TextDecoder().decode(files[name]), 'application/xml') : null;
   const wb = xml('xl/workbook.xml'), rels = xml('xl/_rels/workbook.xml.rels');
-  if (!wb || !rels) throw new Error('This doesn’t look like an Excel (.xlsx) file.');
+  if (!wb || !rels) throw new Error('This doesn’t look like an Excel (.xlsx) file. Save it as Excel Workbook (.xlsx) or CSV and try again.');
 
   const strings = [];
   const sst = xml('xl/sharedStrings.xml');
-  if (sst) for (const si of sst.getElementsByTagName('si')) {
-    strings.push([...si.getElementsByTagName('t')].filter(t => t.parentNode.nodeName !== 'rPh').map(t => t.textContent).join(''));
+  if (sst) for (const si of tags(sst, 'si')) {
+    strings.push(tags(si, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join(''));
   }
 
   // use the sheet called "Players" if there is one, otherwise the first sheet
-  const sheets = [...wb.getElementsByTagName('sheet')].map(s => ({name:s.getAttribute('name') || '', rid:relId(s)}));
+  const sheets = tags(wb, 'sheet').map(s => ({name:s.getAttribute('name') || '', rid:relId(s)}));
   const pick = sheets.find(s => /player/i.test(s.name)) || sheets[0];
-  const rel = [...rels.getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === pick.rid);
+  const rel = tags(rels, 'Relationship').find(r => r.getAttribute('Id') === pick.rid);
   let target = rel.getAttribute('Target');
   target = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
   const sheet = xml(target);
@@ -134,22 +145,22 @@ async function readXlsx(buf) {
   const srels = xml(target.replace(/worksheets\/([^/]+)$/, 'worksheets/_rels/$1.rels'));
   if (srels) {
     const byId = {};
-    for (const r of srels.getElementsByTagName('Relationship')) byId[r.getAttribute('Id')] = r.getAttribute('Target');
-    for (const hl of sheet.getElementsByTagName('hyperlink')) { const url = byId[relId(hl)]; if (url) links[hl.getAttribute('ref')] = url; }
+    for (const r of tags(srels, 'Relationship')) byId[r.getAttribute('Id')] = r.getAttribute('Target');
+    for (const hl of tags(sheet, 'hyperlink')) { const url = byId[relId(hl)]; if (url) links[hl.getAttribute('ref')] = url; }
   }
 
   const rows = [];
-  for (const row of sheet.getElementsByTagName('row')) {
+  for (const row of tags(sheet, 'row')) {
     const r = row.getAttribute('r') ? +row.getAttribute('r') - 1 : rows.length;
     const cells = []; cells.links = {};
     let next = 0;
-    for (const c of row.getElementsByTagName('c')) {
+    for (const c of tags(row, 'c')) {
       const ref = c.getAttribute('r'), i = ref ? colIndex(ref) : next;
       next = i + 1;
-      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
+      const t = c.getAttribute('t'), v = tags(c, 'v')[0];
       let val = '';
       if (t === 's') val = strings[+(v && v.textContent)] ?? '';
-      else if (t === 'inlineStr') val = [...c.getElementsByTagName('t')].map(x => x.textContent).join('');
+      else if (t === 'inlineStr') val = tags(c, 't').map(x => x.textContent).join('');
       else if (v) val = v.textContent;
       cells[i] = val;
       if (ref && links[ref]) cells.links[i] = links[ref];

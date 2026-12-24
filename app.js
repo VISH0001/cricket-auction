@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials } from './shared.js';
-import { readPlayersFile } from './players.js';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials } from './shared.js?v=202612242253';
+import { readPlayersFile } from './players.js?v=202612242253';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,6 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
+const APP_VERSION = '24 Dec, 10:53 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -101,6 +102,8 @@ function tip(msg) {
 }
 function showErr(err) {
   console.error(err);
+  const pm = document.getElementById('poolMsg');
+  if (pm && /^(Loaded|Reading)/.test(pm.textContent)) poolMessage('The players list couldn’t be saved: ' + (err && err.code === 'permission-denied' ? 'the database refused it. Check the Firestore rules.' : (err && err.message) || err), 'bad');
   if (err && err.code === 'permission-denied') tip('The database refused access. In Firebase, open Firestore → Rules, paste the rules from the setup steps and click Publish.');
   else tip('Something went wrong: ' + (err && err.message ? err.message : err));
 }
@@ -531,10 +534,14 @@ function renderPool() {
     return `<li><span class="sn">${snOf(p)}</span><span class="av" style="--c:${p.photo ? 'var(--field)' : 'var(--mute)'}">${esc(initials(p.name))}</span><div><b>${esc(p.name)}${p.role ? ` <em>${esc(p.role)}</em>` : ''}</b>${p.details ? `<small>${esc(p.details)}</small>` : ''}${p.unavail ? `<small class="un">${esc(unavailText(p.unavail))}</small>` : ''}</div>${tag}</li>`;
   }).join('') || (pool.length ? '<li class="empty">No players match.</li>' : ''));
 }
+function poolMessage(text, kind) {
+  const m = $('poolMsg'); m.textContent = text; m.className = 'poolmsg ' + (kind || ''); m.classList.toggle('hide', !text);
+}
 async function importPlayers(file) {
+  poolMessage(`Reading ${file.name}…`);
   try {
     const list = await readPlayersFile(file);
-    if (!list.length) { tip('No players found in that file. Put the names in a column headed “Name”, one player per row.'); return; }
+    if (!list.length) { poolMessage(`No players found in ${file.name}. Put the names in the column headed “Name”, one player per row, starting in row 2.`, 'bad'); return; }
     // keep the same ids for players already in the list, so their sold / unsold status carries over
     // (players with the same name are matched in the order they appear)
     const old = new Map();
@@ -545,10 +552,10 @@ async function importPlayers(file) {
     });
     const withPhoto = list.filter(p => p.photo).length;
     commit();
-    tip(`Loaded ${list.length} players from ${file.name}${withPhoto ? `, ${withPhoto} with photos` : ''}.`);
+    poolMessage(`Loaded ${list.length} players from ${file.name}${withPhoto ? `, ${withPhoto} with photos` : ''}.`, 'good');
   } catch (err) {
     console.error(err);
-    tip('Couldn’t read that file. Save it as Excel (.xlsx) or CSV and try again. ' + (err && err.message ? err.message : ''));
+    poolMessage(`Couldn’t read ${file.name}. ${err && err.message ? err.message : 'Save it as Excel (.xlsx) or CSV and try again.'}`, 'bad');
   }
 }
 
@@ -1007,7 +1014,12 @@ $('sheetLink').addEventListener('click', e => {
   else if (b.dataset.sheet === 'copy') copyText(sheetUrl(S.liveId), b);
   else navigator.share({title:`${S.name}: live players sheet`, text:`Follow ${S.name}: who’s sold, to whom, and who’s unsold`, url:sheetUrl(S.liveId)}).catch(() => {});
 });
-$('poolFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && S) importPlayers(f); });
+$('poolFile').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (!S) { poolMessage('Open an auction first, then upload the sheet.', 'bad'); return; }
+  importPlayers(f);
+});
 $('poolSearch').addEventListener('input', e => { poolQuery = e.target.value; render(); });
 let armedPool = false, armedPoolTimer;
 $('poolClear').addEventListener('click', e => {
@@ -1087,6 +1099,7 @@ addEventListener('popstate', route);
 setInterval(() => { if (isProj() && S) renderProj(); }, 1000); // clears the SOLD stamp on time
 
 /* ---------- start ---------- */
+document.getElementById('appVer').textContent = 'App version ' + APP_VERSION;
 onAuthStateChanged(auth, u => {
   window.__appReady = true;
   user = u || null;
