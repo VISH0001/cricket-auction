@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket player auction</title>
+<meta name="claude:search" content="A cricket player auction tool: set a fixed number of teams with names, colours and purses, then run bidding from an auctioneer control panel while a full-screen projector display shows the player on the block, the current bid and every team's remaining purse. Works like an IPL-style auction board or live scoreboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f1,#0e1411);--card:light-dark(#ffffff,#17201b);--ink:light-dark(#11201a,#e7efe9);--mute:light-dark(#56675d,#9badA2);--line:light-dark(#d9e1da,#2a3830);--field:#0b4a33;--field2:#06301f;--ball:#c8232b;--chalk:#f7f4ea;--cond:"Barlow Condensed","Arial Narrow","Roboto Condensed",Barlow,system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--cond);line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="app">
+<style>
+.top{background:var(--field);color:var(--chalk);padding:14px clamp(16px,3vw,32px)}
+.top .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(30px,4vw,42px);font-weight:800}
+.top small{display:block;opacity:.85;font-size:15px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.top button{background:transparent;color:var(--chalk);border-color:rgba(255,255,255,.4)}
+.top button.pri{background:var(--ball);border-color:var(--ball);color:#fff}
+main{max-width:1240px;margin:auto;padding:20px clamp(16px,3vw,32px) 48px;display:grid;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{font-size:26px;font-weight:700;margin-bottom:12px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
+input,select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
+input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
+.tip{background:light-dark(#fff6d6,#3a3214);border:1px solid light-dark(#ecd88a,#6b5a1e);border-radius:12px;padding:12px 16px;font-size:15px}
+.err{color:var(--ball);font-weight:600;margin:10px 0 0}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+</style>
+<header class="top"><div class="in">
+  <div><h1 id="tTitle">Cricket player auction</h1><small id="tSub">Set up the teams, then start the auction</small></div>
+  <div class="acts">
+    <button id="openProj" class="pri" type="button">Open projector screen</button>
+    <button id="projHere" type="button">Projector view in this tab</button>
+  </div>
+</div></header>
+
+<main>
+<div id="tip" class="tip hide" role="status"></div>
+
+<section id="setup">
+<style>
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+.trows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px;margin-top:16px}
+.trow{display:flex;gap:8px;align-items:center}
+.trow b{font-family:var(--cond);font-size:22px;width:28px;text-align:center;color:var(--mute);flex:none}
+.go{margin-top:18px;background:var(--field);color:#fff;border-color:var(--field);font-size:18px;padding:0 26px}
+</style>
+<div class="card">
+  <h2>Tournament and teams</h2>
+  <div class="g2">
+    <div><label for="sName">Tournament name</label><input id="sName" maxlength="60"></div>
+    <div><label for="sTeams">Number of teams (2–16)</label><input id="sTeams" type="number" min="2" max="16" inputmode="numeric"></div>
+    <div><label for="sPurse">Purse per team</label><input id="sPurse" type="number" min="1" step="50" inputmode="numeric"></div>
+    <div><label for="sInc">Bid increment</label><input id="sInc" type="number" min="1" inputmode="numeric"></div>
+    <div><label for="sUnit">Money unit</label><input id="sUnit" maxlength="10"></div>
+  </div>
+  <div class="trows" id="teamRows"></div>
+  <p class="note">Team names are examples — type your own. The number of teams is locked once the auction starts.</p>
+  <p class="err hide" id="setupErr"></p>
+  <button class="go" id="startBtn" type="button">Lock teams and start auction</button>
+</div>
+</section>
+
+<section id="auction" class="hide">
+<style>
+.alay{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.alay{grid-template-columns:minmax(0,1fr)}}
+.blk{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+@media(max-width:640px){.blk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.blk>div:first-child,.blk button{grid-column:1/-1}}
+.blk .bring{background:var(--field);color:#fff;border-color:var(--field)}
+.live{margin-top:16px;border-radius:14px;background:var(--field);color:var(--chalk);padding:16px 18px;display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:center}
+.live .pn{font-family:var(--cond);font-size:34px;font-weight:800;line-height:1}
+.live .meta{opacity:.85;font-size:15px}
+.live .amt{font-family:var(--cond);font-size:46px;font-weight:800;line-height:1;text-align:right}
+.live .lw{text-align:right;font-weight:600}
+.incrow{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.incrow label{margin:0}
+.incrow input{width:110px}
+.bids{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:8px;margin-top:12px}
+.bids button{border-left:8px solid var(--c);text-align:left;padding:8px 12px;line-height:1.2}
+.bids button small{display:block;font-weight:500;color:var(--mute);font-size:13px;margin-top:2px}
+.bids button.lead{background:var(--c);color:#fff;border-color:var(--c);opacity:1}
+.bids button.lead small{color:#fff;opacity:.9}
+.dec{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.dec .sold{background:var(--ball);color:#fff;border-color:var(--ball);font-size:18px;padding:0 30px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.r{text-align:right}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:-1px}
+.log{list-style:none;margin:0;padding:0;max-height:380px;overflow:auto}
+.log li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.log li span:last-child{white-space:nowrap;font-weight:600}
+.empty{color:var(--mute);font-size:15px;margin:0}
+.danger{color:var(--ball);border-color:var(--ball);background:transparent}
+.danger.arm{background:var(--ball);color:#fff}
+</style>
+<div class="alay">
+  <div class="card">
+    <h2>Player on the block</h2>
+    <form class="blk" id="blkForm">
+      <div><label for="pName">Player name</label><input id="pName" maxlength="50" autocomplete="off"></div>
+      <div><label for="pRole">Role</label>
+        <select id="pRole"><option value="">—</option><option>Batter</option><option>Bowler</option><option>All-rounder</option><option>Wicket-keeper</option></select></div>
+      <div><label for="pBase">Base price</label><input id="pBase" type="number" min="0" inputmode="numeric"></div>
+      <button class="bring" id="bringBtn" type="submit">Bring to auction</button>
+    </form>
+    <div class="live" id="live"></div>
+    <div class="incrow"><label for="aInc">Bid increment</label><input id="aInc" type="number" min="1" inputmode="numeric"><span class="note" style="margin:0">Tap a team to place its next bid.</span></div>
+    <div class="bids" id="bids"></div>
+    <div class="dec">
+      <button class="sold" id="soldBtn" type="button">SOLD</button>
+      <button id="unsoldBtn" type="button">Unsold</button>
+      <button id="undoBidBtn" type="button">Undo last bid</button>
+      <button id="pullBtn" type="button">Take off the block</button>
+    </div>
+  </div>
+
+  <div style="display:grid;gap:18px">
+    <div class="card">
+      <h2>Teams</h2>
+      <table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th></tr></thead><tbody id="teamTbl"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Sold players</h2>
+      <ul class="log" id="soldLog"></ul>
+      <div class="dec"><button id="undoSaleBtn" type="button">Undo last sale</button></div>
+    </div>
+    <div class="card">
+      <h2>Unsold</h2>
+      <ul class="log" id="unsoldLog"></ul>
+    </div>
+    <div class="card">
+      <h2>Start over</h2>
+      <p class="note" style="margin:0 0 12px">Clears all teams, bids and sales so you can set up a new auction.</p>
+      <button class="danger" id="resetBtn" type="button">Reset auction</button>
+    </div>
+  </div>
+</div>
+</section>
+</main>
+</div>
+
+<section id="proj" class="hide" aria-label="Projector display">
+<style>
+#proj{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 38%,#12643f 0%,var(--field) 45%,var(--field2) 100%);color:var(--chalk);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;color-scheme:dark}
+.pTop{display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:1.8vh 2.6vw;background:rgba(0,0,0,.25)}
+.pTop h2{font-size:clamp(22px,3.2vw,60px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pStat{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);display:flex;gap:2.4vw;white-space:nowrap}
+.pStat b{color:#fff}
+.stage{position:relative;display:grid;place-items:center;padding:2vh 4vw}
+.pc{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4vw;align-items:center;width:100%;max-width:1700px}
+.lot{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);opacity:.8}
+.role{display:inline-block;background:var(--chalk);color:var(--field2);font-weight:700;border-radius:999px;padding:.25em .9em;font-size:clamp(14px,1.6vw,30px);margin-top:1vh}
+.nm{font-family:var(--cond);font-weight:800;font-size:clamp(40px,7.6vw,160px);line-height:.95;margin:.12em 0;overflow-wrap:anywhere}
+.base{font-size:clamp(16px,2.1vw,38px);opacity:.9}
+.bidbox{background:rgba(0,0,0,.3);border:2px solid rgba(255,255,255,.14);border-radius:2vw;padding:3.5vh 2.5vw;text-align:center}
+.bidbox .lab{font-size:clamp(14px,1.7vw,30px);opacity:.85}
+.bidbox .amt{font-family:var(--cond);font-weight:800;font-size:clamp(52px,9.5vw,200px);line-height:1;color:#fff;animation:pop .35s ease-out}
+.bidbox .unit{font-size:.35em;opacity:.8;margin-left:.15em}
+.who{margin-top:1.6vh;font-family:var(--cond);font-weight:700;font-size:clamp(22px,3.2vw,60px);line-height:1.1;padding:.15em .6em;border-radius:.3em;display:inline-block;background:var(--c,transparent)}
+.who.wait{font-family:Barlow,system-ui,sans-serif;font-weight:500;font-size:clamp(16px,2vw,36px);opacity:.85}
+.idle{text-align:center}
+.idle .big{font-family:var(--cond);font-weight:800;font-size:clamp(44px,6.5vw,140px);line-height:1}
+.idle p{font-size:clamp(16px,2.1vw,38px);opacity:.88;margin:.6em 0 0}
+.flash{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:2vh;background:var(--field2);text-align:center;animation:fade .3s ease-out}
+.stamp{font-family:var(--cond);font-weight:800;font-size:clamp(70px,15vw,320px);line-height:.9;color:#fff;background:var(--ball);padding:.04em .3em .08em;border-radius:.08em;transform:rotate(-5deg);animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
+.stamp.uns{background:#5d6b64}
+.flash .fl1{font-family:var(--cond);font-weight:800;font-size:clamp(34px,5vw,110px);line-height:1}
+.flash .fl2{font-size:clamp(18px,2.6vw,50px)}
+.flash .fl2 b{background:var(--c);color:#fff;padding:.05em .4em;border-radius:.25em}
+.pTeams{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:.8vw;padding:1.6vh 1.6vw 2.2vh;background:rgba(0,0,0,.32)}
+.pt{background:rgba(255,255,255,.07);border-top:.7vh solid var(--c);border-radius:.7vw;padding:1vh .8vw;text-align:center;transition:background .3s}
+.pt.lead{background:var(--c)}
+.pt .tn{font-family:var(--cond);font-weight:700;font-size:clamp(13px,1.55vw,32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt .tp{font-family:var(--cond);font-weight:800;font-size:clamp(16px,2.3vw,48px);line-height:1.05;color:#fff}
+.pt .tc{font-size:clamp(11px,1.05vw,22px);opacity:.85}
+.pctl{position:absolute;top:1vh;right:1vw;display:flex;gap:8px;opacity:0;transition:opacity .3s;z-index:2}
+#proj.mouse .pctl{opacity:1}
+.pctl button{background:rgba(0,0,0,.55);color:#fff;border-color:rgba(255,255,255,.3)}
+@keyframes pop{from{transform:scale(.8);opacity:.3}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes stamp{from{transform:rotate(-5deg) scale(2.2);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
+</style>
+<div class="pctl"><button id="fsBtn" type="button">Full screen</button><button id="backBtn" type="button">Back to control panel</button></div>
+<div class="pTop"><h2 id="pTitle"></h2><div class="pStat" id="pStat"></div></div>
+<div class="stage" id="stage"></div>
+<div class="pTeams" id="pTeams"></div>
+</section>
+
+<script>
+{
+const KEY = 'cricketAuction.v1';
+const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857'];
+const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles'];
+const FLASH_MS = 6000;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n || 0).toLocaleString('en-IN');
+const isProj = () => location.hash === '#projector';
+
+let S = null, proj = null, draft = {name:'', role:'', base:'100'};
+let bc = null;
+try { bc = new BroadcastChannel('cricket-auction'); } catch (e) {}
+
+function mkTeams(n, old) {
+  const a = [];
+  for (let i = 0; i < n; i++) a.push(old[i] || {id:'t' + (i + 1), name:NAMES[i] || 'Team ' + (i + 1), color:COLORS[i % COLORS.length]});
+  return a;
+}
+function fresh() {
+  return {v:1, phase:'setup', name:'Premier League 2026', purse:10000, inc:50, unit:'pts', teams:mkTeams(4, []), current:null, sold:[], unsold:[], flash:null, updated:0};
+}
+function readStore() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {}
+  return null;
+}
+const team = id => S.teams.find(t => t.id === id);
+const spent = id => S.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
+const left = id => S.purse - spent(id);
+const nextBid = () => S.current ? (S.current.lead ? S.current.bid + S.inc : S.current.base) : 0;
+const money = n => fmt(n) + ' ' + S.unit;
+
+/* ---------- sync: control panel → projector ---------- */
+function broadcast() {
+  const msg = {type:'auction-state', state:S};
+  try { bc && bc.postMessage(msg); } catch (e) {}
+  try { if (proj && !proj.closed) proj.postMessage(msg, '*'); } catch (e) {}
+}
+function commit() {
+  S.updated = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  broadcast();
+  render();
+}
+function receive(st) {
+  if (st && st.v === 1 && (st.updated || 0) > (S.updated || 0)) { S = st; render(); }
+}
+function onMsg(d, src) {
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'auction-state') receive(d.state);
+  else if (d.type === 'need-state' && !isProj()) {
+    if (src && src.postMessage) { try { src.postMessage({type:'auction-state', state:S}, '*'); } catch (e) {} }
+    else broadcast();
+  }
+}
+if (bc) bc.onmessage = e => onMsg(e.data);
+addEventListener('message', e => { if (e.source && (e.source === proj || e.source === window.opener)) onMsg(e.data, e.source); });
+addEventListener('storage', e => { if (e.key === KEY) receive(readStore()); });
+
+/* ---------- rendering ---------- */
+function render() {
+  const p = isProj();
+  $('proj').classList.toggle('hide', !p);
+  $('app').classList.toggle('hide', p);
+  if (p) renderProj(); else renderCtl();
+}
+function setHTML(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+
+function renderCtl() {
+  const setup = S.phase === 'setup';
+  $('setup').classList.toggle('hide', !setup);
+  $('auction').classList.toggle('hide', setup);
+  $('tTitle').textContent = S.name || 'Cricket player auction';
+  $('tSub').textContent = setup ? 'Set up the teams, then start the auction'
+    : `${S.teams.length} teams · purse ${money(S.purse)} each · ${S.sold.length} sold`;
+  if (setup) renderSetup(); else renderAuction();
+}
+
+function renderSetup() {
+  for (const [id, k] of [['sName','name'],['sPurse','purse'],['sInc','inc'],['sUnit','unit']]) {
+    const e = $(id); if (document.activeElement !== e) e.value = S[k];
+  }
+  const n = $('sTeams'); if (document.activeElement !== n) n.value = S.teams.length;
+  const box = $('teamRows');
+  if (box.children.length !== S.teams.length) {
+    box.innerHTML = S.teams.map((t, i) => `<div class="trow"><b>${i + 1}</b><input type="color" id="tc${i}" value="${esc(t.color)}" aria-label="Team ${i + 1} colour"><input id="tn${i}" value="${esc(t.name)}" aria-label="Team ${i + 1} name" maxlength="40"></div>`).join('');
+  }
+}
+
+function renderAuction() {
+  const c = S.current;
+  for (const [id, k] of [['pName','name'],['pRole','role'],['pBase','base']]) {
+    const e = $(id); if (document.activeElement !== e) e.value = draft[k];
+  }
+  const ai = $('aInc'); if (document.activeElement !== ai) ai.value = S.inc;
+  $('bringBtn').disabled = !!c;
+
+  let live;
+  if (!c) live = `<div><div class="pn">No player on the block</div><div class="meta">Enter a player above and press “Bring to auction”.</div></div>`;
+  else {
+    const lt = c.lead && team(c.lead);
+    live = `<div><div class="pn">${esc(c.name)}</div><div class="meta">${c.role ? esc(c.role) + ' · ' : ''}Base ${esc(money(c.base))}</div></div>
+      <div><div class="amt">${esc(fmt(lt ? c.bid : c.base))}</div><div class="lw">${lt ? 'Highest: ' + esc(lt.name) : 'No bids yet'}</div></div>`;
+  }
+  setHTML($('live'), live);
+
+  const nb = nextBid();
+  setHTML($('bids'), S.teams.map(t => {
+    const isLead = c && c.lead === t.id, l = left(t.id);
+    const dis = !c || isLead || l < nb;
+    const sub = !c ? `Purse ${fmt(l)}` : isLead ? `Leading at ${fmt(c.bid)}` : l < nb ? `Can't afford (${fmt(l)} left)` : `Bid ${fmt(nb)} · ${fmt(l)} left`;
+    return `<button type="button" data-team="${esc(t.id)}" style="--c:${esc(t.color)}" class="${isLead ? 'lead' : ''}" ${dis ? 'disabled' : ''}>${esc(t.name)}<small>${sub}</small></button>`;
+  }).join(''));
+
+  $('soldBtn').disabled = !(c && c.lead);
+  $('unsoldBtn').disabled = !c || !!c.lead;
+  $('undoBidBtn').disabled = !(c && c.hist.length);
+  $('pullBtn').disabled = !c;
+  $('undoSaleBtn').disabled = !S.sold.length || !!c;
+
+  setHTML($('teamTbl'), S.teams.map(t => `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(spent(t.id))}</td><td class="r"><b>${fmt(left(t.id))}</b></td></tr>`).join(''));
+
+  setHTML($('soldLog'), S.sold.length ? S.sold.slice().reverse().map(x => {
+    const t = team(x.team) || {name:'?', color:'#888'};
+    return `<li><span><span class="dot" style="--c:${esc(t.color)}"></span>${esc(x.name)} → ${esc(t.name)}</span><span>${esc(money(x.price))}</span></li>`;
+  }).join('') : '<li class="empty">Nobody sold yet.</li>');
+  setHTML($('unsoldLog'), S.unsold.length ? S.unsold.slice().reverse().map(x => `<li><span>${esc(x.name)}${x.role ? ' · ' + esc(x.role) : ''}</span><span>Base ${esc(fmt(x.base))}</span></li>`).join('') : '<li class="empty">No unsold players.</li>');
+}
+
+function renderProj() {
+  const n = S.teams.length;
+  $('pTeams').style.setProperty('--cols', n > 8 ? Math.ceil(n / 2) : n);
+  $('pTitle').textContent = S.name || 'Cricket player auction';
+  setHTML($('pStat'), S.phase === 'auction' ? `<span>Sold <b>${S.sold.length}</b></span><span>Unsold <b>${S.unsold.length}</b></span>` : '');
+
+  const c = S.current;
+  let h;
+  if (S.phase === 'setup') {
+    h = `<div class="idle"><div class="big">Player auction</div><p>${n} teams · ${esc(money(S.purse))} purse each · starting soon</p></div>`;
+  } else if (c) {
+    const lt = c.lead && team(c.lead);
+    h = `<div class="pc"><div>
+        <div class="lot">Player #${S.sold.length + S.unsold.length + 1}</div>
+        <div class="nm">${esc(c.name)}</div>
+        ${c.role ? `<div class="role">${esc(c.role)}</div>` : ''}
+        <div class="base" style="margin-top:1.5vh">Base price ${esc(money(c.base))}</div>
+      </div>
+      <div class="bidbox">
+        <div class="lab">${lt ? 'Current bid' : 'Opening at'}</div>
+        <div class="amt">${esc(fmt(lt ? c.bid : c.base))}<span class="unit">${esc(S.unit)}</span></div>
+        ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${esc(lt.name)}</div>` : `<div class="who wait">Waiting for the first bid</div>`}
+      </div></div>`;
+  } else {
+    const last = S.sold[S.sold.length - 1], lt = last && team(last.team);
+    h = `<div class="idle"><div class="big">Next player coming up</div>${lt ? `<p>Last sold: ${esc(last.name)} to ${esc(lt.name)} for ${esc(money(last.price))}</p>` : ''}</div>`;
+  }
+  const f = S.flash;
+  if (f && Date.now() - f.t < FLASH_MS) {
+    const ft = f.team && team(f.team);
+    h += f.k === 'sold' && ft
+      ? `<div class="flash"><div class="stamp">SOLD</div><div class="fl1">${esc(f.name)}</div><div class="fl2">to <b style="--c:${esc(ft.color)}">${esc(ft.name)}</b> for ${esc(money(f.price))}</div></div>`
+      : `<div class="flash"><div class="stamp uns">UNSOLD</div><div class="fl1">${esc(f.name)}</div></div>`;
+  }
+  setHTML($('stage'), h);
+
+  setHTML($('pTeams'), S.teams.map(t => {
+    const isLead = c && c.lead === t.id, cnt = S.sold.filter(x => x.team === t.id).length;
+    return `<div class="pt${isLead ? ' lead' : ''}" style="--c:${esc(t.color)}"><div class="tn">${esc(t.name)}</div><div class="tp">${fmt(left(t.id))}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}</div></div>`;
+  }).join(''));
+}
+
+/* ---------- actions ---------- */
+let tipTimer;
+function tip(msg) {
+  const t = $('tip'); t.textContent = msg; t.classList.remove('hide');
+  clearTimeout(tipTimer); tipTimer = setTimeout(() => t.classList.add('hide'), 12000);
+}
+
+function bind() {
+  // setup fields
+  const num = (id, k, min) => $(id).addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (v >= min) { S[k] = v; commit(); } });
+  num('sPurse', 'purse', 1); num('sInc', 'inc', 1);
+  $('sName').addEventListener('input', e => { S.name = e.target.value; commit(); });
+  $('sUnit').addEventListener('input', e => { S.unit = e.target.value; commit(); });
+  $('sTeams').addEventListener('input', e => {
+    const v = parseInt(e.target.value, 10);
+    if (v >= 2 && v <= 16 && v !== S.teams.length) { S.teams = mkTeams(v, S.teams); commit(); }
+  });
+  $('sTeams').addEventListener('change', e => { e.target.value = S.teams.length; });
+  $('teamRows').addEventListener('input', e => {
+    const m = /^t([nc])(\d+)$/.exec(e.target.id); if (!m) return;
+    const t = S.teams[+m[2]]; if (!t) return;
+    if (m[1] === 'n') t.name = e.target.value; else t.color = e.target.value;
+    commit();
+  });
+  $('startBtn').addEventListener('click', () => {
+    const err = $('setupErr');
+    const names = S.teams.map(t => t.name.trim());
+    let msg = '';
+    if (names.some(x => !x)) msg = 'Every team needs a name.';
+    else if (new Set(names.map(x => x.toLowerCase())).size !== names.length) msg = 'Two teams have the same name.';
+    else if (!(S.purse > 0)) msg = 'Set a purse for each team.';
+    err.textContent = msg; err.classList.toggle('hide', !msg);
+    if (msg) return;
+    S.teams.forEach(t => t.name = t.name.trim());
+    S.phase = 'auction';
+    commit();
+    window.scrollTo(0, 0);
+  });
+
+  // player on the block
+  for (const [id, k] of [['pName','name'],['pRole','role'],['pBase','base']]) {
+    $(id).addEventListener('input', e => { draft[k] = e.target.value; });
+  }
+  $('blkForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if (S.current) return;
+    const name = draft.name.trim(), base = parseInt(draft.base, 10);
+    if (!name) { tip('Type the player’s name first.'); $('pName').focus(); return; }
+    if (!(base >= 0)) { tip('Enter a base price.'); $('pBase').focus(); return; }
+    S.current = {name, role:draft.role, base, bid:null, lead:null, hist:[]};
+    S.flash = null;
+    draft.name = '';
+    commit();
+  });
+  $('aInc').addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (v >= 1) { S.inc = v; commit(); } });
+  $('bids').addEventListener('click', e => {
+    const b = e.target.closest('button[data-team]'); if (!b || b.disabled || !S.current) return;
+    const c = S.current, id = b.dataset.team, amt = nextBid();
+    if (c.lead === id || left(id) < amt) return;
+    c.hist.push({lead:c.lead, bid:c.bid});
+    c.lead = id; c.bid = amt;
+    commit();
+  });
+  $('undoBidBtn').addEventListener('click', () => {
+    const c = S.current; if (!c || !c.hist.length) return;
+    const p = c.hist.pop(); c.lead = p.lead; c.bid = p.bid; commit();
+  });
+  $('soldBtn').addEventListener('click', () => {
+    const c = S.current; if (!c || !c.lead) return;
+    S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t:Date.now()});
+    S.flash = {k:'sold', name:c.name, price:c.bid, team:c.lead, t:Date.now()};
+    S.current = null; commit();
+    $('pName').focus();
+  });
+  $('unsoldBtn').addEventListener('click', () => {
+    const c = S.current; if (!c || c.lead) return;
+    S.unsold.push({name:c.name, role:c.role, base:c.base});
+    S.flash = {k:'unsold', name:c.name, t:Date.now()};
+    S.current = null; commit();
+  });
+  $('pullBtn').addEventListener('click', () => {
+    const c = S.current; if (!c) return;
+    draft.name = c.name; draft.role = c.role; draft.base = String(c.base);
+    S.current = null; S.flash = null; commit();
+  });
+  $('undoSaleBtn').addEventListener('click', () => {
+    if (S.current || !S.sold.length) return;
+    const x = S.sold.pop();
+    S.current = {name:x.name, role:x.role, base:x.base, bid:x.price, lead:x.team, hist:[]};
+    S.flash = null; commit();
+    tip(`${x.name} is back on the block at ${money(x.price)}. Sell again, or take them off the block.`);
+  });
+  let armed = null;
+  $('resetBtn').addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (!armed) { b.textContent = 'Tap again to erase everything'; b.classList.add('arm'); armed = setTimeout(() => { armed = null; b.textContent = 'Reset auction'; b.classList.remove('arm'); }, 4000); return; }
+    clearTimeout(armed); armed = null; b.textContent = 'Reset auction'; b.classList.remove('arm');
+    const keep = S.updated; S = fresh(); S.updated = keep; commit();
+  });
+
+  // projector
+  $('openProj').addEventListener('click', () => {
+    let w = null;
+    try { w = window.open(location.href.split('#')[0] + '#projector', 'auction-projector', 'popup,width=1280,height=720'); } catch (e) {}
+    if (w) { proj = w; setTimeout(broadcast, 500); setTimeout(broadcast, 1500); tip('Projector window opened. Drag it onto the projector screen, then click “Full screen” in it (or press F11).'); }
+    else tip('Your browser blocked the new window. Open this page in a second window, drag it to the projector, and press “Projector view in this tab” there.');
+  });
+  $('projHere').addEventListener('click', () => { location.hash = 'projector'; });
+  $('backBtn').addEventListener('click', () => { location.hash = ''; render(); });
+  $('fsBtn').addEventListener('click', () => {
+    try { const r = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); r && r.catch && r.catch(() => {}); } catch (e) {}
+  });
+  let mt;
+  $('proj').addEventListener('mousemove', () => { $('proj').classList.add('mouse'); clearTimeout(mt); mt = setTimeout(() => $('proj').classList.remove('mouse'), 2500); });
+  addEventListener('hashchange', render);
+
+  // projector keeps itself fresh (catches missed messages, clears the SOLD stamp)
+  setInterval(() => { if (isProj()) { const s = readStore(); if (s) receive(s); renderProj(); } }, 1000);
+}
+
+function start(d) {
+  const a = readStore(), b = d && d.S && d.S.v === 1 ? d.S : null;
+  S = a && b ? ((a.updated || 0) >= (b.updated || 0) ? a : b) : (a || b || fresh());
+  if (d && d.draft) draft = Object.assign(draft, d.draft);
+  bind();
+  render();
+  if (isProj()) {
+    try { bc && bc.postMessage({type:'need-state'}); } catch (e) {}
+    try { window.opener && window.opener.postMessage({type:'need-state'}, '*'); } catch (e) {}
+  }
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({S, draft}));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+}
+</script>
+</body>
+</html>
