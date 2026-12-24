@@ -205,7 +205,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612250006" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612250013" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -380,6 +380,11 @@ tr.stopped td{opacity:.75}
     </div>
   </div>
   <div id="poolHostAuction" style="display:contents"></div>
+  <div class="card" id="auctCard">
+    <h2>Auctioneer’s phone</h2>
+    <p class="note" style="margin:-4px 0 14px">A link for the auctioneer’s own phone with one big button: UNSOLD until the first bid comes in, then SOLD. SOLD follows the same wait-before-SOLD rule as this screen, and a press is ignored if a new bid has just come in. Keep this screen open, because it applies the presses.</p>
+    <div id="auctBody"></div>
+  </div>
   <div class="card" id="capCard">
     <h2>Captain bid links</h2>
     <p class="note" style="margin:-4px 0 14px">Each captain opens their team's link on a phone and bids with one tap. Keep this screen open during the auction, because it checks and accepts their bids. The links can't be guessed, but anyone who has a team's link can bid for that team.</p>
@@ -556,6 +561,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612250006"></script>
+<script type="module" src="app.js?v=202612250013"></script>
 </body>
 </html>

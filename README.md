@@ -6,7 +6,7 @@ Live site: https://vish0001.github.io/cricket-auction/
 - **Accounts:** anyone can create an account with an email and password. Each account has its own auctions, and nobody else can see them.
 - **Setup:** tournament name, number of teams (locked once the auction starts), team names and colours, purse per team, bid increment.
 - **Control panel:** put a player on the block, tap a team to raise the bid, mark them SOLD or Unsold, and undo a bid or a sale if needed.
-- **Projector screen:** a full-screen view of the current player, the current bid, the leading team, a SOLD stamp and every team's remaining purse. It updates live, on the same computer or on a different one signed in to the same account.
+- **Projector screen:** a full-screen view of the current player, the current bid, the leading team, the last 10 bids as team-coloured plates, the SOLD or UNSOLD result on the player's card, and every team's remaining purse. It updates live, on the same computer or on a different one signed in to the same account.
 
 ## Players list
 
@@ -23,6 +23,14 @@ In the **Players list** card, **Create live sheet link** gives a view-only page 
 On the auction screen, **Create captain links** gives each team its own secret link (`captain.html#<token>`). A captain opens it on a phone, with no sign-in, and gets a big BID button that glows while bidding is open. The page shows the player on the block, the current bid and who holds it, and further down their squad, spend and purse left.
 
 Bids are checked and applied by the auctioneer's open control panel: the bid must be for the player still on the block, at the next amount, by a team that can afford it, and outside the team's **bid cooldown** (set on the control panel, to one decimal place). If two captains bid the same amount at the same moment, the first to arrive wins and the other is told. **Replace all links** makes the old links stop working.
+
+## Auctioneer's phone
+
+The control panel can make one more link, for the auctioneer's own phone. It shows the player on the block and one big button: UNSOLD until the first bid comes in, then SOLD. SOLD stays locked for the wait-before-SOLD time after each new bid, and the control panel ignores a press if a new bid arrived in the meantime. Keep the control panel open, because it applies the presses.
+
+## Reset safety net
+
+Resetting an auction first saves a copy of it under My auctions → Saved before reset (the setup screen also offers it straight after a reset). Restore brings back the teams, sales, players and the same captain links. Copies are deleted after 7 days, except copies of finished auctions, which stay until you delete them.
 
 ## Running an auction with a projector
 

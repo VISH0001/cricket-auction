@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250006';
-import { readPlayersFile } from './players.js?v=202612250006';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250013';
+import { readPlayersFile } from './players.js?v=202612250013';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 12:06 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 12:13 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -170,10 +170,10 @@ function liveData(st) {
   return {
     v:1, owner:user.uid, logoId:st.logoId || null, name:st.name || '', theme:st.theme || '', themeCustom:st.themeCustom || null, unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
-    cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN),
+    cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN), soldWait:cleanWait(st.soldWait ?? DEFAULT_SOLD_WAIT),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds || []), stopped:!!(st.stopped && st.stopped[t.id])})),
     rules:{minPlayers:(st.rules || {}).minPlayers || 0, minPrice:(st.rules || {}).minPrice || 0, maxPlayers:(st.rules || {}).maxPlayers || 0},
-    current:c ? {k:c.k || '', pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null} : null,
+    current:c ? {k:c.k || '', pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null, bidAt:c.bidAt ?? null} : null,
     sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team, pid:x.pid || null, t:x.t || 0})),
     unsold:st.unsold.map(x => ({name:x.name, role:x.role || '', pid:x.pid || null})),
     flash:f ? {k:f.k, name:f.name, price:f.price ?? null, team:f.team ?? null, t:f.t} : null,
@@ -200,8 +200,10 @@ async function createLinks(replace) {
     if (replace) tip('New links are ready. The old links no longer work, so send the new ones to the captains.');
   } catch (err) { showErr(err); }
 }
+// every secret link of an auction: one per team, plus the auctioneer's phone
+const allTokens = st => Object.values(st.links || {}).concat(st.auctLink ? [st.auctLink] : []);
 function revokeLinks(st) {
-  for (const tok of Object.values(st.links || {})) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
+  for (const tok of allTokens(st)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
   if (st.liveId) { deleteDoc(doc(db, 'live', st.liveId)).catch(() => {}); deleteDoc(doc(db, 'live', st.liveId + '_pool')).catch(() => {}); }
 }
 // The live players sheet (sheet.html#<liveId>): view-only, for captains and anyone else following the auction.
@@ -239,15 +241,17 @@ function syncBidListener() {
     render();
   });
 }
-function logBid(teamId, amt, result) {
+function logBid(teamId, amt, result, ok = result === 'accepted') {
   const t = teamId && S && team(teamId);
-  bidLog.unshift({at:Date.now(), who:t ? t.name : '', amt, result});
+  bidLog.unshift({at:Date.now(), who:t ? t.name : '', amt, result, ok});
   bidLog = bidLog.slice(0, 4);
 }
 function handleBid(d) {
   const r = d.data();
   deleteDoc(d.ref).catch(() => {});
-  if (!S || S.phase !== 'auction' || bidLive !== S.liveId || !team(r.team)) return;
+  if (!S || S.phase !== 'auction' || bidLive !== S.liveId) return;
+  if (r.team === AUCT) return handleCall(r);
+  if (!team(r.team)) return;
   const c = S.current, at = tsMs(r.at), amt = Number(r.amt);
   const reject = why => { logBid(r.team, amt, why); render(); };
   if (!c) return reject('no player on the block');
@@ -491,8 +495,9 @@ function renderIncs() {
 }
 
 function renderLinks() {
-  setHTML($('bidAct'), !S.links ? '' : bidLog.length
-    ? '<b>Bid activity</b>' + bidLog.map(x => `<div class="${x.result === 'accepted' ? 'ok' : 'no'}">${new Date(x.at).toLocaleTimeString('en-IN')} · ${x.who ? `${esc(x.who)} ${esc(money(x.amt))} · ` : ''}${esc(x.result)}</div>`).join('')
+  renderAuctLink();
+  setHTML($('bidAct'), !S.links && !S.auctLink ? '' : bidLog.length
+    ? '<b>Bid activity</b>' + bidLog.map(x => `<div class="${x.ok ? 'ok' : 'no'}">${new Date(x.at).toLocaleTimeString('en-IN')} · ${x.who ? `${esc(x.who)} ${esc(money(x.amt))} · ` : ''}${esc(x.result)}</div>`).join('')
     : '<b>Bid activity</b><div>No bids from captains yet. Each bid will show here, with whether it was accepted.</div>');
   const cd = $('cdIn'); if (document.activeElement !== cd) cd.value = cleanCooldown(S.cooldown ?? DEFAULT_COOLDOWN).toFixed(1);
   const links = S.links || {}, has = S.teams.some(t => links[t.id]);
@@ -516,6 +521,49 @@ async function renewLink(id) {
     await deleteDoc(doc(db, 'capLinks', old));
     tip(`${team(id).name} has a new bid link. The old one no longer works, so send them the new one.`);
   } catch (err) { showErr(err); }
+}
+
+/* ---------- the auctioneer's phone ---------- */
+// auctioneer.html#<token>: one big button, UNSOLD until the first bid, then SOLD (after the wait-before-SOLD).
+// Its presses arrive with the captains' bids, as team 'auct': amt is the bid being sold, or -1 for unsold.
+const AUCT = 'auct';
+const auctUrl = tok => new URL('auctioneer.html#' + tok, location.href.split(/[?#]/)[0]).href;
+async function makeAuctLink() {
+  if (!S || !user) return;
+  const old = S.auctLink, tok = randToken();
+  S.liveId = S.liveId || randToken();
+  S.auctLink = tok;
+  const liveId = S.liveId, uid = user.uid;
+  commit();
+  try {
+    await setDoc(doc(db, 'capLinks', tok), {liveId, team:AUCT, owner:uid});
+    if (old) { await deleteDoc(doc(db, 'capLinks', old)); tip('The auctioneer has a new link. The old one no longer works.'); }
+  } catch (err) { showErr(err); }
+}
+function renderAuctLink() {
+  const tok = S.auctLink;
+  setHTML($('auctBody'), !tok
+    ? `<button type="button" class="go" data-auct="make">Create auctioneer link</button>`
+    : `<div class="lk"><span class="tn">Auctioneer’s button</span><button type="button" data-auct="copy">Copy</button>${navigator.share ? '<button type="button" data-auct="share">Share</button>' : ''}<a class="btnlink" href="${esc(auctUrl(tok))}" target="_blank" rel="noopener">Open</a><button type="button" class="danger${armedAuct ? ' arm' : ''}" data-auct="renew">${armedAuct ? 'Tap again: old link stops' : 'New link'}</button>
+      <span class="url">${esc(auctUrl(tok))}</span></div>`);
+}
+let armedAuct = false, armedAuctTimer;
+// A press from the auctioneer's phone: the same checks as this screen's SOLD and Unsold buttons.
+function handleCall(r) {
+  const c = S.current, amt = Number(r.amt), sold = amt >= 0;
+  const say = (text, ok) => { logBid(null, 0, `Auctioneer’s phone: ${text}`, ok); render(); };
+  if (!S.auctLink || r.token !== S.auctLink) return say('old link, ignored');
+  if (!c) return say(`${sold ? 'SOLD' : 'UNSOLD'} ignored, no player on the block`);
+  if ((r.pkey || '') !== (c.k || '')) return say(`${sold ? 'SOLD' : 'UNSOLD'} ignored, that player is no longer on the block`);
+  if (!sold) {
+    if (c.lead) return say('UNSOLD ignored, a bid has come in');
+    markUnsold(); return say(`${c.name} unsold`, true);
+  }
+  if (!c.lead) return say('SOLD ignored, no bids yet');
+  if (c.bid !== amt) return say(`SOLD ignored, a new bid (${money(c.bid)}) came in`);
+  if (soldWaitLeft() > 0) return say('SOLD ignored, a bid came in just now');
+  const t = team(c.lead);
+  markSold(); say(`${c.name} SOLD to ${t ? t.name : '?'} for ${money(amt)}`, true);
 }
 
 /* ---------- players list (uploaded sheet) ---------- */
@@ -711,7 +759,7 @@ async function restoreBackup(b) {
   if (open) clearTimeout(saveTimer); // a half-typed setup change shouldn't land on top of the restored auction
   data.rev = Math.max(orig ? orig.rev || 0 : 0, open ? S.rev || 0 : 0, data.rev || 0) + 1;
   data.updated = Date.now();
-  const links = data.links || {}, keepTok = new Set(Object.values(links));
+  const links = data.links || {}, keepTok = new Set(allTokens(data));
   // what's in the auction now is saved as a copy too, if it has anything worth keeping
   const now = open ? S : orig;
   if (now) saveBackup(now, id);
@@ -719,8 +767,9 @@ async function restoreBackup(b) {
     await setDoc(auctionRef(id), data);
     poolSaved = null; saveLive(data); // captain pages and the live sheet show the restored auction straight away
     // links made after the reset stop; the captains' original links work again
-    if (orig) for (const tok of Object.values(orig.links || {})) if (!keepTok.has(tok)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
-    if (data.liveId) await Promise.all((data.teams || []).filter(t => links[t.id]).map(t => setDoc(doc(db, 'capLinks', links[t.id]), {liveId:data.liveId, team:t.id, owner:user.uid})));
+    if (orig) for (const tok of allTokens(orig)) if (!keepTok.has(tok)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
+    if (data.liveId) await Promise.all((data.teams || []).filter(t => links[t.id]).map(t => setDoc(doc(db, 'capLinks', links[t.id]), {liveId:data.liveId, team:t.id, owner:user.uid}))
+      .concat(data.auctLink ? [setDoc(doc(db, 'capLinks', data.auctLink), {liveId:data.liveId, team:AUCT, owner:user.uid})] : []));
     await deleteDoc(auctionRef(b.id));
     go(id);
     tip(`Restored “${data.name}” as it was before the reset.`);
@@ -752,8 +801,8 @@ function dropAuction(a) {
   const gone = deleteDoc(auctionRef(a.id)); // first, so the list never offers it again while the rest is tidied
   if (!a.backup) revokeLinks(a);
   else {
-    const used = new Set(others.flatMap(x => Object.values(x.links || {})));
-    for (const tok of Object.values(a.links || {})) if (!used.has(tok)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
+    const used = new Set(others.flatMap(allTokens));
+    for (const tok of allTokens(a)) if (!used.has(tok)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
   }
   if (a.logoId && !others.some(x => x.logoId === a.logoId)) deleteDoc(doc(db, 'live', a.logoId)).catch(() => {});
   return gone;
@@ -1271,21 +1320,27 @@ $('soldBtn').addEventListener('click', () => {
     tip(`A new bid just came in. SOLD unlocks in ${(wait / 1000).toFixed(1)} s so the other teams can respond.`);
     updateSoldBtn(); return;
   }
-  const t = Date.now(), p = resultCard(c);
-  S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t, pid:c.pid || null});
-  if (c.pid) S.unsold = S.unsold.filter(x => x.pid !== c.pid); // sold in a later round: no longer unsold
-  S.flash = {k:'sold', name:c.name, price:c.bid, team:c.lead, t, p};
-  S.current = null; commit();
+  markSold();
   $('pName').focus();
 });
 $('unsoldBtn').addEventListener('click', () => {
   const c = S.current; if (!c || c.lead) return;
-  const p = resultCard(c);
+  markUnsold();
+});
+function markSold() {
+  const c = S.current, t = Date.now(), p = resultCard(c);
+  S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t, pid:c.pid || null});
+  if (c.pid) S.unsold = S.unsold.filter(x => x.pid !== c.pid); // sold in a later round: no longer unsold
+  S.flash = {k:'sold', name:c.name, price:c.bid, team:c.lead, t, p};
+  S.current = null; commit();
+}
+function markUnsold() {
+  const c = S.current, p = resultCard(c);
   if (c.pid) S.unsold = S.unsold.filter(x => x.pid !== c.pid); // unsold again: one entry, now the latest
   S.unsold.push({name:c.name, role:c.role, base:c.base, pid:c.pid || null, t:Date.now()});
   S.flash = {k:'unsold', name:c.name, t:Date.now(), p};
   S.current = null; commit();
-});
+}
 $('pullBtn').addEventListener('click', () => {
   const c = S.current; if (!c) return;
   if (!c.pid) { draft.name = c.name; draft.role = c.role; draft.base = String(c.base); } // a listed player just goes back to the list
@@ -1321,7 +1376,7 @@ $('resetBtn').addEventListener('click', e => {
   const saved = saveBackup(S);
   // Captain links stop working (the saved copy remembers them, and Restore switches them back on).
   // The live sheet link and the logo stay.
-  for (const tok of Object.values(S.links || {})) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
+  for (const tok of allTokens(S)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
   const keep = {name:S.name, logoId:S.logoId || null, liveId:S.liveId || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
   S = Object.assign(fresh(keep.name), keep);
   commit();
@@ -1426,6 +1481,18 @@ $('capBody').addEventListener('click', e => {
     clearTimeout(armedLinksTimer);
     if (!armedLinks) { armedLinks = true; armedLinksTimer = setTimeout(() => { armedLinks = false; render(); }, 4000); render(); return; }
     armedLinks = false; createLinks(true);
+  }
+});
+$('auctBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !S) return;
+  const act = b.dataset.auct;
+  if (act === 'make') makeAuctLink();
+  else if (act === 'copy') copyText(auctUrl(S.auctLink), b);
+  else if (act === 'share') navigator.share({title:'Auctioneer’s SOLD button', text:`SOLD / UNSOLD button for ${S.name}`, url:auctUrl(S.auctLink)}).catch(() => {});
+  else if (act === 'renew') {
+    clearTimeout(armedAuctTimer);
+    if (!armedAuct) { armedAuct = true; armedAuctTimer = setTimeout(() => { armedAuct = false; render(); }, 4000); render(); return; }
+    armedAuct = false; makeAuctLink();
   }
 });
 $('cdIn').addEventListener('input', e => {
