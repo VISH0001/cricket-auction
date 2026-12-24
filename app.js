@@ -32,6 +32,21 @@ const validSec = v => Number.isFinite(v) && v >= 2 && v <= 600;
 const pageSec = () => validSec(S.pageSec) ? S.pageSec : 10;
 const pageMs = () => pageSec() * 1000;
 let pgCustomOpen = false;
+// SOLD stays locked until the highest bid has stood this long (seconds, one decimal place, default 3).
+const DEFAULT_SOLD_WAIT = 3;
+const cleanWait = v => { const n = Math.round(Number(v) * 10) / 10; return Number.isFinite(n) && n >= 0 && n <= 60 ? n : DEFAULT_SOLD_WAIT; };
+const soldWaitLeft = () => {
+  const c = S && S.current;
+  if (!c || !c.lead || !c.bidAt) return 0; // bids placed before this setting existed don't lock SOLD
+  return cleanWait(S.soldWait) * 1000 - (Date.now() - c.bidAt);
+};
+function updateSoldBtn() {
+  const b = $('soldBtn'), c = S && S.current;
+  if (!c || !c.lead) { b.disabled = true; b.textContent = 'SOLD'; return; }
+  const wait = soldWaitLeft();
+  b.disabled = wait > 0;
+  b.textContent = wait > 0 ? `SOLD in ${(wait / 1000).toFixed(1)} s` : 'SOLD';
+}
 const FLASH_MS = 6000;
 const THEME_KEY = 'cricketAuction.theme'; // last theme picked on this device, used for new auctions
 const $ = id => document.getElementById(id);
@@ -68,7 +83,7 @@ function mkTeams(n, old) {
 }
 function fresh(name) {
   const now = Date.now();
-  return {v:1, phase:'setup', name:name || 'Premier League 2026', theme:savedTheme(), purse:10000, inc:50, unit:'pts', teams:mkTeams(4, []), current:null, sold:[], unsold:[], flash:null, cooldown:DEFAULT_COOLDOWN, created:now, updated:now};
+  return {v:1, phase:'setup', name:name || 'Premier League 2026', theme:savedTheme(), purse:10000, inc:50, unit:'pts', teams:mkTeams(4, []), current:null, sold:[], unsold:[], flash:null, cooldown:DEFAULT_COOLDOWN, soldWait:DEFAULT_SOLD_WAIT, created:now, updated:now};
 }
 const team = id => S.teams.find(t => t.id === id);
 const spent = id => S.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
@@ -205,8 +220,8 @@ function handleBid(d) {
   if (lastBidAt[r.team] && at - lastBidAt[r.team] < cd - 150) return reject('too soon (cooldown)'); // both times are the server's clock
   lastBidAt[r.team] = at;
   c.hist = c.hist || [];
-  c.hist.push({lead:c.lead, bid:c.bid});
-  c.lead = r.team; c.bid = amt;
+  c.hist.push({lead:c.lead, bid:c.bid, bidAt:c.bidAt ?? null});
+  c.lead = r.team; c.bid = amt; c.bidAt = Date.now();
   logBid(r.team, amt, 'accepted');
   commit();
 }
@@ -356,7 +371,8 @@ function renderAuction() {
     return `<button type="button" data-team="${esc(t.id)}" style="--c:${esc(t.color)}" class="${isLead ? 'lead' : ''}" ${dis ? 'disabled' : ''}>${esc(t.name)}<small>${sub}</small></button>`;
   }).join(''));
 
-  $('soldBtn').disabled = !(c && c.lead);
+  updateSoldBtn();
+  const sw = $('swIn'); if (document.activeElement !== sw) sw.value = cleanWait(S.soldWait).toFixed(1);
   $('unsoldBtn').disabled = !c || !!c.lead;
   $('undoBidBtn').disabled = !(c && c.hist && c.hist.length);
   $('pullBtn').disabled = !c;
@@ -713,21 +729,33 @@ $('blkForm').addEventListener('submit', e => {
   commit();
 });
 $('aInc').addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (v >= 1) { S.inc = v; commit(true); } });
+$('swIn').addEventListener('input', e => {
+  const v = parseFloat(e.target.value);
+  if (Number.isFinite(v) && v >= 0 && v <= 60) { S.soldWait = cleanWait(v); commit(true); }
+});
+$('swIn').addEventListener('change', e => { e.target.value = cleanWait(S.soldWait).toFixed(1); });
+// keep the SOLD countdown ticking
+setInterval(() => { if (S && S.phase === 'auction' && !isProj() && S.current && S.current.lead) updateSoldBtn(); }, 100);
 $('bids').addEventListener('click', e => {
   const b = e.target.closest('button[data-team]'); if (!b || b.disabled || !S.current) return;
   const c = S.current, id = b.dataset.team, amt = nextBid();
   if (c.lead === id || left(id) < amt) return;
   c.hist = c.hist || [];
-  c.hist.push({lead:c.lead, bid:c.bid});
-  c.lead = id; c.bid = amt;
+  c.hist.push({lead:c.lead, bid:c.bid, bidAt:c.bidAt ?? null});
+  c.lead = id; c.bid = amt; c.bidAt = Date.now();
   commit();
 });
 $('undoBidBtn').addEventListener('click', () => {
   const c = S.current; if (!c || !c.hist || !c.hist.length) return;
-  const p = c.hist.pop(); c.lead = p.lead; c.bid = p.bid; commit();
+  const p = c.hist.pop(); c.lead = p.lead; c.bid = p.bid; c.bidAt = p.lead ? (p.bidAt || Date.now()) : null; commit();
 });
 $('soldBtn').addEventListener('click', () => {
   const c = S.current; if (!c || !c.lead) return;
+  const wait = soldWaitLeft();
+  if (wait > 0) { // a bid came in just now: give the other teams their chance first
+    tip(`A new bid just came in. SOLD unlocks in ${(wait / 1000).toFixed(1)} s so the other teams can respond.`);
+    updateSoldBtn(); return;
+  }
   const t = Date.now();
   S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t});
   S.flash = {k:'sold', name:c.name, price:c.bid, team:c.lead, t};
@@ -748,7 +776,7 @@ $('pullBtn').addEventListener('click', () => {
 $('undoSaleBtn').addEventListener('click', () => {
   if (S.current || !S.sold.length) return;
   const x = S.sold.pop();
-  S.current = {k:randToken().slice(0, 12), name:x.name, role:x.role, base:x.base, bid:x.price, lead:x.team, hist:[]};
+  S.current = {k:randToken().slice(0, 12), name:x.name, role:x.role, base:x.base, bid:x.price, lead:x.team, bidAt:Date.now(), hist:[]};
   S.flash = null; commit();
   tip(`${x.name} is back on the block at ${money(x.price)}. Sell again, or take them off the block.`);
 });

@@ -190,7 +190,8 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .lk .url{flex-basis:100%;font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pgc input{width:110px}
 .pv #pgSeg button{padding:0 6px}
-.dec .sold{background:var(--ball);color:#fff;border-color:var(--ball);font-size:18px;padding:0 30px}
+.dec .sold{background:var(--ball);color:#fff;border-color:var(--ball);font-size:18px;padding:0 30px;min-width:170px;font-variant-numeric:tabular-nums}
+.dec .sold:disabled{opacity:.55}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
 th{font-size:13px;color:var(--mute);font-weight:600}
@@ -213,6 +214,7 @@ th{font-size:13px;color:var(--mute);font-weight:600}
     </form>
     <div class="live" id="live"></div>
     <div class="incrow"><label for="aInc">Bid increment</label><input id="aInc" type="number" min="1" inputmode="numeric"><span class="note" style="margin:0">Tap a team to place its next bid.</span></div>
+    <div class="incrow" style="margin-top:8px"><label for="swIn">Wait before SOLD</label><input id="swIn" type="number" min="0" max="60" step="0.1" inputmode="decimal"><span class="note" style="margin:0">seconds after the latest bid, so other teams can respond</span></div>
     <div class="bids" id="bids"></div>
     <div class="dec">
       <button class="sold" id="soldBtn" type="button">SOLD</button>
