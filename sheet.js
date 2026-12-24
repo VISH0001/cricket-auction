@@ -1,7 +1,7 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits } from './shared.js?v=202612242339';
+import { firebaseConfig, THEMES, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits } from './shared.js?v=202612242340';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);

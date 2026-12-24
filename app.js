@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn } from './shared.js?v=202612242339';
-import { readPlayersFile } from './players.js?v=202612242339';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn } from './shared.js?v=202612242340';
+import { readPlayersFile } from './players.js?v=202612242340';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '24 Dec, 11:39 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '24 Dec, 11:40 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -479,11 +479,23 @@ function renderLinks() {
   setHTML($('capBody'), !has
     ? `<button type="button" class="go" data-act="make">Create captain links</button>`
     : S.teams.map(t => links[t.id] ? `<div class="lk"><span class="dot" style="--c:${esc(t.color)}"></span><span class="tn">${esc(t.name)}</span>
-        <button type="button" data-copy="${esc(t.id)}">Copy</button>${canShare ? `<button type="button" data-share="${esc(t.id)}">Share</button>` : ''}
+        <button type="button" data-copy="${esc(t.id)}">Copy</button>${canShare ? `<button type="button" data-share="${esc(t.id)}">Share</button>` : ''}<button type="button" class="danger${armedOne === t.id ? ' arm' : ''}" data-renew="${esc(t.id)}">${armedOne === t.id ? 'Tap again: old link stops' : 'New link'}</button>
         <span class="url">${esc(captainUrl(links[t.id]))}</span></div>` : `<div class="lk"><span class="dot" style="--c:${esc(t.color)}"></span><span class="tn">${esc(t.name)}</span><span class="note">No link yet</span></div>`).join('') +
       `<div class="dec"><button type="button" data-act="all">Copy all links</button>${S.teams.some(t => !links[t.id]) ? '<button type="button" data-act="make">Create missing links</button>' : ''}<button type="button" class="danger${armedLinks ? ' arm' : ''}" data-act="replace">${armedLinks ? 'Tap again: old links stop working' : 'Replace all links'}</button></div>`);
 }
-let armedLinks = false, armedLinksTimer;
+let armedLinks = false, armedLinksTimer, armedOne = null, armedOneTimer;
+// Replace one team's captain link: the old link stops working at once.
+async function renewLink(id) {
+  if (!S || !user || !S.links || !S.links[id]) return;
+  const old = S.links[id], tok = randToken(), liveId = S.liveId, uid = user.uid;
+  S.links = Object.assign({}, S.links, {[id]:tok});
+  commit();
+  try {
+    await setDoc(doc(db, 'capLinks', tok), {liveId, team:id, owner:uid});
+    await deleteDoc(doc(db, 'capLinks', old));
+    tip(`${team(id).name} has a new bid link. The old one no longer works, so send them the new one.`);
+  } catch (err) { showErr(err); }
+}
 
 /* ---------- players list (uploaded sheet) ---------- */
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -1196,6 +1208,11 @@ watchPhotos();
 $('capBody').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !S) return;
   const links = S.links || {};
+  if (b.dataset.renew) {
+    const id = b.dataset.renew; clearTimeout(armedOneTimer);
+    if (armedOne !== id) { armedOne = id; armedOneTimer = setTimeout(() => { armedOne = null; render(); }, 4000); render(); return; }
+    armedOne = null; renewLink(id); return;
+  }
   if (b.dataset.copy) copyText(captainUrl(links[b.dataset.copy]), b);
   else if (b.dataset.share) {
     const t = team(b.dataset.share);
