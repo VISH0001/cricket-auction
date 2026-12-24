@@ -35,8 +35,12 @@ const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#14
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
 const MAX_TEAMS = 24;
 const PAGE_TEAMS = 5;    // more teams than this → the squads board is split into pages
-const PAGE_SECS = [5, 10, 15, 20, 30]; // choices for how long each squads page stays up (default 10)
-const pageMs = () => (PAGE_SECS.includes(S.pageSec) ? S.pageSec : 10) * 1000;
+// How long each squads page stays up: 5, 10 or 15 seconds, or any custom number of seconds (default 10).
+const PAGE_PRESETS = [5, 10, 15];
+const validSec = v => Number.isFinite(v) && v >= 2 && v <= 600;
+const pageSec = () => validSec(S.pageSec) ? S.pageSec : 10;
+const pageMs = () => pageSec() * 1000;
+let pgCustomOpen = false;
 const FLASH_MS = 6000;
 const THEME_KEY = 'cricketAuction.theme'; // last theme picked on this device, used for new auctions
 const THEMES = [
@@ -273,8 +277,10 @@ function renderAuction() {
   const pv = S.pview || 'auto';
   document.querySelectorAll('#pvSeg button').forEach(b => b.classList.toggle('on', b.dataset.pv === pv));
   $('pvNote').textContent = PV_NOTES[pv];
-  const sec = PAGE_SECS.includes(S.pageSec) ? S.pageSec : 10;
-  document.querySelectorAll('#pgSeg button').forEach(b => b.classList.toggle('on', +b.dataset.sec === sec));
+  const sec = pageSec(), custom = pgCustomOpen || !PAGE_PRESETS.includes(sec);
+  document.querySelectorAll('#pgSeg button').forEach(b => b.classList.toggle('on', custom ? b.dataset.sec === 'custom' : +b.dataset.sec === sec));
+  show('pgCustom', custom);
+  const ps = $('pgSec'); if (document.activeElement !== ps) ps.value = sec;
 
   setHTML($('teamTbl'), S.teams.map(t => `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(spent(t.id))}</td><td class="r"><b>${fmt(left(t.id))}</b></td></tr>`).join(''));
 
@@ -654,8 +660,14 @@ $('resetBtn').addEventListener('click', e => {
 
 $('pgSeg').addEventListener('click', e => {
   const b = e.target.closest('button[data-sec]'); if (!b) return;
-  S.pageSec = +b.dataset.sec; commit();
+  if (b.dataset.sec === 'custom') { pgCustomOpen = true; render(); $('pgSec').focus(); $('pgSec').select(); return; }
+  pgCustomOpen = false; S.pageSec = +b.dataset.sec; commit();
 });
+$('pgSec').addEventListener('input', e => {
+  const v = parseInt(e.target.value, 10);
+  if (validSec(v) && v !== S.pageSec) { S.pageSec = v; commit(true); }
+});
+$('pgSec').addEventListener('change', e => { e.target.value = pageSec(); });
 $('pvSeg').addEventListener('click', e => {
   const b = e.target.closest('button[data-pv]'); if (!b) return;
   S.pview = b.dataset.pv; commit();

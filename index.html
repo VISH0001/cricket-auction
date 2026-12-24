@@ -174,7 +174,9 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .dec{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .pv{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .pv .seg{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;max-width:420px}
-.pv #pgSeg{grid-template-columns:repeat(5,minmax(0,1fr));max-width:560px}
+.pv #pgSeg{grid-template-columns:repeat(4,minmax(0,1fr));max-width:480px}
+.pgc{display:flex;gap:10px;align-items:center;margin-top:8px;color:var(--mute);font-size:15px}
+.pgc input{width:110px}
 .pv #pgSeg button{padding:0 6px}
 .dec .sold{background:var(--ball);color:#fff;border-color:var(--ball);font-size:18px;padding:0 30px}
 table{width:100%;border-collapse:collapse;font-size:15px}
@@ -210,7 +212,8 @@ th{font-size:13px;color:var(--mute);font-weight:600}
       <div class="seg" id="pvSeg"><button type="button" data-pv="auto">Auto</button><button type="button" data-pv="squads">Squads</button><button type="button" data-pv="live">Bidding</button></div>
       <p class="note" id="pvNote"></p>
       <label for="pgSeg" style="margin-top:14px">Switch squads pages every</label>
-      <div class="seg" id="pgSeg"><button type="button" data-sec="5">5 sec</button><button type="button" data-sec="10">10 sec</button><button type="button" data-sec="15">15 sec</button><button type="button" data-sec="20">20 sec</button><button type="button" data-sec="30">30 sec</button></div>
+      <div class="seg" id="pgSeg"><button type="button" data-sec="5">5 sec</button><button type="button" data-sec="10">10 sec</button><button type="button" data-sec="15">15 sec</button><button type="button" data-sec="custom">Custom</button></div>
+      <div class="pgc hide" id="pgCustom"><input id="pgSec" type="number" min="2" max="600" step="1" inputmode="numeric" aria-label="Seconds per page"><span>seconds per page (2–600)</span></div>
       <p class="note">Used when there are more than 5 teams, so the squads board needs more than one page.</p>
     </div>
   </div>
