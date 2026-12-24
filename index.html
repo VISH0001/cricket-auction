@@ -172,6 +172,8 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .bids button.lead{background:var(--c);color:#fff;border-color:var(--c);opacity:1}
 .bids button.lead small{color:#fff;opacity:.9}
 .dec{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pv{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.pv .seg{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;max-width:420px}
 .dec .sold{background:var(--ball);color:#fff;border-color:var(--ball);font-size:18px;padding:0 30px}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
@@ -200,6 +202,11 @@ th{font-size:13px;color:var(--mute);font-weight:600}
       <button id="unsoldBtn" type="button">Unsold</button>
       <button id="undoBidBtn" type="button">Undo last bid</button>
       <button id="pullBtn" type="button">Take off the block</button>
+    </div>
+    <div class="pv">
+      <label>Projector shows</label>
+      <div class="seg" id="pvSeg"><button type="button" data-pv="auto">Auto</button><button type="button" data-pv="squads">Squads</button><button type="button" data-pv="live">Bidding</button></div>
+      <p class="note" id="pvNote"></p>
     </div>
   </div>
 
@@ -270,6 +277,20 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 .pctl{position:absolute;top:1vh;right:1vw;display:flex;gap:8px;opacity:0;transition:opacity .3s;z-index:2}
 #proj.mouse .pctl{opacity:1}
 .pctl button{background:rgba(0,0,0,.55);color:#fff;border-color:rgba(255,255,255,.3)}
+.sq{position:absolute;inset:1.6vh 1.2vw;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));gap:.8vw;font-size:var(--fs,20px)}
+.sqt{background:var(--pcard);border:1px solid var(--pborder);border-top:.5em solid var(--c);border-radius:.6em;padding:.5em .7em;display:flex;flex-direction:column;overflow:hidden}
+.sqt>*{flex:none}
+.sqn{font-family:var(--cond);font-weight:800;font-size:1.45em;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sqm{font-size:.85em;opacity:.85;margin:.1em 0 .35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sqm b{color:var(--pstrong)}
+.sql{list-style:none;margin:0;padding:0;border-top:1px solid var(--pborder)}
+.sql li{display:flex;justify-content:space-between;gap:.5em;padding:.18em 0;border-bottom:1px solid var(--pborder);line-height:1.1}
+.sql li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sql em{font-style:normal;font-size:.72em;opacity:.7;margin-left:.35em}
+.sql b{font-family:var(--cond);font-weight:700;color:var(--pstrong);white-space:nowrap}
+.sql li.new{background:var(--ball);color:#fff;margin:0 -.35em;padding-inline:.35em;border-radius:.3em;border-color:transparent}
+.sql li.new b{color:#fff}
+.sqe{opacity:.6;font-style:italic;padding-top:.3em}
 @keyframes pop{from{transform:scale(.8);opacity:.3}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes stamp{from{transform:rotate(-5deg) scale(2.2);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}

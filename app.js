@@ -266,6 +266,9 @@ function renderAuction() {
   $('undoBidBtn').disabled = !(c && c.hist && c.hist.length);
   $('pullBtn').disabled = !c;
   $('undoSaleBtn').disabled = !S.sold.length || !!c;
+  const pv = S.pview || 'auto';
+  document.querySelectorAll('#pvSeg button').forEach(b => b.classList.toggle('on', b.dataset.pv === pv));
+  $('pvNote').textContent = PV_NOTES[pv];
 
   setHTML($('teamTbl'), S.teams.map(t => `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(spent(t.id))}</td><td class="r"><b>${fmt(left(t.id))}</b></td></tr>`).join(''));
 
@@ -285,16 +288,59 @@ function flashOn(f) {
   return flashAt && Date.now() - flashAt < FLASH_MS;
 }
 
+// Auto: squads board between players, bidding view while a player is on the block.
+const PV_NOTES = {
+  auto: 'Auto: the squads board shows between players, and the bidding view shows while a player is on the block.',
+  squads: 'The projector keeps showing the squads board, even during bidding.',
+  live: 'The projector keeps showing the bidding view, even between players.'
+};
+const ROLE_SHORT = {'Batter':'BAT', 'Bowler':'BOWL', 'All-rounder':'AR', 'Wicket-keeper':'WK'};
+const projLive = () => S.phase === 'auction' && ((S.pview || 'auto') === 'live' || ((S.pview || 'auto') === 'auto' && !!S.current));
+
+function squadsHTML() {
+  const lastT = S.sold.length ? S.sold[S.sold.length - 1].t : null;
+  return `<div class="sq" id="sq">${S.teams.map(t => {
+    const mine = S.sold.filter(x => x.team === t.id);
+    const rows = mine.length ? mine.map(x => `<li class="${x.t === lastT ? 'new' : ''}"><span>${esc(x.name)}${x.role ? `<em>${esc(ROLE_SHORT[x.role] || x.role)}</em>` : ''}</span><b>${esc(fmt(x.price))}</b></li>`).join('')
+      : '<li class="sqe">No players yet</li>';
+    return `<div class="sqt" style="--c:${esc(t.color)}"><div class="sqn">${esc(t.name)}</div><div class="sqm">${mine.length} player${mine.length === 1 ? '' : 's'} · <b>${esc(fmt(left(t.id)))}</b> left</div><ol class="sql">${rows}</ol></div>`;
+  }).join('')}</div>`;
+}
+// Pick the rows × columns and text size that let the longest squad fit on screen.
+function fitSquads() {
+  const sq = $('sq'), st = $('stage'); if (!sq) return;
+  const n = S.teams.length, maxP = Math.max(8, ...S.teams.map(t => S.sold.filter(x => x.team === t.id).length));
+  // widest row: longest player name + role tag + price, at roughly half an em per character
+  const chars = Math.max(14, ...S.sold.map(x => x.name.length + (x.role ? 4 : 0) + String(fmt(x.price)).length + 2), ...S.teams.map(t => t.name.length * 0.8));
+  const W = st.clientWidth - st.clientWidth * 0.024, H = st.clientHeight - innerHeight * 0.032, gap = innerWidth * 0.008;
+  let best = null;
+  for (let r = 1; r <= 4; r++) {
+    const cols = Math.ceil(n / r); if (r > 1 && Math.ceil(n / (r - 1)) === cols) continue;
+    const colW = (W - gap * (cols - 1)) / cols, cardH = (H - gap * (r - 1)) / r;
+    const fs = Math.min(cardH / (5 + maxP * 1.5), colW / (chars * 0.52 + 1.6), 34);
+    if (!best || fs > best.fs) best = {r, cols, fs};
+  }
+  sq.style.setProperty('--rows', best.r); sq.style.setProperty('--cols', best.cols);
+  let fs = Math.max(10, best.fs);
+  // shrink a little more if any squad still doesn't fit
+  for (let i = 0; i < 12; i++) {
+    sq.style.setProperty('--fs', fs.toFixed(1) + 'px');
+    if (fs <= 10 || ![...sq.children].some(c => c.scrollHeight > c.clientHeight + 1)) break;
+    fs *= 0.93;
+  }
+}
+
 function renderProj() {
-  const n = S.teams.length;
+  const n = S.teams.length, live = projLive();
   $('pTeams').style.setProperty('--cols', n > 8 ? Math.ceil(n / 2) : n);
+  $('pTeams').classList.toggle('hide', !live);
   $('pTitle').textContent = S.name || 'Cricket player auction';
-  setHTML($('pStat'), S.phase === 'auction' ? `<span>Sold <b>${S.sold.length}</b></span><span>Unsold <b>${S.unsold.length}</b></span>` : '');
+  setHTML($('pStat'), S.phase === 'auction' ? `<span>Sold <b>${S.sold.length}</b></span><span>Unsold <b>${S.unsold.length}</b></span>` : '<span>Starting soon</span>');
 
   const c = S.current;
   let h;
-  if (S.phase === 'setup') {
-    h = `<div class="idle"><div class="big">Player auction</div><p>${n} teams · ${esc(money(S.purse))} purse each · starting soon</p></div>`;
+  if (!live) {
+    h = squadsHTML();
   } else if (c) {
     const lt = c.lead && team(c.lead);
     h = `<div class="pc"><div>
@@ -320,6 +366,7 @@ function renderProj() {
       : `<div class="flash"><div class="stamp uns">UNSOLD</div><div class="fl1">${esc(f.name)}</div></div>`;
   }
   setHTML($('stage'), h);
+  if (!live) fitSquads();
 
   setHTML($('pTeams'), S.teams.map(t => {
     const isLead = c && c.lead === t.id, cnt = S.sold.filter(x => x.team === t.id).length;
@@ -500,6 +547,12 @@ $('resetBtn').addEventListener('click', e => {
   S = Object.assign(fresh(keep.name), keep);
   commit();
 });
+
+$('pvSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-pv]'); if (!b) return;
+  S.pview = b.dataset.pv; commit();
+});
+addEventListener('resize', () => { if (isProj() && S) renderProj(); });
 
 // theme picker (setup screen and auction screen)
 document.addEventListener('click', e => {
