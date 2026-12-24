@@ -1,0 +1,9 @@
+// Cloudflare Workers: serves this folder as a static site (no server code).
+// The Worker in the Cloudflare dashboard must have the same name.
+{
+  "name": "cricketauction",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "."
+  }
+}
