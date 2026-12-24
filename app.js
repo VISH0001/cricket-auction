@@ -35,7 +35,8 @@ const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#14
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
 const MAX_TEAMS = 24;
 const PAGE_TEAMS = 5;    // more teams than this → the squads board is split into pages
-const PAGE_MS = 10000;   // each page shows for 10 seconds
+const PAGE_SECS = [5, 10, 15, 20, 30]; // choices for how long each squads page stays up (default 10)
+const pageMs = () => (PAGE_SECS.includes(S.pageSec) ? S.pageSec : 10) * 1000;
 const FLASH_MS = 6000;
 const THEME_KEY = 'cricketAuction.theme'; // last theme picked on this device, used for new auctions
 const THEMES = [
@@ -272,6 +273,8 @@ function renderAuction() {
   const pv = S.pview || 'auto';
   document.querySelectorAll('#pvSeg button').forEach(b => b.classList.toggle('on', b.dataset.pv === pv));
   $('pvNote').textContent = PV_NOTES[pv];
+  const sec = PAGE_SECS.includes(S.pageSec) ? S.pageSec : 10;
+  document.querySelectorAll('#pgSeg button').forEach(b => b.classList.toggle('on', +b.dataset.sec === sec));
 
   setHTML($('teamTbl'), S.teams.map(t => `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${S.sold.filter(x => x.team === t.id).length}</td><td class="r">${fmt(spent(t.id))}</td><td class="r"><b>${fmt(left(t.id))}</b></td></tr>`).join(''));
 
@@ -361,12 +364,16 @@ function textEm(text, weight) {
   return w;
 }
 
-let shownPage = 0, turning = false, turnNext = false, lastKind = '', wasFlashing = false;
+let shownPage = 0, turning = false, turnNext = false, lastKind = '', wasFlashing = false, lastPageMs = 0;
 
 // Which page to show: rotate every PAGE_MS, but after a sale show the buying team's page first.
 let rotBase = -1, rotStart = Date.now(), pinUntil = 0, pinnedSale = null;
 function squadPage(groups) {
-  const pages = groups.length, now = Date.now(), f = S.flash;
+  const pages = groups.length, now = Date.now(), f = S.flash, PAGE_MS = pageMs();
+  if (PAGE_MS !== lastPageMs) { // timer changed: carry on from the page on screen
+    if (lastPageMs) { rotBase = shownPage; rotStart = now + PAGE_MS; pinUntil = 0; } // full time on the current page, then move on
+    lastPageMs = PAGE_MS;
+  }
   if (pages < 2) return 0;
   if (f && f.k === 'sold' && f.t !== pinnedSale && flashAt) {
     pinnedSale = f.t;
@@ -376,21 +383,6 @@ function squadPage(groups) {
   if (now < pinUntil) return rotBase % pages;
   return (rotBase + 1 + Math.floor((now - rotStart) / PAGE_MS)) % pages;
 }
-// Milliseconds until the board moves to its next page (drives the progress bar).
-function msToNextPage() {
-  const now = Date.now();
-  if (now < pinUntil) return pinUntil - now;
-  return PAGE_MS - ((now - rotStart) % PAGE_MS);
-}
-function runPageBar(pages) {
-  const bar = $('pgBar');
-  bar.classList.toggle('hide', pages < 2);
-  if (pages < 2) return;
-  bar.classList.remove('run'); void bar.offsetWidth; // restart the fill animation
-  bar.style.setProperty('--dur', Math.max(500, msToNextPage()) + 'ms');
-  bar.classList.add('run');
-}
-
 // Final check on screen: shrink a little if any squad or name still doesn't fit.
 function fitSquads(plan) {
   const sq = $('sq'); if (!sq) return;
@@ -469,9 +461,8 @@ function renderProj() {
     if (turnNext || lastKind !== 'squads' || (wasFlashing && !flashing)) {
       turnNext = false;
       const sq = $('sq'); sq.classList.remove('turn'); void sq.offsetWidth; sq.classList.add('turn');
-      runPageBar(flashing ? 1 : pages);
     }
-  } else $('pgBar').classList.add('hide');
+  }
   lastKind = live ? 'live' : 'squads'; wasFlashing = flashing;
 
   setHTML($('pTeams'), S.teams.map(t => {
@@ -654,6 +645,10 @@ $('resetBtn').addEventListener('click', e => {
   commit();
 });
 
+$('pgSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-sec]'); if (!b) return;
+  S.pageSec = +b.dataset.sec; commit();
+});
 $('pvSeg').addEventListener('click', e => {
   const b = e.target.closest('button[data-pv]'); if (!b) return;
   S.pview = b.dataset.pv; commit();

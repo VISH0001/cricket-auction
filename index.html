@@ -174,6 +174,8 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .dec{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .pv{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .pv .seg{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;max-width:420px}
+.pv #pgSeg{grid-template-columns:repeat(5,minmax(0,1fr));max-width:560px}
+.pv #pgSeg button{padding:0 6px}
 .dec .sold{background:var(--ball);color:#fff;border-color:var(--ball);font-size:18px;padding:0 30px}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
@@ -207,6 +209,9 @@ th{font-size:13px;color:var(--mute);font-weight:600}
       <label>Projector shows</label>
       <div class="seg" id="pvSeg"><button type="button" data-pv="auto">Auto</button><button type="button" data-pv="squads">Squads</button><button type="button" data-pv="live">Bidding</button></div>
       <p class="note" id="pvNote"></p>
+      <label for="pgSeg" style="margin-top:14px">Switch squads pages every</label>
+      <div class="seg" id="pgSeg"><button type="button" data-sec="5">5 sec</button><button type="button" data-sec="10">10 sec</button><button type="button" data-sec="15">15 sec</button><button type="button" data-sec="20">20 sec</button><button type="button" data-sec="30">30 sec</button></div>
+      <p class="note">Used when there are more than 5 teams, so the squads board needs more than one page.</p>
     </div>
   </div>
 
@@ -283,10 +288,6 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 .sq.out .sqt{animation:cardOut .35s ease-in both;animation-delay:calc(var(--i) * 30ms)}
 @keyframes cardIn{from{opacity:0;transform:translateX(10vw) scale(.96)}to{opacity:1;transform:none}}
 @keyframes cardOut{to{opacity:0;transform:translateX(-8vw) scale(.96)}}
-.pgbar{position:absolute;left:0;right:0;bottom:0;height:5px;overflow:hidden}
-.pgbar i{display:block;height:100%;background:var(--ball);transform-origin:left;transform:scaleX(0)}
-.pgbar.run i{animation:pgfill var(--dur,10s) linear forwards}
-@keyframes pgfill{to{transform:scaleX(1)}}
 .dots{display:flex;gap:.45em;align-items:center}
 .dots i{width:.5em;height:.5em;border-radius:50%;background:currentColor;opacity:.3;transition:opacity .3s}
 .dots i.on{opacity:1}
@@ -310,7 +311,7 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 @keyframes stamp{from{transform:rotate(-5deg) scale(2.2);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
 </style>
 <div class="pctl"><button id="fsBtn" type="button">Full screen</button><button id="backBtn" type="button">Back to control panel</button></div>
-<div class="pTop"><h2 id="pTitle"></h2><div class="pStat" id="pStat"></div><div class="pgbar hide" id="pgBar"><i></i></div></div>
+<div class="pTop"><h2 id="pTitle"></h2><div class="pStat" id="pStat"></div></div>
 <div class="stage" id="stage"></div>
 <div class="pTeams" id="pTeams"></div>
 </section>
