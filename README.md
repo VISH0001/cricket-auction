@@ -1,7 +1,7 @@
 # Cricket player auction
 
 A web app for running cricket player auctions with a projector.
-Live site: https://vish0001.github.io/cricket-auction/
+Live site: https://cricket.tournamentauction.workers.dev/ (Cloudflare Workers, deployed from this repo on every push; settings in wrangler.jsonc and .assetsignore)
 
 - **Accounts:** anyone can create an account with an email and password. Each account has its own auctions, and nobody else can see them.
 - **Setup:** tournament name, number of teams (locked once the auction starts), team names and colours, purse per team, bid increment.
