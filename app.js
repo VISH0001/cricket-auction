@@ -31,8 +31,11 @@ try {
 
 /* ---------- constants and helpers ---------- */
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
-const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857'];
-const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles'];
+const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
+const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
+const MAX_TEAMS = 24;
+const PAGE_TEAMS = 5;    // more teams than this → the squads board is split into pages
+const PAGE_MS = 10000;   // each page shows for 10 seconds
 const FLASH_MS = 6000;
 const THEME_KEY = 'cricketAuction.theme'; // last theme picked on this device, used for new auctions
 const THEMES = [
@@ -297,50 +300,143 @@ const PV_NOTES = {
 const ROLE_SHORT = {'Batter':'BAT', 'Bowler':'BOWL', 'All-rounder':'AR', 'Wicket-keeper':'WK'};
 const projLive = () => S.phase === 'auction' && ((S.pview || 'auto') === 'live' || ((S.pview || 'auto') === 'auto' && !!S.current));
 
-function squadsHTML() {
+function squadsHTML(teams, roles) {
   const lastT = S.sold.length ? S.sold[S.sold.length - 1].t : null;
-  return `<div class="sq" id="sq">${S.teams.map(t => {
+  return `<div class="sq${roles ? '' : ' norole'}" id="sq">${teams.map((t, i) => {
     const mine = S.sold.filter(x => x.team === t.id);
     const rows = mine.length ? mine.map(x => `<li class="${x.t === lastT ? 'new' : ''}"><span>${esc(x.name)}${x.role ? `<em>${esc(ROLE_SHORT[x.role] || x.role)}</em>` : ''}</span><b>${esc(fmt(x.price))}</b></li>`).join('')
       : '<li class="sqe">No players yet</li>';
-    return `<div class="sqt" style="--c:${esc(t.color)}"><div class="sqn">${esc(t.name)}</div><div class="sqm">${mine.length} player${mine.length === 1 ? '' : 's'} · <b>${esc(fmt(left(t.id)))}</b> left</div><ol class="sql">${rows}</ol></div>`;
+    return `<div class="sqt" style="--c:${esc(t.color)};--i:${i}"><div class="sqn">${esc(t.name)}</div><div class="sqm">${mine.length} player${mine.length === 1 ? '' : 's'} · <b>${esc(fmt(left(t.id)))}</b> left</div><ol class="sql">${rows}</ol></div>`;
   }).join('')}</div>`;
 }
-// Pick the rows × columns and text size that let the longest squad fit on screen.
-function fitSquads() {
-  const sq = $('sq'), st = $('stage'); if (!sq) return;
-  const n = S.teams.length, maxP = Math.max(8, ...S.teams.map(t => S.sold.filter(x => x.team === t.id).length));
-  // widest row: longest player name + role tag + price, at roughly half an em per character
-  const chars = Math.max(14, ...S.sold.map(x => x.name.length + (x.role ? 4 : 0) + String(fmt(x.price)).length + 2), ...S.teams.map(t => t.name.length * 0.8));
-  const W = st.clientWidth - st.clientWidth * 0.024, H = st.clientHeight - innerHeight * 0.032, gap = innerWidth * 0.008;
-  let best = null;
-  for (let r = 1; r <= 4; r++) {
-    const cols = Math.ceil(n / r); if (r > 1 && Math.ceil(n / (r - 1)) === cols) continue;
-    const colW = (W - gap * (cols - 1)) / cols, cardH = (H - gap * (r - 1)) / r;
-    const fs = Math.min(cardH / (5 + maxP * 1.5), colW / (chars * 0.52 + 1.6), 34);
-    if (!best || fs > best.fs) best = {r, cols, fs};
+
+// Work out how many pages the squads board needs, and the grid and text size for them.
+// Up to PAGE_TEAMS teams share one screen; beyond that (or if the text would get too
+// small to read from the back of the room) the teams are split evenly across pages.
+function squadPlan() {
+  const st = $('stage'), n = S.teams.length;
+  const W = st.clientWidth * 0.976, H = st.clientHeight - innerHeight * 0.032, gap = innerWidth * 0.008;
+  const count = id => S.sold.filter(x => x.team === id).length;
+  const maxP = Math.max(8, ...S.teams.map(t => count(t.id)));
+  // widest player row, in em: name + role tag + gap + price, measured in the board's own font
+  const rowEm = roles => Math.max(7, ...S.sold.map(x => 1.08 * textEm(x.name, 600) +
+    (roles && x.role ? 0.27 + 0.78 * textEm(ROLE_SHORT[x.role] || x.role, 600) : 0) + 0.6 + textEm(fmt(x.price), 700)));
+  const eN = rowEm(false), eR = rowEm(true);
+  const readable = n > PAGE_TEAMS ? innerHeight / 72 : 0; // up to PAGE_TEAMS teams always share one screen
+  let plan = null;
+  for (let pages = Math.ceil(n / PAGE_TEAMS); pages <= 4; pages++) {
+    const per = Math.ceil(n / pages), groups = [];
+    for (let i = 0; i < n; i += per) groups.push(S.teams.slice(i, i + per));
+    let best = null;
+    for (let r = 1; r <= 4; r++) {
+      const cols = Math.ceil(per / r); if (r > 1 && Math.ceil(per / (r - 1)) === cols) continue;
+      const colW = (W - gap * (cols - 1)) / cols, cardH = (H - gap * (r - 1)) / r;
+      for (let k = 1; k <= 3; k++) { // a long squad can run in 2–3 columns inside its card
+        const hFs = cardH / (4.9 + Math.ceil(maxP / k) * 1.4);
+        for (const roles of [true, false]) {
+          const fs = Math.min(hFs, (colW - 3) / (1.5 + (k - 1) + k * (roles ? eR : eN)), 34);
+          const score = (roles ? fs * 1.12 : fs) * (k > 1 ? 0.97 : 1); // keep BAT/BOWL tags and single lists unless they cost real size
+          if (!best || score > best.score) best = {r, cols, k, fs, roles, score};
+        }
+      }
+    }
+    plan = Object.assign(best, {groups});
+    if (best.fs >= readable || per <= 2 || pages >= Math.ceil(n / PAGE_TEAMS) + (n > PAGE_TEAMS ? 2 : 0)) break;
   }
-  sq.style.setProperty('--rows', best.r); sq.style.setProperty('--cols', best.cols);
-  let fs = Math.max(10, best.fs);
-  // shrink a little more if any squad still doesn't fit
-  for (let i = 0; i < 12; i++) {
+  return plan;
+}
+
+// Width of a piece of text in em, in the board's condensed font (measured once, then cached).
+const emCache = new Map();
+let measureCtx = null;
+function textEm(text, weight) {
+  const key = weight + '|' + text;
+  let w = emCache.get(key);
+  if (w === undefined) {
+    measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
+    measureCtx.font = `${weight} 100px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    w = measureCtx.measureText(String(text)).width / 100;
+    emCache.set(key, w);
+  }
+  return w;
+}
+
+let shownPage = 0, turning = false, turnNext = false, lastKind = '', wasFlashing = false;
+
+// Which page to show: rotate every PAGE_MS, but after a sale show the buying team's page first.
+let rotBase = -1, rotStart = Date.now(), pinUntil = 0, pinnedSale = null;
+function squadPage(groups) {
+  const pages = groups.length, now = Date.now(), f = S.flash;
+  if (pages < 2) return 0;
+  if (f && f.k === 'sold' && f.t !== pinnedSale && flashAt) {
+    pinnedSale = f.t;
+    const gi = groups.findIndex(g => g.some(t => t.id === f.team));
+    if (gi >= 0) { rotBase = gi; pinUntil = flashAt + FLASH_MS + PAGE_MS; rotStart = pinUntil; }
+  }
+  if (now < pinUntil) return rotBase % pages;
+  return (rotBase + 1 + Math.floor((now - rotStart) / PAGE_MS)) % pages;
+}
+// Milliseconds until the board moves to its next page (drives the progress bar).
+function msToNextPage() {
+  const now = Date.now();
+  if (now < pinUntil) return pinUntil - now;
+  return PAGE_MS - ((now - rotStart) % PAGE_MS);
+}
+function runPageBar(pages) {
+  const bar = $('pgBar');
+  bar.classList.toggle('hide', pages < 2);
+  if (pages < 2) return;
+  bar.classList.remove('run'); void bar.offsetWidth; // restart the fill animation
+  bar.style.setProperty('--dur', Math.max(500, msToNextPage()) + 'ms');
+  bar.classList.add('run');
+}
+
+// Final check on screen: shrink a little if any squad or name still doesn't fit.
+function fitSquads(plan) {
+  const sq = $('sq'); if (!sq) return;
+  const key = [plan.r, plan.cols, plan.k, plan.fs.toFixed(2), innerWidth, innerHeight].join('|');
+  if (sq._fit === key) return; // same board on the same screen: already fitted
+  sq._fit = key;
+  sq.style.setProperty('--rows', plan.r); sq.style.setProperty('--cols', plan.cols); sq.style.setProperty('--k', plan.k);
+  const spans = [...sq.querySelectorAll('.sql li span')];
+  const fits = fs => {
     sq.style.setProperty('--fs', fs.toFixed(1) + 'px');
-    if (fs <= 10 || ![...sq.children].some(c => c.scrollHeight > c.clientHeight + 1)) break;
-    fs *= 0.93;
-  }
+    return ![...sq.children].some(c => c.scrollHeight > c.clientHeight + 1) && !spans.some(e => e.scrollWidth > e.clientWidth + 1);
+  };
+  // the plan is an estimate: find the largest size that really fits (10px floor, 34px cap)
+  let lo = 10, hi = 34, fs = Math.min(34, Math.max(10, plan.fs));
+  if (fits(fs)) lo = fs; else hi = fs;
+  for (let i = 0; i < 9 && hi - lo > 0.3; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  sq.style.setProperty('--fs', lo.toFixed(1) + 'px');
 }
 
 function renderProj() {
-  const n = S.teams.length, live = projLive();
-  $('pTeams').style.setProperty('--cols', n > 8 ? Math.ceil(n / 2) : n);
+  const n = S.teams.length, live = projLive(), flashing = flashOn(S.flash);
+  $('pTeams').style.setProperty('--cols', Math.ceil(n / Math.ceil(n / 8)));
   $('pTeams').classList.toggle('hide', !live);
   $('pTitle').textContent = S.name || 'Cricket player auction';
-  setHTML($('pStat'), S.phase === 'auction' ? `<span>Sold <b>${S.sold.length}</b></span><span>Unsold <b>${S.unsold.length}</b></span>` : '<span>Starting soon</span>');
 
   const c = S.current;
-  let h;
+  let h, plan = null, pageNote = '', pages = 1;
   if (!live) {
-    h = squadsHTML();
+    plan = squadPlan();
+    const g = plan.groups; pages = g.length;
+    if (shownPage >= pages) shownPage = 0;
+    const want = squadPage(g);
+    if (want !== shownPage && !turning) {
+      const sq = $('sq');
+      if (lastKind === 'squads' && sq && !flashing) {
+        // slide the current page out, then bring the next one in
+        turning = true; sq.classList.remove('turn'); sq.classList.add('out');
+        setTimeout(() => { turning = false; shownPage = want; turnNext = true; renderProj(); }, 480);
+      } else { shownPage = want; turnNext = true; }
+    }
+    const pg = shownPage;
+    h = squadsHTML(g[pg], plan.roles);
+    if (pages > 1) {
+      const first = S.teams.indexOf(g[pg][0]) + 1;
+      pageNote = `<span class="pg">Teams ${first}–${first + g[pg].length - 1} of ${n}</span><span class="dots">${g.map((x, i) => `<i class="${i === pg ? 'on' : ''}"></i>`).join('')}</span>`;
+    }
   } else if (c) {
     const lt = c.lead && team(c.lead);
     h = `<div class="pc"><div>
@@ -358,15 +454,25 @@ function renderProj() {
     const last = S.sold[S.sold.length - 1], lt = last && team(last.team);
     h = `<div class="idle"><div class="big">Next player coming up</div>${lt ? `<p>Last sold: ${esc(last.name)} to ${esc(lt.name)} for ${esc(money(last.price))}</p>` : ''}</div>`;
   }
+  setHTML($('pStat'), pageNote + (S.phase === 'auction' ? `<span>Sold <b>${S.sold.length}</b></span><span>Unsold <b>${S.unsold.length}</b></span>` : '<span>Starting soon</span>'));
   const f = S.flash;
-  if (flashOn(f)) {
+  if (flashing) {
     const ft = f.team && team(f.team);
     h += f.k === 'sold' && ft
       ? `<div class="flash"><div class="stamp">SOLD</div><div class="fl1">${esc(f.name)}</div><div class="fl2">to <b style="--c:${esc(ft.color)}">${esc(ft.name)}</b> for ${esc(money(f.price))}</div></div>`
       : `<div class="flash"><div class="stamp uns">UNSOLD</div><div class="fl1">${esc(f.name)}</div></div>`;
   }
+  if (turning && !live) return; // keep the outgoing page on screen until its slide-out ends
   setHTML($('stage'), h);
-  if (!live) fitSquads();
+  if (plan) {
+    fitSquads(plan);
+    if (turnNext || lastKind !== 'squads' || (wasFlashing && !flashing)) {
+      turnNext = false;
+      const sq = $('sq'); sq.classList.remove('turn'); void sq.offsetWidth; sq.classList.add('turn');
+      runPageBar(flashing ? 1 : pages);
+    }
+  } else $('pgBar').classList.add('hide');
+  lastKind = live ? 'live' : 'squads'; wasFlashing = flashing;
 
   setHTML($('pTeams'), S.teams.map(t => {
     const isLead = c && c.lead === t.id, cnt = S.sold.filter(x => x.team === t.id).length;
@@ -459,7 +565,7 @@ $('sName').addEventListener('input', e => { S.name = e.target.value; commit(true
 $('sUnit').addEventListener('input', e => { S.unit = e.target.value; commit(true); });
 $('sTeams').addEventListener('input', e => {
   const v = parseInt(e.target.value, 10);
-  if (v >= 2 && v <= 16 && v !== S.teams.length) { S.teams = mkTeams(v, S.teams); commit(); }
+  if (v >= 2 && v <= MAX_TEAMS && v !== S.teams.length) { S.teams = mkTeams(v, S.teams); commit(); }
 });
 $('sTeams').addEventListener('change', e => { e.target.value = S.teams.length; });
 $('teamRows').addEventListener('input', e => {
@@ -553,6 +659,12 @@ $('pvSeg').addEventListener('click', e => {
   S.pview = b.dataset.pv; commit();
 });
 addEventListener('resize', () => { if (isProj() && S) renderProj(); });
+// Text sizes depend on the font, so fit the board again once the fonts have loaded.
+const refit = () => { emCache.clear(); const sq = $('sq'); if (sq) sq._fit = null; if (isProj() && S) renderProj(); };
+try {
+  document.fonts.addEventListener('loadingdone', refit);
+  for (const w of [600, 700, 800]) document.fonts.load(`${w} 20px "Barlow Condensed"`).then(refit, () => {});
+} catch (e) {}
 
 // theme picker (setup screen and auction screen)
 document.addEventListener('click', e => {

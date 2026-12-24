@@ -138,7 +138,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Tournament and teams</h2>
   <div class="g2">
     <div><label for="sName">Tournament name</label><input id="sName" maxlength="60"></div>
-    <div><label for="sTeams">Number of teams (2–16)</label><input id="sTeams" type="number" min="2" max="16" inputmode="numeric"></div>
+    <div><label for="sTeams">Number of teams (2–24)</label><input id="sTeams" type="number" min="2" max="24" inputmode="numeric"></div>
     <div><label for="sPurse">Purse per team</label><input id="sPurse" type="number" min="1" step="50" inputmode="numeric"></div>
     <div><label for="sInc">Bid increment</label><input id="sInc" type="number" min="1" inputmode="numeric"></div>
     <div><label for="sUnit">Money unit</label><input id="sUnit" maxlength="10"></div>
@@ -243,10 +243,11 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 <section id="proj" class="hide" aria-label="Projector display">
 <style>
 #proj{position:fixed;inset:0;z-index:10;background:var(--pbg);color:var(--pink);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;color-scheme:dark}
-.pTop{display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:1.8vh 2.6vw;background:var(--pbar)}
+.pTop{position:relative;display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:1.8vh 2.6vw;background:var(--pbar)}
 .pTop h2{font-size:clamp(22px,3.2vw,60px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pStat{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);display:flex;gap:2.4vw;white-space:nowrap}
 .pStat b{color:var(--pstrong)}
+.pStat .pg{opacity:.85}
 .stage{position:relative;display:grid;place-items:center;padding:2vh 4vw}
 .pc{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4vw;align-items:center;width:100%;max-width:1700px}
 .lot{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);opacity:.8}
@@ -278,14 +279,27 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 #proj.mouse .pctl{opacity:1}
 .pctl button{background:rgba(0,0,0,.55);color:#fff;border-color:rgba(255,255,255,.3)}
 .sq{position:absolute;inset:1.6vh 1.2vw;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));gap:.8vw;font-size:var(--fs,20px)}
+.sq.turn .sqt{animation:cardIn .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms)}
+.sq.out .sqt{animation:cardOut .35s ease-in both;animation-delay:calc(var(--i) * 30ms)}
+@keyframes cardIn{from{opacity:0;transform:translateX(10vw) scale(.96)}to{opacity:1;transform:none}}
+@keyframes cardOut{to{opacity:0;transform:translateX(-8vw) scale(.96)}}
+.pgbar{position:absolute;left:0;right:0;bottom:0;height:5px;overflow:hidden}
+.pgbar i{display:block;height:100%;background:var(--ball);transform-origin:left;transform:scaleX(0)}
+.pgbar.run i{animation:pgfill var(--dur,10s) linear forwards}
+@keyframes pgfill{to{transform:scaleX(1)}}
+.dots{display:flex;gap:.45em;align-items:center}
+.dots i{width:.5em;height:.5em;border-radius:50%;background:currentColor;opacity:.3;transition:opacity .3s}
+.dots i.on{opacity:1}
+.sq.norole .sql em{display:none}
 .sqt{background:var(--pcard);border:1px solid var(--pborder);border-top:.5em solid var(--c);border-radius:.6em;padding:.5em .7em;display:flex;flex-direction:column;overflow:hidden}
 .sqt>*{flex:none}
 .sqn{font-family:var(--cond);font-weight:800;font-size:1.45em;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sqm{font-size:.85em;opacity:.85;margin:.1em 0 .35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sqm b{color:var(--pstrong)}
-.sql{list-style:none;margin:0;padding:0;border-top:1px solid var(--pborder)}
-.sql li{display:flex;justify-content:space-between;gap:.5em;padding:.18em 0;border-bottom:1px solid var(--pborder);line-height:1.1}
-.sql li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sql{list-style:none;margin:0;padding:0;border-top:1px solid var(--pborder);columns:var(--k,1);column-gap:1em}
+.sql li{break-inside:avoid}
+.sql li{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;padding:.12em 0;border-bottom:1px solid var(--pborder);line-height:1.12}
+.sql li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--cond);font-weight:600;font-size:1.08em}
 .sql em{font-style:normal;font-size:.72em;opacity:.7;margin-left:.35em}
 .sql b{font-family:var(--cond);font-weight:700;color:var(--pstrong);white-space:nowrap}
 .sql li.new{background:var(--ball);color:#fff;margin:0 -.35em;padding-inline:.35em;border-radius:.3em;border-color:transparent}
@@ -296,7 +310,7 @@ th{font-size:13px;color:var(--mute);font-weight:600}
 @keyframes stamp{from{transform:rotate(-5deg) scale(2.2);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
 </style>
 <div class="pctl"><button id="fsBtn" type="button">Full screen</button><button id="backBtn" type="button">Back to control panel</button></div>
-<div class="pTop"><h2 id="pTitle"></h2><div class="pStat" id="pStat"></div></div>
+<div class="pTop"><h2 id="pTitle"></h2><div class="pStat" id="pStat"></div><div class="pgbar hide" id="pgBar"><i></i></div></div>
 <div class="stage" id="stage"></div>
 <div class="pTeams" id="pTeams"></div>
 </section>
