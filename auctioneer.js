@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible } from './shared.js?v=202612250200';
+import { firebaseConfig, themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible } from './shared.js?v=202612250216';
 
 const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
@@ -17,6 +17,16 @@ let liveId = null;
 let pending = null;      // the SOLD / UNSOLD we sent and are waiting to see applied
 let bidKey = undefined, lockUntil = 0, lockTimer = null;
 let flashKey = null;
+
+// The live copy (live/<id>) changes when a player comes up or is sold; the current bid comes from the tiny
+// live/<id>_bid copy, which is all a bid changes. Put together here. (Older live copies carry the bid themselves.)
+let rawL = null, rawB = null;
+function mergeLive() {
+  const c = rawL && rawL.current;
+  if (!c) return rawL;
+  const b = rawB && rawB.k === c.k ? rawB : null;
+  return Object.assign({}, rawL, {current:Object.assign({}, c, b ? {bid:b.bid, lead:b.lead, bidAt:b.bidAt} : 'bid' in c ? {} : {bid:null, lead:null, bidAt:null})});
+}
 
 const team = id => L.teams.find(t => t.id === id);
 const spent = id => L.sold.filter(x => x.team === id).reduce((a, x) => a + x.price, 0);
@@ -185,11 +195,18 @@ else {
   getDoc(doc(db, 'capLinks', token)).then(snap => {
     if (!snap.exists() || snap.data().team !== AUCT) return showMsg('This auctioneer link is no longer active. Copy the new one from the control panel.');
     liveId = snap.data().liveId;
-    whileVisible(() => onSnapshot(doc(db, 'live', liveId), s => {
-      if (!s.exists()) return showMsg('This auction isn’t running any more.');
-      L = s.data();
-      render();
-    }, err => { console.error(err); showMsg('Lost the connection to the auction. Check your internet and reload the page.'); }));
+    whileVisible(() => {
+      const stopLive = onSnapshot(doc(db, 'live', liveId), s => {
+        if (!s.exists()) return showMsg('This auction isn’t running any more.');
+        rawL = s.data(); L = mergeLive();
+        render();
+      }, err => { console.error(err); showMsg('Lost the connection to the auction. Check your internet and reload the page.'); });
+      const stopBid = onSnapshot(doc(db, 'live', liveId + '_bid'), s => {
+        rawB = s.exists() ? s.data() : null;
+        if (rawL) { L = mergeLive(); render(); }
+      }, err => console.error(err));
+      return () => { stopLive(); stopBid(); };
+    });
   }).catch(err => {
     console.error(err);
     showMsg(err && err.code === 'permission-denied'

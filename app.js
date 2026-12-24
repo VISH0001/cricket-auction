@@ -8,8 +8,8 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250200';
-import { readPlayersFile } from './players.js?v=202612250200';
+import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250216';
+import { readPlayersFile } from './players.js?v=202612250216';
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -22,7 +22,7 @@ try {
 }
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 2:00 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 2:16 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -280,7 +280,18 @@ function saveAll(ref, st) {
 // the public copy that captain pages and the live sheet read
 function saveLive(st) {
   if (st.liveId) {
-    setDoc(doc(db, 'live', st.liveId), liveData(st)).catch(showErr);
+    // the captains' copy is written only when something in it changed (not for every bid or panel setting)
+    const ld = liveData(st), lkey = st.liveId + JSON.stringify(ld);
+    if (lkey !== liveSaved) { liveSaved = lkey; setDoc(doc(db, 'live', st.liveId), ld).catch(e => { liveSaved = ''; showErr(e); }); }
+    // the current bid goes in its own tiny copy, which is all a bid changes
+    const c = st.current;
+    if (c) {
+      const bd = {owner:user.uid, k:c.k || '', bid:c.bid ?? null, lead:c.lead ?? null, bidAt:c.bidAt ?? null};
+      const bk = st.liveId + JSON.stringify(bd);
+      // a player who has just come up has no bid yet; the pages know that from the live copy
+      const fresh = !bd.lead && bd.bid == null && bidSavedK !== st.liveId + bd.k;
+      if (bk !== bidSaved && !fresh) { bidSaved = bk; bidSavedK = st.liveId + bd.k; setDoc(doc(db, 'live', st.liveId + '_bid'), bd).catch(e => { bidSaved = ''; showErr(e); }); }
+    }
     // the players list goes in its own document, written only when it changes (it's the big part)
     const sid = sheetIdOf(st), pool = poolData(st), key = sid + JSON.stringify(pool);
     if (key !== poolSaved) { poolSaved = key; setDoc(doc(db, 'live', sid + '_pool'), {v:1, owner:user.uid, players:pool}).catch(showErr); }
@@ -291,7 +302,7 @@ function saveLive(st) {
     pushSheet(st);
   }
 }
-let poolSaved = '', boardSaved = '';
+let poolSaved = '', boardSaved = '', liveSaved = '', bidSaved = '', bidSavedK = '';
 // The live sheet has its own id (its link), separate from the captains' live copy, so it can be renewed alone.
 // Auctions from before this have none: their sheet uses the live id, as before.
 const sheetIdOf = st => st.sheetId || st.liveId || null;
@@ -365,11 +376,11 @@ function liveData(st) {
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN), soldWait:cleanWait(st.soldWait ?? DEFAULT_SOLD_WAIT),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color, extra:added(t.id, st.purseAdds || []), stopped:!!(st.stopped && st.stopped[t.id])})),
     rules:{minPlayers:(st.rules || {}).minPlayers || 0, minPrice:(st.rules || {}).minPrice || 0, maxPlayers:(st.rules || {}).maxPlayers || 0},
-    current:c ? {k:c.k || '', pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base, bid:c.bid ?? null, lead:c.lead ?? null, bidAt:c.bidAt ?? null} : null,
+    // the current bid isn't here: it's in live/<id>_bid, a tiny copy, so a bid doesn't re-send all of this
+    current:c ? {k:c.k || '', pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base} : null,
     sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team, pid:x.pid || null, t:x.t || 0})),
     unsold:st.unsold.map(x => ({name:x.name, role:x.role || '', pid:x.pid || null})),
-    flash:f ? {k:f.k, name:f.name, price:f.price ?? null, team:f.team ?? null, t:f.t} : null,
-    rev:st.rev || 0, updated:st.updated
+    flash:f ? {k:f.k, name:f.name, price:f.price ?? null, team:f.team ?? null, t:f.t} : null
   };
 }
 
@@ -396,7 +407,7 @@ async function createLinks(replace) {
 const allTokens = st => Object.values(st.links || {}).concat(st.auctLink ? [st.auctLink] : []);
 function revokeLinks(st) {
   for (const tok of allTokens(st)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
-  if (st.liveId) for (const sfx of ['', '_pool', '_board']) deleteDoc(doc(db, 'live', st.liveId + sfx)).catch(() => {});
+  if (st.liveId) for (const sfx of ['', '_bid', '_pool', '_board']) deleteDoc(doc(db, 'live', st.liveId + sfx)).catch(() => {});
   const sid = sheetIdOf(st);
   if (sid && sid !== st.liveId) for (const sfx of ['_pool', '_board']) deleteDoc(doc(db, 'live', sid + sfx)).catch(() => {});
   if (sid) closeRoom(sid, st.sheetKey);
@@ -1006,7 +1017,7 @@ async function restoreBackup(b) {
   if (now) saveBackup(now, id);
   try {
     await setDoc(auctionRef(id), data);
-    poolSaved = null; boardSaved = null; saveLive(data); // captain pages and the live sheet show the restored auction straight away
+    poolSaved = null; boardSaved = null; liveSaved = null; bidSaved = null; saveLive(data); // captain pages and the live sheet show the restored auction straight away
     // links made after the reset stop; the captains' original links work again
     if (orig) for (const tok of allTokens(orig)) if (!keepTok.has(tok)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
     if (data.liveId) await Promise.all((data.teams || []).filter(t => links[t.id]).map(t => setDoc(doc(db, 'capLinks', links[t.id]), {liveId:data.liveId, team:t.id, owner:user.uid}))
