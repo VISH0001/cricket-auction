@@ -10,7 +10,7 @@ Live site: https://vish0001.github.io/cricket-auction/
 
 ## Players list
 
-Download the blank sheet (`players-template.xlsx`, also linked from the app), fill in one player per row: **Name**, **Details** (shown as a second line), **Unavailability**, and **Photo (Google Drive link)**, then upload it with **Upload players sheet** (`.xlsx` or `.csv`). **Random player** puts a random player who hasn't been up yet on the block; once everyone has been up, **Random unsold player** brings back the unsold ones. Any player can also be brought up from the list. Re-uploading an edited sheet keeps who has been sold or unsold.
+Download the blank sheet (`players-template.xlsx`, also linked from the app), fill in one player per row: **Name**, **Details** (shown as a second line), **Unavailability**, and **Photo (Google Drive link)**, then upload it with **Upload players sheet** (`.xlsx` or `.csv`). The sheet's **S.No** column gives each player a serial number (a sheet without it is numbered in row order). **Random player** puts a random player who hasn't been up yet on the block, from the serial-number range set under **Pick at random from serial no.** (or the whole list); when everyone in the range has been up, the panel says so. **Random unsold player** brings back a random unsold player at any time, whatever the range. **Bring by serial no.** brings up a specific player, and any player can also be brought up from the list. Re-uploading an edited sheet keeps who has been sold or unsold.
 
 Photos must be shared in Drive as “Anyone with the link”. They show on the projector, the captains' pages and the control panel; if a photo can't load, the player's initials show instead. `players.js` reads the sheet in the browser, with no extra library.
 

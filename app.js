@@ -452,25 +452,51 @@ function poolStatus(p) {
   return {k:'left'};
 }
 const poolWith = k => (S.pool || []).filter(p => poolStatus(p).k === k);
+const snOf = p => p.sn || ((S.pool || []).indexOf(p) + 1); // lists uploaded before serial numbers existed: their order
+const rangeSet = () => S.pickFrom != null || S.pickTo != null;
+const inRange = p => (S.pickFrom == null || snOf(p) >= S.pickFrom) && (S.pickTo == null || snOf(p) <= S.pickTo);
+function rangeLabel() {
+  const sns = (S.pool || []).map(snOf);
+  return `${S.pickFrom ?? Math.min(...sns)} to ${S.pickTo ?? Math.max(...sns)}`;
+}
 function bringFromPool(p) {
   if (!p || S.current || S.phase !== 'auction') return;
   const base = parseInt(draft.base ?? S.lastBase ?? 100, 10);
   if (!(base >= 0)) { tip('Enter a base price first.'); $('pBase').focus(); return; }
-  S.unsold = S.unsold.filter(x => x.pid !== p.id); // an unsold player coming back for another round
-  S.current = {k:randToken().slice(0, 12), pid:p.id, name:p.name, role:p.role || '', details:p.details || '', unavail:p.unavail || '', photo:p.photo || '', base, bid:null, lead:null, hist:[]};
+  // an unsold player coming back stays on the unsold list until they're sold (so "Take off the block" keeps them unsold)
+  S.current = {k:randToken().slice(0, 12), pid:p.id, sn:snOf(p), name:p.name, role:p.role || '', details:p.details || '', unavail:p.unavail || '', photo:p.photo || '', base, bid:null, lead:null, hist:[]};
   S.flash = null; S.lastBase = base; draft.base = null;
   commit();
 }
+// "Random player": a player in the chosen serial-number range who hasn't been up yet.
+// "Random unsold player": any unsold player, whatever the range.
 function pickRandom(k) {
-  const list = poolWith(k); if (!list.length) return;
+  const list = k === 'left' ? poolWith('left').filter(inRange) : poolWith('unsold'); if (!list.length) return;
   const r = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
   bringFromPool(list[Math.floor(r * list.length)]);
 }
 function renderPick() {
-  const n = (S.pool || []).length, left = poolWith('left').length, uns = poolWith('unsold').length;
-  setHTML($('pickRow'), !n ? '' : `<button type="button" class="go" data-pick="left" ${S.current || !left ? 'disabled' : ''}>Random player</button>
-    ${!left && uns ? `<button type="button" data-pick="unsold" ${S.current ? 'disabled' : ''}>Random unsold player</button>` : ''}
-    <span class="note" style="margin:0">${left ? `${left} of ${n} players still to auction` : uns ? `Everyone has been up once. ${uns} unsold can go again.` : `All ${n} players are done.`}</span>`);
+  const pool = S.pool || [];
+  show('pickBox', pool.length > 0);
+  if (!pool.length) return;
+  for (const [id, k] of [['rgFrom', 'pickFrom'], ['rgTo', 'pickTo']]) { const e = $(id); if (document.activeElement !== e) e.value = S[k] ?? ''; }
+  const ranged = pool.filter(inRange), st = ranged.map(poolStatus);
+  const left = st.filter(x => x.k === 'left').length, sold = st.filter(x => x.k === 'sold').length, uns = poolWith('unsold').length;
+  const where = rangeSet() ? `serial no. ${rangeLabel()}` : 'the whole list';
+  setHTML($('pickRow'), `<button type="button" class="go" data-pick="left" ${S.current || !left ? 'disabled' : ''}>Random player</button>
+    ${uns ? `<button type="button" data-pick="unsold" ${S.current ? 'disabled' : ''}>Random unsold player (${uns})</button>` : ''}
+    <span class="note" style="margin:0">${left} of ${ranged.length} still to auction in ${where}</span>`);
+  // tell the auctioneer when everyone in the range has been up
+  let done = '';
+  if (S.pickFrom != null && S.pickTo != null && S.pickFrom > S.pickTo) done = `The range is back to front: “from” should be the smaller serial number.`;
+  else if (!ranged.length) done = `No players have serial numbers ${rangeLabel()}.`;
+  else if (!left && !st.some(x => x.k === 'block')) done = `All players in ${where} have been presented (${sold} sold, ${ranged.length - sold} unsold). ${rangeSet() ? 'Choose another range' : 'Everyone has been up'}${uns ? ', or bring back an unsold player.' : '.'}`;
+  $('pickDone').textContent = done; show('pickDone', !!done);
+}
+let snMsgTimer;
+function snMessage(text, bad) {
+  const m = $('snMsg'); m.textContent = text; m.classList.toggle('bad', !!bad);
+  clearTimeout(snMsgTimer); snMsgTimer = setTimeout(() => { m.textContent = ''; }, 6000);
 }
 let poolQuery = '';
 function renderPool() {
@@ -482,12 +508,12 @@ function renderPool() {
   $('poolInfo').textContent = !pool.length ? 'No players list yet.'
     : `${pool.length} players · ${count('left')} still to auction · ${count('sold')} sold · ${count('unsold')} unsold${count('block') ? ' · 1 on the block' : ''}`;
   const q = norm(poolQuery);
-  setHTML($('poolList'), pool.map((p, i) => [p, st[i]]).filter(([p]) => !q || norm(p.name + ' ' + p.details).includes(q)).map(([p, s]) => {
+  setHTML($('poolList'), pool.map((p, i) => [p, st[i]]).filter(([p]) => !q || norm(p.name + ' ' + p.details + ' ' + p.role).includes(q) || String(snOf(p)) === q).map(([p, s]) => {
     const tm = s.k === 'sold' && team(s.team);
     const tag = s.k === 'sold' ? `<span class="tag" style="--c:${esc(tm ? tm.color : '#888')}">${esc(tm ? tm.name : 'Sold')} · ${esc(fmt(s.price))}</span>`
       : s.k === 'block' ? '<span class="tag on">On the block</span>'
       : `${s.k === 'unsold' ? '<span class="tag">Unsold</span>' : ''}<button type="button" data-bring="${esc(p.id)}" ${S.phase !== 'auction' || S.current ? 'disabled' : ''}>Bring</button>`;
-    return `<li><span class="av" style="--c:${p.photo ? 'var(--field)' : 'var(--mute)'}">${esc(initials(p.name))}</span><div><b>${esc(p.name)}${p.role ? ` <em>${esc(p.role)}</em>` : ''}</b>${p.details ? `<small>${esc(p.details)}</small>` : ''}${p.unavail ? `<small class="un">${esc(unavailText(p.unavail))}</small>` : ''}</div>${tag}</li>`;
+    return `<li><span class="sn">${snOf(p)}</span><span class="av" style="--c:${p.photo ? 'var(--field)' : 'var(--mute)'}">${esc(initials(p.name))}</span><div><b>${esc(p.name)}${p.role ? ` <em>${esc(p.role)}</em>` : ''}</b>${p.details ? `<small>${esc(p.details)}</small>` : ''}${p.unavail ? `<small class="un">${esc(unavailText(p.unavail))}</small>` : ''}</div>${tag}</li>`;
   }).join('') || (pool.length ? '<li class="empty">No players match.</li>' : ''));
 }
 async function importPlayers(file) {
@@ -676,7 +702,7 @@ function renderProj() {
     const lt = c.lead && team(c.lead);
     const pic = c.photo ? `<div class="pphoto" data-i="${esc(initials(c.name))}">${photoTag(c.photo, 'ph', c.name, 1000)}</div>` : '';
     h = `<div class="pc${pic ? ' withph' : ''}">${pic}<div>
-        <div class="lot">Player #${S.sold.length + S.unsold.length + 1}</div>
+        <div class="lot">${c.sn ? `Player no. ${c.sn}` : `Player #${S.sold.length + S.unsold.length + 1}`}</div>
         <div class="nm">${esc(c.name)}</div>
         ${c.details ? `<div class="pdet">${esc(c.details)}</div>` : ''}
         ${c.role ? `<div class="role">${esc(c.role)}</div>` : ''}
@@ -898,13 +924,14 @@ $('soldBtn').addEventListener('click', () => {
   }
   const t = Date.now();
   S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t, pid:c.pid || null});
+  if (c.pid) S.unsold = S.unsold.filter(x => x.pid !== c.pid); // sold in a later round: no longer unsold
   S.flash = {k:'sold', name:c.name, price:c.bid, team:c.lead, t};
   S.current = null; commit();
   $('pName').focus();
 });
 $('unsoldBtn').addEventListener('click', () => {
   const c = S.current; if (!c || c.lead) return;
-  S.unsold.push({name:c.name, role:c.role, base:c.base, pid:c.pid || null});
+  if (!c.pid || !S.unsold.some(x => x.pid === c.pid)) S.unsold.push({name:c.name, role:c.role, base:c.base, pid:c.pid || null});
   S.flash = {k:'unsold', name:c.name, t:Date.now()};
   S.current = null; commit();
 });
@@ -932,6 +959,27 @@ $('resetBtn').addEventListener('click', e => {
   commit();
 });
 
+for (const [id, k] of [['rgFrom', 'pickFrom'], ['rgTo', 'pickTo']]) {
+  $(id).addEventListener('input', e => {
+    const v = parseInt(e.target.value, 10);
+    S[k] = v >= 1 ? v : null; commit(true);
+  });
+}
+$('rgAll').addEventListener('click', () => { S.pickFrom = null; S.pickTo = null; commit(); });
+$('snForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = parseInt($('snIn').value, 10);
+  if (!(v >= 1)) { snMessage('Type a serial number.', true); return; }
+  const p = (S.pool || []).find(q => snOf(q) === v);
+  if (!p) { snMessage(`No player with serial no. ${v} in the list.`, true); return; }
+  const s = poolStatus(p);
+  if (s.k === 'block') { snMessage(`${p.name} is already on the block.`, true); return; }
+  if (s.k === 'sold') { const t = team(s.team); snMessage(`${p.name} (no. ${v}) is already sold to ${t ? t.name : 'a team'} for ${money(s.price)}.`, true); return; }
+  if (S.current) { snMessage(`Finish with ${S.current.name} first (SOLD, Unsold or Take off the block).`, true); return; }
+  bringFromPool(p);
+  $('snIn').value = '';
+  snMessage(`${p.name} (no. ${v}) is on the block${s.k === 'unsold' ? ' again' : ''}.`);
+});
 $('pickRow').addEventListener('click', e => { const b = e.target.closest('button[data-pick]'); if (b && !b.disabled) pickRandom(b.dataset.pick); });
 $('poolList').addEventListener('click', e => {
   const b = e.target.closest('button[data-bring]'); if (!b || b.disabled) return;

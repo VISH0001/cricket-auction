@@ -1,5 +1,6 @@
 // Reads the players sheet (.xlsx or .csv) in the browser, with no extra library.
-// Columns are found by their headings: Name, Details, Role, Unavailability, Photo (Google Drive link).
+// Columns are found by their headings: S.No, Name, Details, Role, Unavailability, Photo (Google Drive link).
+// Each player gets a serial number (sn): the sheet's S.No if it has one, otherwise their order in the sheet.
 
 export async function readPlayersFile(file) {
   const isCsv = /\.csv$/i.test(file.name) || /csv/.test(file.type);
@@ -9,6 +10,7 @@ export async function readPlayersFile(file) {
 
 /* ---------- rows → players ---------- */
 const COLS = {
+  sn: /^\s*((s|sr|sl)\.?\s*no\.?|serial(\s*(no\.?|number))?|#|no\.?)\s*$/i,
   name: /^\s*(player\s*)?name/i,
   details: /detail|info|about|descr|second/i,
   role: /^\s*(role|category|type|speciali[sz]ation|skill)/i,
@@ -18,10 +20,10 @@ const COLS = {
 function toPlayers(rows) {
   // the heading row is the first one (of the first 10) that has a "Name" cell
   let h = rows.slice(0, 10).findIndex(r => r && r.some(c => COLS.name.test(c || '')));
-  const col = {name:0, details:1, role:2, unavail:3, photo:4};
+  const col = {sn:-1, name:0, details:1, role:2, unavail:3, photo:4};
   if (h >= 0) {
     const head = rows[h].map(c => String(c || '')), used = new Set();
-    for (const k of ['name', 'role', 'unavail', 'photo', 'details']) {
+    for (const k of ['sn', 'name', 'role', 'unavail', 'photo', 'details']) {
       col[k] = head.findIndex((c, j) => !used.has(j) && COLS[k].test(c));
       if (col[k] >= 0) used.add(col[k]);
     }
@@ -35,8 +37,14 @@ function toPlayers(rows) {
     let photo = get('photo');
     const link = row.links && col.photo >= 0 ? row.links[col.photo] : '';
     if (link && !/^https?:/i.test(photo)) photo = link; // a cell showing text but linking to the photo
-    out.push({name:name.slice(0, 80), details:get('details').slice(0, 200), role:cleanRole(get('role')), unavail:get('unavail').slice(0, 160), photo:photo.slice(0, 500)});
+    const sn = parseInt(get('sn'), 10);
+    out.push({sn:sn > 0 ? sn : null, name:name.slice(0, 80), details:get('details').slice(0, 200), role:cleanRole(get('role')), unavail:get('unavail').slice(0, 160), photo:photo.slice(0, 500)});
   }
+  // serial numbers must be unique: keep the sheet's where they are, number the rest after the highest
+  const seen = new Set();
+  for (const p of out) { if (p.sn && seen.has(p.sn)) p.sn = null; if (p.sn) seen.add(p.sn); }
+  let next = seen.size ? Math.max(...seen) + 1 : 1;
+  out.forEach((p, i) => { if (!p.sn) { if (!seen.size) p.sn = i + 1; else { while (seen.has(next)) next++; p.sn = next; seen.add(next); } } });
   return out;
 }
 
