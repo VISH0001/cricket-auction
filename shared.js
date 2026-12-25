@@ -1,15 +1,5 @@
 // Shared by the auctioneer app (app.js) and the captains' bid page (captain.js).
 
-// This config is public by design: access is controlled by the Firestore rules (see firestore.rules).
-export const firebaseConfig = {
-  apiKey: 'AIzaSyAsz95y4C_02nJfWThjtnMjku7d9wJ_sCA',
-  authDomain: 'cricket-auction-a6eda.firebaseapp.com',
-  projectId: 'cricket-auction-a6eda',
-  storageBucket: 'cricket-auction-a6eda.firebasestorage.app',
-  messagingSenderId: '622008570091',
-  appId: '1:622008570091:web:0288b76005ee64bd52eeae'
-};
-
 export const THEMES = [
   {id:'royal',    name:'Royal blue',    field:'#163d8f', field2:'#0a1c45', glow:'#2459c4', accent:'#e0312f'},
   {id:'midnight', name:'Midnight',      field:'#1f2330', field2:'#0b0c12', glow:'#353b50', accent:'#e0312f'},

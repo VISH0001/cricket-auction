@@ -18,9 +18,8 @@ Live site: https://cricket.paddleup.workers.dev/ (Cloudflare Workers, deployed f
 ## Where things run (all on Cloudflare)
 
 - **Website files**: served by Cloudflare Workers from this repo (`wrangler.jsonc`, `.assetsignore`); every push to `main` deploys.
-- **Accounts, data and live updates**: `worker.js`. Accounts (email + scrambled password, 90-day sessions) are in the `Accounts` Durable Object. The app's data keeps the shape it had in Firebase and lives in `Store` Durable Objects, one per channel (a person's auctions, an auction's public copies and bids, links, approvals), with the same access rules. Pages talk to it through `cloud-auth.js` and `cloud-db.js` over live connections.
+- **Accounts, data and live updates**: `worker.js`. Accounts (email + scrambled password, 90-day sessions) are in the `Accounts` Durable Object. The app's data lives in `Store` Durable Objects, one per channel (a person's auctions, an auction's public copies and bids, links, approvals), with the same access rules. Pages talk to it through `cloud-auth.js` and `cloud-db.js` over live connections.
 - **Approvals**: every new account waits for the organiser (gayarivishal@gmail.com). That account can only be created with the one-time setup code (its hash is in `wrangler.jsonc`). There are no emails yet: a forgotten password gets a temporary one from the organiser's "New accounts" card.
-- **Old version**: auctions made in the Firebase version can be copied in once from My auctions ("Bring over your old auctions", `migrate.js`); old captain links keep working. `firestore.rules` are the old version's rules, still used for that copy.
 
 ## Players list
 
@@ -33,7 +32,7 @@ Photos must be shared in Drive as “Anyone with the link”. They show on the p
 In the **Players list** card, **Create live sheet link** gives a view-only page (`sheet.html#<liveId>`) laid out like a spreadsheet: every player from the uploaded sheet, green when sold (with team and price), red when unsold, yellow while on the block. It has counts and filters (yet to come, sold, unsold, by team), search, and each team's spend and purse, and it updates as the auction goes. Captains' bid pages link to it too. It reads `live/<liveId>` and `live/<liveId>_pool` (the players list, written only when it changes), so it needs no extra database rules.
 
 
-The sheet is fed by a small Cloudflare program (`worker.js`): each auction gets a live "room" (a Durable Object) that the control panel sends every change to, and that forwards it to every open sheet. Forwarding is free on Cloudflare, so a big audience doesn't use Firebase reads. Pushes need the auction's secret sheet key, checked against `sheetHash` in the auction's public live copy. If a viewer can't reach the room, the sheet falls back to Firebase (`live/<id>_board`, which changes once per player, not per bid). Pages in the background pause after 20 seconds.
+The sheet is fed by a small Cloudflare program (`worker.js`): each auction gets a live "room" (a Durable Object) that the control panel sends every change to, and that forwards it to every open sheet. Forwarding is free on Cloudflare, so a big audience costs almost nothing. Pushes need the auction's secret sheet key, checked against `sheetHash` in the auction's public live copy. If a viewer can't reach the room, the sheet falls back to Firebase (`live/<id>_board`, which changes once per player, not per bid). Pages in the background pause after 20 seconds.
 ## Captain bid links
 
 On the auction screen, **Create captain links** gives each team its own secret link (`captain.html#<token>`). A captain opens it on a phone, with no sign-in, and gets a big BID button that glows while bidding is open. The page shows the player on the block, the current bid and who holds it, and further down their squad, spend and purse left.
@@ -72,16 +71,8 @@ The **Public projector links** card (setup and auction screens) gives three view
 
 ## How it's built
 
-- `index.html`, `app.js`: the auctioneer's app (sign-in, auctions, control panel, projector), using Firebase Authentication (email and password) and Cloud Firestore
-- `captain.html`, `captain.js`: the captains' bid page
-- `sheet.html`, `sheet.js`: the live players sheet
-- `shared.js`: Firebase config, themes and helpers used by both (including Drive photo links)
-- `players.js`: reads the uploaded players sheet (.xlsx or .csv)
-- `players-template.xlsx`: the blank players sheet
-- `firestore.rules`: the database rules. Paste them into Firebase console → Firestore → Rules.
-  - `users/{uid}/auctions/*`: only that user.
-  - `live/{liveId}`: the copy of an auction that bid pages read. Readable by anyone holding its unguessable id, never listable, written only by its owner.
-  - `live/{liveId}/bids/*`: created only with a valid captain token for that team; read and removed only by the owner.
-  - `capLinks/{token}`: which auction and team a token belongs to. Readable only with the token.
-
-The Firebase config in `app.js` is public by design. The rules are what protect the data.
+- `index.html`: the home page. `app.html`, `app.js`: sign-in, My auctions, setup, control panel and projector.
+- `captain.html`/`captain.js`, `auctioneer.html`/`auctioneer.js`, `sheet.html`/`sheet.js`: the captains', auctioneer's and live sheet pages.
+- `worker.js`: everything on the server (accounts, Google sign-in check, data with its access rules, live sheet rooms). `cloud-auth.js` and `cloud-db.js` are how pages talk to it.
+- `shared.js`: themes and helpers used by every page (including Drive photo links). `players.js` reads the uploaded players sheet; `players-template.xlsx` is the blank one.
+- `logo.svg`, `favicon.svg`, `apple-touch-icon.png`: the PaddleUp logo and icons. `privacy.html`: the privacy policy.

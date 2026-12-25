@@ -288,7 +288,7 @@ export class Store extends DurableObject {
     return data;
   }
 
-  // The same rules the app had in Firebase (firestore.rules), per kind of document.
+  // Who may read and write each kind of document.
   async canRead(who, path, kind) {
     const s = path.split('/');
     if (s[0] === 'users') {

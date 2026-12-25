@@ -3,18 +3,18 @@
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword, signInWithGoogle, googleClientId
-} from './cloud-auth.js?v=202612251622';
+} from './cloud-auth.js?v=202612251624';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612251622';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251622';
-import { readPlayersFile } from './players.js?v=202612251622';
+} from './cloud-db.js?v=202612251624';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251624';
+import { readPlayersFile } from './players.js?v=202612251624';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 4:22 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 4:24 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -119,7 +119,7 @@ function showErr(err) {
   console.error(err);
   const pm = document.getElementById('poolMsg');
   if (pm && /^(Loaded|Reading)/.test(pm.textContent)) poolMessage('The players list couldn’t be saved: ' + (err && err.code === 'permission-denied' ? 'the database refused it. Check the Firestore rules.' : (err && err.message) || err), 'bad');
-  if (err && err.code === 'permission-denied') tip('The database refused access. In Firebase, open Firestore → Rules, paste the rules from the setup steps and click Publish.');
+  if (err && err.code === 'permission-denied') tip('The server refused that. Sign out and back in, then try again.');
   else tip('Something went wrong: ' + (err && err.message ? err.message : err));
 }
 function authErr(err) {
@@ -269,50 +269,6 @@ async function approvalAction(act, uid) {
   } catch (e) { showErr(e); }
 }
 
-/* ---------- bringing auctions over from the old version (Firebase) ---------- */
-let migMsg = '', migBusy = false;
-const migHidden = () => { try { return localStorage.getItem('migHide:' + user.uid) === '1'; } catch (e) { return false; } };
-function renderMigrate() {
-  show('migCard', !!user && access === 'ok' && listLoaded && !migHidden());
-  setHTML($('migMsg'), migMsg ? esc(migMsg) : '');
-  $('migBtn').disabled = migBusy;
-  if (!$('migEmail').value && user) $('migEmail').value = user.email || '';
-}
-async function bringOver() {
-  const email = $('migEmail').value.trim(), pw = $('migPass').value;
-  if (!email || !pw) { migMsg = 'Enter the email and password you used in the old version.'; return render(); }
-  migBusy = true; migMsg = 'Signing in to the old version…'; render();
-  try {
-    const { readOld } = await import('./migrate.js?v=202612251622');
-    const old = await readOld(email, pw);
-    migMsg = `Found ${old.auctions.length} auction${old.auctions.length === 1 ? '' : 's'}. Copying…`; render();
-    let n = 0, skip = 0;
-    for (const a of old.auctions) {
-      if (auctions.some(x => x.id === a.id)) { skip++; continue; }
-      const st = a.data;
-      await setDoc(auctionRef(a.id), st);
-      if (!st.backup && st.liveId) {
-        // the captains' and auctioneer's links people already have keep working
-        for (const t of st.teams || []) if (st.links && st.links[t.id]) await setDoc(doc(db, 'capLinks', st.links[t.id]), {liveId:st.liveId, team:t.id, owner:user.uid});
-        if (st.auctLink) await setDoc(doc(db, 'capLinks', st.auctLink), {liveId:st.liveId, team:AUCT, owner:user.uid});
-        await setDoc(doc(db, 'live', st.liveId), liveData(st));
-      }
-      if (st.logoId && old.logos[st.logoId]) await setDoc(doc(db, 'live', st.logoId), {v:1, owner:user.uid, kind:'logo', logo:old.logos[st.logoId], updated:Date.now()});
-      n++;
-    }
-    $('migPass').value = '';
-    migMsg = old.auctions.length
-      ? `Done: copied ${n} auction${n === 1 ? '' : 's'}${skip ? `, ${skip} ${skip === 1 ? 'was' : 'were'} already here` : ''}. Captain links from the old version keep working.`
-      : 'That old account has no auctions to copy.';
-  } catch (e) {
-    const c = (e && e.code) || '';
-    migMsg = /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c) ? 'The old version says the email or password is wrong.'
-      : c.includes('too-many-requests') ? 'Too many tries on the old version. Wait a few minutes.'
-      : c.includes('permission-denied') ? 'The old version refused to share the auctions. If you published the approval rules there, confirm that account’s email in the old version first.'
-      : 'Couldn’t copy: ' + ((e && e.message) || e);
-  } finally { migBusy = false; render(); }
-}
-
 /* ---------- saving and syncing ---------- */
 function commit(debounce) {
   if (!S || !aid || !user) return;
@@ -376,7 +332,7 @@ function sheetState(st) {
 
 /* ---------- live sheet on Cloudflare ---------- */
 // Every change is sent to the auction's room (worker.js), which forwards it to every open sheet. A push carries
-// the auction's secret sheet key; the room checks it against sheetHash in the sheet's board copy in Firebase.
+// the auction's secret sheet key; the room checks it against sheetHash in the sheet's board copy.
 const pushQ = {for:null, sent:{}, busy:false, next:null, off:false, tries:0, timer:null};
 function pushSheet(st) {
   if (!st || !st.liveId || !st.sheetKey || pushQ.off || isProj()) return;
@@ -398,7 +354,7 @@ async function flushPush() {
     const r = await fetch(`${location.origin}/api/sheet/${encodeURIComponent(job.sid)}/push`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
     if (r.ok) { for (const k of parts) pushQ.sent[k] = job.parts[k]; pushQ.tries = 0; }
     else if ([404, 405, 501].includes(r.status)) pushQ.off = true; // no room here (a copy of the site without Cloudflare): the sheet uses Firebase
-    else retry = r.status === 403 ? 5000 : 3000; // 403: the room hasn't seen the new key's hash in Firebase yet
+    else retry = r.status === 403 ? 5000 : 3000; // 403: the room hasn't seen the new key's hash yet yet
   } catch (e) { retry = 5000; }
   pushQ.busy = false;
   if (retry && pushQ.tries++ < 30) {
@@ -747,7 +703,6 @@ function render() {
     $('whoami').textContent = 'Signed in as ' + (user.email || '');
     renderList();
     renderApprovals();
-    renderMigrate();
   } else if (S) {
     $('tTitle').textContent = S.name || 'PaddleUp';
     $('tSub').textContent = S.phase === 'setup' ? 'Set up the teams, then start the auction'
@@ -1670,8 +1625,6 @@ $('forgotBtn').addEventListener('click', async () => {
   try { await sendPasswordResetEmail(auth, email); }
   catch (err) { authMsg(authErr(err), err.code !== 'auth/reset-by-organiser'); }
 });
-$('migBtn').addEventListener('click', bringOver);
-$('migHide').addEventListener('click', () => { try { localStorage.setItem('migHide:' + user.uid, '1'); } catch (e) {} render(); });
 $('accBody').addEventListener('click', e => {
   const b = e.target.closest('button[data-acc]'); if (!b) return;
   if (b.dataset.acc === 'send') sendVerifyEmail();
