@@ -1,28 +1,20 @@
-// Cricket player auction — sign-in, per-account auctions (Firebase), control panel and projector screen.
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+// Cricket player auction — sign-in, per-account auctions, control panel and projector screen.
+// Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  sendPasswordResetEmail, signOut, sendEmailVerification
-} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+  sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword
+} from './cloud-auth.js?v=202612250953';
 import {
-  initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250216';
-import { readPlayersFile } from './players.js?v=202612250216';
+  getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
+} from './cloud-db.js?v=202612250953';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250953';
+import { readPlayersFile } from './players.js?v=202612250953';
 
-const fbApp = initializeApp(firebaseConfig);
-const auth = getAuth(fbApp);
-let db;
-try {
-  // Keeps a copy on this device so the auction keeps working through short Wi-Fi drops.
-  db = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
-} catch (e) {
-  db = getFirestore(fbApp);
-}
+const auth = getAuth();
+const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 2:16 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 9:53 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -131,15 +123,16 @@ function authErr(err) {
   if (c.includes('missing-password')) return 'Enter a password.';
   if (c.includes('too-many-requests')) return 'Too many attempts. Wait a few minutes and try again.';
   if (c.includes('network-request-failed')) return 'No internet connection. Check it and try again.';
-  if (c.includes('operation-not-allowed')) return 'Email/Password sign-in is not switched on in Firebase yet.';
+  if (c.includes('setup-code-required')) return 'This is the organiser’s email: enter the setup code too.';
+  if (c.includes('setup-code-wrong')) return 'That setup code isn’t right.';
+  if (c.includes('reset-by-organiser')) return 'Ask the organiser to give you a new password.';
   return (err && err.message) || 'Could not sign in.';
 }
 
 /* ---------- who may use the app ---------- */
-// 1. Every account must confirm its email (Firebase emails a link), so nobody can sign up with someone else's.
-// 2. Then the organiser (ADMIN_EMAIL) approves it. Until then it can't create or open auctions.
-// The Firebase rules (firestore.rules) enforce both; these screens explain the wait and give the organiser
-// the approve / decline buttons. Until those rules are published, step 2 is skipped (nothing to wait for).
+// Every new account waits until the organiser (ADMIN_EMAIL) approves it; until then it can't create or open
+// auctions. The server (worker.js) enforces this; these screens explain the wait and give the organiser the
+// approve / decline buttons. (Email checks come later: for now accounts count as confirmed.)
 const ADMIN_EMAIL = 'gayarivishal@gmail.com';
 const isAdmin = () => !!user && (user.email || '').toLowerCase() === ADMIN_EMAIL;
 let access = null;         // null while checking, then 'verify' (email not confirmed), 'waiting', 'declined' or 'ok'
@@ -219,7 +212,7 @@ function renderAccess() {
 }
 
 // The organiser's list of accounts: waiting, declined and approved.
-let apStops = [], apReq = [], apOk = [], apErr = '', apArmed = null, apArmedTimer;
+let apStops = [], apReq = [], apOk = [], apErr = '', apArmed = null, apArmedTimer, apMsg = '';
 function stopApprovals() { apStops.forEach(f => f()); apStops = []; apReq = []; apOk = []; apErr = ''; }
 function watchApprovals() {
   stopApprovals();
@@ -237,11 +230,11 @@ function renderApprovals() {
   apReq.filter(x => okSet.has(x.uid)).forEach(x => deleteDoc(doc(db, 'requests', x.uid)).catch(() => {}));
   const waiting = open.filter(x => x.status !== 'declined'), declined = open.filter(x => x.status === 'declined');
   const h = apErr === 'rules'
-    ? '<p class="note">To switch approvals on, paste the new rules into Firebase (Firestore → Rules → Publish). Until then, new accounts only need to confirm their email.</p>'
+    ? '<p class="note">Couldn’t load the accounts list. Reload the page to try again.</p>'
     : `<h3 class="aph">Waiting (${waiting.length})</h3>${waiting.map(x => row(x, `<button type="button" class="pri" data-ap="ok" data-uid="${esc(x.uid)}">Approve</button><button type="button" data-ap="no" data-uid="${esc(x.uid)}">Decline</button>`, `Asked ${esc(when2(x.at))}`)).join('') || '<p class="note">Nobody is waiting.</p>'}
        ${declined.length ? `<h3 class="aph">Declined (${declined.length})</h3>${declined.map(x => row(x, `<button type="button" data-ap="ok" data-uid="${esc(x.uid)}">Approve</button>`, `Asked ${esc(when2(x.at))}`)).join('')}` : ''}
-       <h3 class="aph">Approved (${apOk.length})</h3>${apOk.map(x => row(x, `<button type="button" class="danger${apArmed === x.uid ? ' arm' : ''}" data-ap="rm" data-uid="${esc(x.uid)}">${apArmed === x.uid ? 'Tap again to remove' : 'Remove access'}</button>`, `Approved ${esc(when2(x.at))}`)).join('') || '<p class="note">No approved accounts yet.</p>'}`;
-  setHTML($('apBody'), h);
+       <h3 class="aph">Approved (${apOk.length})</h3>${apOk.map(x => row(x, `<button type="button" data-ap="pw" data-uid="${esc(x.uid)}">New password</button><button type="button" class="danger${apArmed === x.uid ? ' arm' : ''}" data-ap="rm" data-uid="${esc(x.uid)}">${apArmed === x.uid ? 'Tap again to remove' : 'Remove access'}</button>`, `Approved ${esc(when2(x.at))}`)).join('') || '<p class="note">No approved accounts yet.</p>'}`;
+  setHTML($('apBody'), (apMsg ? `<p class="msg" style="margin:8px 0">${apMsg}</p>` : '') + h);
 }
 async function approvalAction(act, uid) {
   try {
@@ -255,8 +248,57 @@ async function approvalAction(act, uid) {
       await setDoc(doc(db, 'requests', uid), {email:r.email || '', at:r.at || serverTimestamp(), status:'declined'});
     } else if (act === 'rm') {
       await deleteDoc(doc(db, 'approved', uid));
+    } else if (act === 'pw') {
+      // no emails yet: the organiser gives a forgotten password a temporary replacement
+      const r = await adminResetPassword(uid);
+      apMsg = `New password for <b>${esc(r.email)}</b>: <code style="font-size:18px;user-select:all">${esc(r.password)}</code>. Send it to them; they can sign in with it straight away.`;
+      render();
     }
   } catch (e) { showErr(e); }
+}
+
+/* ---------- bringing auctions over from the old version (Firebase) ---------- */
+let migMsg = '', migBusy = false;
+const migHidden = () => { try { return localStorage.getItem('migHide:' + user.uid) === '1'; } catch (e) { return false; } };
+function renderMigrate() {
+  show('migCard', !!user && access === 'ok' && listLoaded && !migHidden());
+  setHTML($('migMsg'), migMsg ? esc(migMsg) : '');
+  $('migBtn').disabled = migBusy;
+  if (!$('migEmail').value && user) $('migEmail').value = user.email || '';
+}
+async function bringOver() {
+  const email = $('migEmail').value.trim(), pw = $('migPass').value;
+  if (!email || !pw) { migMsg = 'Enter the email and password you used in the old version.'; return render(); }
+  migBusy = true; migMsg = 'Signing in to the old version…'; render();
+  try {
+    const { readOld } = await import('./migrate.js?v=202612250953');
+    const old = await readOld(email, pw);
+    migMsg = `Found ${old.auctions.length} auction${old.auctions.length === 1 ? '' : 's'}. Copying…`; render();
+    let n = 0, skip = 0;
+    for (const a of old.auctions) {
+      if (auctions.some(x => x.id === a.id)) { skip++; continue; }
+      const st = a.data;
+      await setDoc(auctionRef(a.id), st);
+      if (!st.backup && st.liveId) {
+        // the captains' and auctioneer's links people already have keep working
+        for (const t of st.teams || []) if (st.links && st.links[t.id]) await setDoc(doc(db, 'capLinks', st.links[t.id]), {liveId:st.liveId, team:t.id, owner:user.uid});
+        if (st.auctLink) await setDoc(doc(db, 'capLinks', st.auctLink), {liveId:st.liveId, team:AUCT, owner:user.uid});
+        await setDoc(doc(db, 'live', st.liveId), liveData(st));
+      }
+      if (st.logoId && old.logos[st.logoId]) await setDoc(doc(db, 'live', st.logoId), {v:1, owner:user.uid, kind:'logo', logo:old.logos[st.logoId], updated:Date.now()});
+      n++;
+    }
+    $('migPass').value = '';
+    migMsg = old.auctions.length
+      ? `Done: copied ${n} auction${n === 1 ? '' : 's'}${skip ? `, ${skip} ${skip === 1 ? 'was' : 'were'} already here` : ''}. Captain links from the old version keep working.`
+      : 'That old account has no auctions to copy.';
+  } catch (e) {
+    const c = (e && e.code) || '';
+    migMsg = /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c) ? 'The old version says the email or password is wrong.'
+      : c.includes('too-many-requests') ? 'Too many tries on the old version. Wait a few minutes.'
+      : c.includes('permission-denied') ? 'The old version refused to share the auctions. If you published the approval rules there, confirm that account’s email in the old version first.'
+      : 'Couldn’t copy: ' + ((e && e.message) || e);
+  } finally { migBusy = false; render(); }
 }
 
 /* ---------- saving and syncing ---------- */
@@ -458,9 +500,7 @@ function syncBidListener() {
     added.forEach(handleBid);
   }, err => {
     console.error(err);
-    logBid(null, 0, err.code === 'permission-denied'
-      ? 'Can’t receive bids: the database rules need updating (Firestore → Rules → paste → Publish).'
-      : 'Can’t receive bids: ' + (err.message || err));
+    logBid(null, 0, 'Can’t receive bids: ' + (err.message || err));
     render();
   });
 }
@@ -598,6 +638,7 @@ function render() {
     $('tSub').textContent = 'Signed in as ' + (user.email || '');
     renderList();
     renderApprovals();
+    renderMigrate();
   } else if (S) {
     $('tTitle').textContent = S.name || 'Cricket player auction';
     $('tSub').textContent = S.phase === 'setup' ? 'Set up the teams, then start the auction'
@@ -1417,6 +1458,11 @@ function setMode(m) {
 function authMsg(text, bad) {
   const m = $('authMsg'); m.textContent = text; m.classList.toggle('hide', !text); m.classList.toggle('bad', !!bad);
 }
+// the organiser's account can only be created with the setup code
+const codeRowSync = () => show('codeRow', mode === 'up' && $('aEmail').value.trim().toLowerCase() === ADMIN_EMAIL);
+$('aEmail').addEventListener('input', codeRowSync);
+$('modeUp').addEventListener('click', () => setTimeout(codeRowSync));
+$('modeIn').addEventListener('click', () => setTimeout(codeRowSync));
 $('modeIn').addEventListener('click', () => setMode('in'));
 $('modeUp').addEventListener('click', () => setMode('up'));
 $('authForm').addEventListener('submit', async e => {
@@ -1425,7 +1471,7 @@ $('authForm').addEventListener('submit', async e => {
   authMsg(''); btn.disabled = true;
   try {
     if (mode === 'in') await signInWithEmailAndPassword(auth, email, pw);
-    else { await createUserWithEmailAndPassword(auth, email, pw); sendVerifyEmail(); } // a new account confirms its email first
+    else await createUserWithEmailAndPassword(auth, email, pw, email.toLowerCase() === ADMIN_EMAIL ? {setupCode:$('aCode').value.trim()} : undefined);
     $('aPass').value = '';
   } catch (err) { authMsg(authErr(err), true); }
   finally { btn.disabled = false; }
@@ -1433,9 +1479,11 @@ $('authForm').addEventListener('submit', async e => {
 $('forgotBtn').addEventListener('click', async () => {
   const email = $('aEmail').value.trim();
   if (!email) { authMsg('Type your email above first, then tap “Forgot password?”.', true); $('aEmail').focus(); return; }
-  try { await sendPasswordResetEmail(auth, email); authMsg(`If an account exists for ${email}, a password reset email is on its way. Check the spam folder too.`); }
-  catch (err) { authMsg(authErr(err), true); }
+  try { await sendPasswordResetEmail(auth, email); }
+  catch (err) { authMsg(authErr(err), err.code !== 'auth/reset-by-organiser'); }
 });
+$('migBtn').addEventListener('click', bringOver);
+$('migHide').addEventListener('click', () => { try { localStorage.setItem('migHide:' + user.uid, '1'); } catch (e) {} render(); });
 $('accBody').addEventListener('click', e => {
   const b = e.target.closest('button[data-acc]'); if (!b) return;
   if (b.dataset.acc === 'send') sendVerifyEmail();

@@ -8,6 +8,13 @@ Live site: https://cricket.tournamentauction.workers.dev/ (Cloudflare Workers, d
 - **Control panel:** put a player on the block, tap a team to raise the bid, mark them SOLD or Unsold, and undo a bid or a sale if needed.
 - **Projector screen:** a full-screen view of the current player, the current bid, the leading team, the last 10 bids as team-coloured plates, the SOLD or UNSOLD result on the player's card, and every team's remaining purse. It updates live, on the same computer or on a different one signed in to the same account.
 
+## Where things run (all on Cloudflare)
+
+- **Website files**: served by Cloudflare Workers from this repo (`wrangler.jsonc`, `.assetsignore`); every push to `main` deploys.
+- **Accounts, data and live updates**: `worker.js`. Accounts (email + scrambled password, 90-day sessions) are in the `Accounts` Durable Object. The app's data keeps the shape it had in Firebase and lives in `Store` Durable Objects, one per channel (a person's auctions, an auction's public copies and bids, links, approvals), with the same access rules. Pages talk to it through `cloud-auth.js` and `cloud-db.js` over live connections.
+- **Approvals**: every new account waits for the organiser (gayarivishal@gmail.com). That account can only be created with the one-time setup code (its hash is in `wrangler.jsonc`). There are no emails yet: a forgotten password gets a temporary one from the organiser's "New accounts" card.
+- **Old version**: auctions made in the Firebase version can be copied in once from My auctions ("Bring over your old auctions", `migrate.js`); old captain links keep working. `firestore.rules` are the old version's rules, still used for that copy.
+
 ## Players list
 
 Download the blank sheet (`players-template.xlsx`, also linked from the app), fill in one player per row: **Name**, **Details** (shown as a second line), **Unavailability**, and **Photo (Google Drive link)**, then upload it with **Upload players sheet** (`.xlsx` or `.csv`). The sheet's **S.No** column gives each player a serial number (a sheet without it is numbered in row order). **Random player** puts a random player who hasn't been up yet on the block, from the serial-number range set under **Pick at random from serial no.** (or the whole list); when everyone in the range has been up, the panel says so. **Random unsold player** brings back a random unsold player at any time, whatever the range. **Bring by serial no.** brings up a specific player, and any player can also be brought up from the list. Re-uploading an edited sheet keeps who has been sold or unsold.

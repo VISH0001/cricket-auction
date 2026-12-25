@@ -1,6 +1,6 @@
 // Cloudflare Workers settings. The Worker in the Cloudflare dashboard must have the same name.
-// Files in this folder are the website (served free, straight from Cloudflare). worker.js runs only for /api/...
-// and gives each auction a live room for the players sheet (SheetRoom, a Durable Object).
+// Files in this folder are the website (served free, straight from Cloudflare). worker.js runs only for /api/...:
+// accounts (Accounts), the app's database (Store, one per channel) and the live sheet rooms (SheetRoom).
 {
   "name": "cricket",
   "main": "worker.js",
@@ -10,14 +10,20 @@
     "binding": "ASSETS"
   },
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "SheetRoom" }]
+    "bindings": [
+      { "name": "ROOMS", "class_name": "SheetRoom" },
+      { "name": "STORE", "class_name": "Store" },
+      { "name": "ACCOUNTS", "class_name": "Accounts" }
+    ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["SheetRoom"] }
+    { "tag": "v1", "new_sqlite_classes": ["SheetRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["Store", "Accounts"] }
   ],
   "vars": {
-    // where the room checks a push's key (the auction's public live copy); public settings, as in shared.js
-    "FIRESTORE_BASE": "https://firestore.googleapis.com/v1/projects/cricket-auction-a6eda/databases/(default)/documents",
-    "FIREBASE_API_KEY": "AIzaSyAsz95y4C_02nJfWThjtnMjku7d9wJ_sCA"
+    // the organiser, who approves accounts; their account can only be created with the setup code,
+    // whose SHA-256 hash is here (the code itself isn't stored anywhere public)
+    "ADMIN_EMAIL": "gayarivishal@gmail.com",
+    "ADMIN_CODE_HASH": "228bbebfb9f6979a17c642a621e56836169237dbc6026a16b90ffa6fdbbea36f"
   }
 }

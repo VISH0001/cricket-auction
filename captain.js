@@ -1,11 +1,8 @@
 // Captain's bid page: opened from a team's secret link (captain.html#<token>). No sign-in needed.
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import {
-  getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp
-} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { firebaseConfig, themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250216';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612250953';
+import { themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250953';
 
-const db = getFirestore(initializeApp(firebaseConfig));
+const db = getFirestore();
 const $ = id => document.getElementById(id);
 const token = decodeURIComponent(location.hash.slice(1)).trim();
 

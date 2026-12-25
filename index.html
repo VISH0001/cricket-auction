@@ -98,6 +98,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <form id="authForm">
     <div><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" required></div>
     <div><label for="aPass">Password</label><input id="aPass" type="password" autocomplete="current-password" minlength="6" required></div>
+    <div id="codeRow" class="hide"><label for="aCode">Setup code (organiser only)</label><input id="aCode" type="text" autocomplete="off" spellcheck="false"></div>
     <p class="msg hide" id="authMsg" role="status"></p>
     <button class="go" id="authBtn" type="submit">Sign in</button>
   </form>
@@ -143,9 +144,19 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>My auctions</h2>
   <div class="alist" id="aList"></div>
 </div>
+<div class="card hide" id="migCard">
+  <h2>Bring over your old auctions</h2>
+  <p class="note" style="margin:-4px 0 12px">The app moved to a new home. If you made auctions in the old version, sign in with the email and password you used there, and they’re copied into this account, saved copies and logos included. Captain links people already have keep working.</p>
+  <div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div><label for="migEmail">Old email</label><input id="migEmail" type="email" autocomplete="off"></div>
+    <div><label for="migPass">Old password</label><input id="migPass" type="password" autocomplete="off"></div>
+  </div>
+  <div class="dec" style="margin-top:12px"><button type="button" class="go" id="migBtn">Bring them over</button><button type="button" id="migHide">Hide this</button></div>
+  <p class="msg" id="migMsg" role="status" style="margin-top:10px"></p>
+</div>
 <div class="card hide" id="approvalCard">
   <h2>New accounts</h2>
-  <p class="note" style="margin:-4px 0 6px">Only you see this. People who create an account confirm their email, then wait here until you approve them.</p>
+  <p class="note" style="margin:-4px 0 6px">Only you see this. People who create an account wait here until you approve them. “New password” gives someone who forgot theirs a temporary one.</p>
   <div class="alist" id="apBody"></div>
 </div>
 <div class="card hide" id="backupCard">
@@ -221,7 +232,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612250216" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612250953" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -586,6 +597,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612250216"></script>
+<script type="module" src="app.js?v=202612250953"></script>
 </body>
 </html>
