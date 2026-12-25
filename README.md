@@ -3,7 +3,7 @@
 A web app for running cricket player auctions with a projector.
 Live site: https://bidstumps.in/ (Cloudflare Workers, deployed from this repo on every push; settings in wrangler.jsonc and .assetsignore)
 
-- **Accounts:** anyone can create an account with an email and password. Each account has its own auctions, and nobody else can see them.
+- **Accounts:** sign in with Google or with a 6-digit code emailed to you; no passwords, and a new email simply gets an account. Each account has its own auctions, and nobody else can see them (except the organiser, in the organiser view).
 - **Setup:** tournament name, number of teams (locked once the auction starts), team names, colours and logos, purse per team, bid increment. Everything else (players list, squad rules, theme, projector and sheet links) is on the control panel.
 - **Control panel:** put a player on the block, tap a team to raise the bid, mark them SOLD or Unsold, and undo a bid or a sale if needed.
 - **Projector screen:** a full-screen view of the current player, the current bid, the leading team, the last 10 bids as team-coloured plates, the SOLD or UNSOLD result on the player's card, and every team's remaining purse. It updates live, on the same computer or on a different one signed in to the same account.
@@ -18,8 +18,8 @@ Live site: https://bidstumps.in/ (Cloudflare Workers, deployed from this repo on
 ## Where things run (all on Cloudflare)
 
 - **Website files**: served by Cloudflare Workers from this repo (`wrangler.jsonc`, `.assetsignore`); every push to `main` deploys.
-- **Accounts, data and live updates**: `worker.js`. Accounts (email + scrambled password, 90-day sessions) are in the `Accounts` Durable Object. The app's data lives in `Store` Durable Objects, one per channel (a person's auctions, an auction's public copies and bids, links, approvals), with the same access rules. Pages talk to it through `cloud-auth.js` and `cloud-db.js` over live connections.
-- **Approvals**: with `OPEN_SIGNUP` "false", every new account waits for the organiser (the `ORGANISER_EMAIL` secret). That account can only be created with the one-time setup code (its hash is in `wrangler.jsonc`). There are no emails yet: a forgotten password gets a temporary one from the organiser's "New accounts" card.
+- **Accounts, data and live updates**: `worker.js`. Accounts (email, Google ID, sign-in codes, 90-day sessions) are in the `Accounts` Durable Object. The app's data lives in `Store` Durable Objects, one per channel (a person's auctions, an auction's public copies and bids, links, approvals), with the same access rules. Pages talk to it through `cloud-auth.js` and `cloud-db.js` over live connections.
+- **Approvals**: with `OPEN_SIGNUP` "false", every new account waits for the organiser (the `ORGANISER_EMAIL` secret) to approve it.
 
 ## Players list
 
@@ -39,11 +39,20 @@ On the auction screen, **Create captain links** gives each team its own secret l
 
 Bids are checked and applied by the auctioneer's open control panel: the bid must be for the player still on the block, at the next amount, by a team that can afford it, and outside the team's **bid cooldown** (set on the control panel, to one decimal place). If two captains bid the same amount at the same moment, the first to arrive wins and the other is told. **Replace all links** makes the old links stop working.
 
-## Accounts: Google or email and password, and approval
+## Accounts: Google or an emailed code, and the organiser view
 
-The organiser (admin) is the account whose email is the `ORGANISER_EMAIL` secret, set in the Cloudflare dashboard (Worker → Settings → Variables and Secrets) so it isn't in the public code; the server tells the app which account that is, so the email isn't in any page. Anyone can sign up and create auctions straight away (`OPEN_SIGNUP` "true" in `wrangler.jsonc`); the organiser has a "Reset a password" box under My auctions for people who forget theirs. With `OPEN_SIGNUP` "false", new accounts wait for the organiser on a "New accounts" card (Approve, Decline, Remove access, New password).
+There are no passwords. People sign in with **Continue with Google** or by typing their email, getting a 6-digit code by email and typing it in. A new email simply gets an account; an email that already has one (from Google, a code, or a password from before codes) opens that same account.
 
-People sign in with **Continue with Google** or with an email and password. With Google, the page gets an ID token from Google and `worker.js` checks it (Google's signature, made for this site's client ID, not expired, email verified) before opening the account, so nobody can use someone else's email. The organiser's email needs no setup code when signing in with Google. A Google sign-in with an email that already has a password account opens that same account (the password keeps working). Someone who forgets a password asks the organiser, whose "New password" button gives a temporary one. The Google button shows only once `GOOGLE_CLIENT_ID` in `wrangler.jsonc` is set to the site's OAuth client ID from Google Cloud (Google Auth Platform → Clients → Web application, with `https://bidstumps.in` as an authorised JavaScript origin).
+- **Codes** are sent through [Resend](https://resend.com) from `EMAIL_FROM` (`no-reply@bidstumps.in`), with the API key in the `RESEND_API_KEY` secret (Cloudflare dashboard → Worker → Settings → Variables and Secrets). The domain is verified in Resend (its DNS records are in Cloudflare). Resend's free plan sends up to 100 emails a day; sign-ins last 90 days per device, so a code is needed only on a new device.
+- A code works for 10 minutes and allows 5 tries. A new code can be asked for 3 minutes after the last one (the sign-in screen counts down), at most 5 an hour per email and 20 an hour per network address, so the form can't be used to flood an inbox.
+- **Google**: the page gets an ID token from Google and `worker.js` checks it (Google's signature, made for this site's client ID, not expired, email verified). The button shows once `GOOGLE_CLIENT_ID` in `wrangler.jsonc` is set (Google Auth Platform → Clients → Web application, with `https://bidstumps.in` as an authorised JavaScript origin).
+- **Testing locally**: `wrangler dev --var DEV_SHOW_CODE:true` shows the code on screen instead of emailing it (only when there's no Resend key); `--var CODE_RESEND_WAIT:2` shortens the wait between codes.
+
+The organiser is the account whose email is the `ORGANISER_EMAIL` secret (kept out of the public code; the server tells the app which account it is). Anyone can sign in and create auctions straight away (`OPEN_SIGNUP` "true"); with "false", new accounts wait on a "New accounts" card for approval.
+
+**Organiser view** (My auctions → Open organiser view, or `app?admin`): every account (joined, last sign-in and how, number of auctions, last active), each account's auctions, and each auction's full details: settings, squad rules, teams with spending and purse left, sold and unsold players, and the players list. Looking is read-only and invisible to the owner: it reads copies over `/api/admin/…`, which answers only the organiser's session, and never opens the auction's live connection. **Edit details** makes the tournament settings, team names and colours, and players' names, roles, base prices and details editable; nothing is saved until **Save changes** shows the list of changes and the organiser confirms. The server refuses the save if the auction changed in the meantime (for example, they're running it), so an edit never overwrites their work. An open control panel picks up a saved edit straight away.
+
+Nobody else can see or change another account's auctions: the database only lets each account read and write its own (`users/<uid>/…`), and the organiser API checks the organiser's session on every request.
 
 The live sheet link can be replaced ("New link"): the old link stops working, and captains' and the auctioneer's pages link to the new one.
 

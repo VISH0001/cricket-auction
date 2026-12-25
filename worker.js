@@ -1,8 +1,9 @@
 // Cloudflare Worker for the site: everything that isn't a plain file.
 //
 // Files (pages, scripts) are served by Cloudflare directly. This code runs for /api/... only:
-//   /api/auth/...           accounts: sign up, sign in, sign out, who am I, organiser resets a password,
-//                           sign in with Google (the Google ID token is checked here), the Google client ID
+//   /api/auth/...           accounts: sign in with an emailed code (no passwords; a new email gets an account),
+//                           sign in with Google (the Google ID token is checked here), sign out, who am I
+//   /api/admin/...          the organiser only: every account, and any account's auctions (view, and edit with care)
 //   /api/db/<channel>       the app's database, over one live connection (WebSocket) per channel
 //   /api/sheet/<id>/ws|push the live players sheet's room (updates to viewers are free)
 //
@@ -11,14 +12,14 @@
 // Documents are grouped into channels, each a Durable Object (Store):
 //   u:<uid>   a person's auctions                       l:<id>  an auction's public copies and its bids
 //   c         captain / auctioneer links                a       accounts waiting for approval, approved
-// Accounts (emails, scrambled passwords, sessions) live in one Durable Object (Accounts).
+// Accounts (emails, sign-in codes, sessions) live in one Durable Object (Accounts).
 import { DurableObject } from 'cloudflare:workers';
 
 const ID_OK = /^[A-Za-z0-9_-]{6,80}$/;
 const SEG_OK = /^[A-Za-z0-9_.@-]{1,128}$/;
 const TS = '__sv_ts__';                      // what the browser sends for "the server's time now"
 const SESSION_DAYS = 90;
-const PBKDF2_ITER = 100000;
+const CODE_MINUTES = 10, CODE_TRIES = 5, RESEND_WAIT = 180, CODES_PER_HOUR = 5, IP_CODES_PER_HOUR = 20;
 
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), {status, headers:Object.assign({'Content-Type':'application/json', 'Cache-Control':'no-store'}, extra)});
 const err = (code, status = 400) => json({error:code}, status);
@@ -121,13 +122,57 @@ export default {
       if (!who) return err('auth/google-failed', 401);
       return accounts(env).fetch('https://do/internal/google', {method:'POST', body:JSON.stringify(who)});
     }
-    m = p.match(/^\/api\/auth\/(signup|signin|signout|me|reset)$/);
+    if (p === '/api/auth/signin' || p === '/api/auth/signup' || p === '/api/auth/reset') return err('auth/use-code', 410); // passwords are gone
+    m = p.match(/^\/api\/auth\/(signout|me|code\/send|code\/verify)$/);
     if (m) {
+      if (m[1].startsWith('code/') && request.method !== 'POST') return err('not-found', 404);
+      let body = request.method === 'POST' ? await request.text() : undefined;
+      if (m[1] === 'code/send') { // the sender's address, for the per-address limit on codes
+        let b = {};
+        try { b = JSON.parse(body || '{}'); } catch (e) {}
+        b.ip = request.headers.get('CF-Connecting-IP') || '';
+        body = JSON.stringify(b);
+      }
       return accounts(env).fetch(new Request('https://do/auth/' + m[1], {
         method:request.method === 'POST' ? 'POST' : 'GET',
         headers:{'Content-Type':'application/json', 'Authorization':request.headers.get('Authorization') || ''},
-        body:request.method === 'POST' ? await request.text() : undefined
+        body
       }));
+    }
+
+    // the organiser's view: every account and any account's auctions. Looking changes nothing and tells nobody;
+    // an edit is saved only when the organiser confirms it, and only if the auction hasn't changed meanwhile.
+    m = p.match(/^\/api\/admin\/(users|auctions|auction)$/);
+    if (m) {
+      const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+      const r = token ? await accounts(env).fetch('https://do/internal/session', {method:'POST', body:JSON.stringify({token})}) : null;
+      const me = r && r.ok ? await r.json() : null;
+      if (!me || !me.admin) return err('not-allowed', 403);
+      if (m[1] === 'users' && request.method === 'GET') {
+        const users = await (await accounts(env).fetch('https://do/internal/users')).json();
+        await Promise.all(users.map(async u => {
+          try {
+            const list = await (await store(env, 'u:' + u.uid).fetch('https://do/internal/summary', {method:'POST', body:JSON.stringify({prefix:'users/' + u.uid + '/auctions/'})})).json();
+            u.auctions = list.filter(a => !a.backup).length;
+            u.active = Math.max(0, ...list.map(a => a.updated || 0));
+          } catch (e) { u.auctions = null; }
+        }));
+        return json({users});
+      }
+      const uid = url.searchParams.get('uid') || '';
+      if (m[1] === 'auctions' && request.method === 'GET') {
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(uid)) return err('bad-uid');
+        const list = await (await store(env, 'u:' + uid).fetch('https://do/internal/list', {method:'POST', body:JSON.stringify({prefix:'users/' + uid + '/auctions/'})})).json();
+        return json({auctions:list.map(x => Object.assign({id:x.path.split('/').pop()}, x.data))});
+      }
+      if (m[1] === 'auction' && request.method === 'POST') {
+        let b = {};
+        try { b = await request.json(); } catch (e) {}
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(b.uid || '')) || !SEG_OK.test(String(b.id || '')) || !b.data || typeof b.data !== 'object' || Array.isArray(b.data)) return err('bad-request');
+        if (JSON.stringify(b.data).length > 900000) return err('too-big');
+        return store(env, 'u:' + b.uid).fetch('https://do/internal/put', {method:'POST', body:JSON.stringify({path:'users/' + b.uid + '/auctions/' + b.id, data:b.data, baseRev:b.baseRev})});
+      }
+      return err('not-found', 404);
     }
 
     // database channels
@@ -192,6 +237,28 @@ export class Store extends DurableObject {
       const {path} = await request.json();
       const v = await this.ctx.storage.get(path);
       return json({exists:v !== undefined, data:v === undefined ? null : JSON.parse(v)});
+    }
+    // the organiser's view (worker.js checks it's the organiser before calling these)
+    if (url.pathname === '/internal/list' || url.pathname === '/internal/summary') {
+      const {prefix} = await request.json();
+      const out = [];
+      for (const [k, v] of await this.ctx.storage.list({prefix})) {
+        if (parentOf(k) + '/' !== prefix) continue;
+        const d = JSON.parse(v);
+        out.push(url.pathname === '/internal/list' ? {path:k, data:d}
+          : {id:idOf(k), name:d.name || '', phase:d.phase || '', updated:d.updated || 0, backup:!!d.backup, teams:(d.teams || []).length, sold:(d.sold || []).length});
+      }
+      return json(out);
+    }
+    if (url.pathname === '/internal/put') {
+      const {path, data, baseRev} = await request.json();
+      const before = await this.ctx.storage.get(path);
+      if (before === undefined) return err('not-found', 404);
+      const old = JSON.parse(before);
+      if ((old.rev || 0) !== (baseRev || 0)) return json({error:'changed', rev:old.rev || 0}, 409); // they changed it meanwhile
+      await this.ctx.storage.put(path, JSON.stringify(data));
+      this.broadcast(null, path, true, data, true); // an open control panel takes the new copy (it has a higher rev)
+      return json({ok:true});
     }
     return new Response('Not found', {status:404});
   }
@@ -362,27 +429,43 @@ export class Store extends DurableObject {
 }
 
 /* ============================== accounts ============================== */
-// Each account: email, a scrambled password (PBKDF2-SHA256 with its own salt), sessions that last 90 days.
-// The organiser's email (ORGANISER_EMAIL secret) can only be signed up with the setup code (its hash: ADMIN_CODE_HASH),
-// since there's no email check yet. Wrong passwords: after 8 tries an email is paused for 15 minutes.
+// No passwords. Signing in proves you own the email: either Google says so, or you type the 6-digit code we
+// emailed you (sent through Resend from EMAIL_FROM, key in the RESEND_API_KEY secret). A new email simply gets
+// an account; an email that already has one (made with a password before, or with Google) opens that account.
+// Codes: valid 10 minutes, 5 tries, a new one at most every 3 minutes and 5 an hour per email (20 an hour per
+// network address), so the form can't be used to flood anyone's inbox. Sessions last 90 days on each device.
+// For local testing only, DEV_SHOW_CODE = "true" (with no Resend key) hands the code back instead of emailing it.
 
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-async function hashPassword(password, salt, iter = PBKDF2_ITER) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:new TextEncoder().encode(salt), iterations:iter}, key, 256);
-  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
 function sameText(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
+function sixDigits() {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return String(a[0] % 1000000).padStart(6, '0');
+}
+function codeEmail(code) {
+  const text = `Your BidStumps sign-in code is ${code}\n\nIt works for 10 minutes. If you didn't ask for it, you can ignore this email: nobody can sign in without the code.\n\nBidStumps · bidstumps.in`;
+  const html = `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#14171f">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:28px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#ffffff;border-radius:14px;overflow:hidden">
+<tr><td style="background:#163d8f;padding:18px 24px;color:#f7f4ea;font-size:22px;font-weight:bold">BidStumps</td></tr>
+<tr><td style="padding:26px 24px 8px;font-size:16px;line-height:1.5">Your sign-in code is</td></tr>
+<tr><td style="padding:0 24px 8px"><div style="font-size:38px;font-weight:bold;letter-spacing:8px;color:#0a1c45">${code}</div></td></tr>
+<tr><td style="padding:8px 24px 26px;font-size:14px;line-height:1.5;color:#5b6170">It works for 10 minutes. If you didn't ask for it, you can ignore this email: nobody can sign in without the code.</td></tr>
+</table><p style="font-size:12px;color:#8a909c;margin:14px 0 0">BidStumps · bidstumps.in</p></td></tr></table></body></html>`;
+  return {text, html};
+}
 
 export class Accounts extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
   // ORGANISER_EMAIL is a secret set in the Cloudflare dashboard (kept out of the public code); ADMIN_EMAIL is the old plain setting
   adminEmail() { return String(this.env.ORGANISER_EMAIL || this.env.ADMIN_EMAIL || '').trim().toLowerCase(); }
+  userJson(u) { return {uid:u.uid, email:u.email, admin:u.email === this.adminEmail()}; }
 
   async fetch(request) {
     const route = new URL(request.url).pathname;
@@ -390,26 +473,29 @@ export class Accounts extends DurableObject {
     if (request.method === 'POST') { try { body = await request.json(); } catch (e) {} }
     const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     try {
-      if (route === '/auth/signup') return await this.signup(body);
-      if (route === '/auth/signin') return await this.signin(body);
+      if (route === '/auth/code/send') return await this.sendCode(body);
+      if (route === '/auth/code/verify') return await this.verifyCode(body);
       if (route === '/auth/signout') { if (token) await this.ctx.storage.delete('s:' + token); return json({ok:true}); }
       if (route === '/auth/me') {
         const u = await this.session(token);
-        return u ? json({user:{uid:u.uid, email:u.email, admin:u.email === this.adminEmail()}}) : err('auth/no-session', 401);
+        return u ? json({user:this.userJson(u)}) : err('auth/no-session', 401);
       }
-      if (route === '/auth/reset') return await this.reset(token, body);
       if (route === '/internal/google') return await this.google(body);
       if (route === '/internal/session') {
         const u = await this.session(body.token);
-        return u ? json({uid:u.uid, email:u.email, admin:u.email === this.adminEmail()}) : err('auth/no-session', 401);
+        return u ? json(this.userJson(u)) : err('auth/no-session', 401);
       }
+      if (route === '/internal/users') return await this.users();
     } catch (e) { return err('auth/internal', 500); }
     return err('not-found', 404);
   }
 
-  async newSession(uid) {
+  // A new session; the account remembers when and how it last signed in (for the organiser's view).
+  async newSession(u, via) {
     const token = rand(32);
-    await this.ctx.storage.put('s:' + token, {uid, exp:Date.now() + SESSION_DAYS * 86400000});
+    await this.ctx.storage.put('s:' + token, {uid:u.uid, exp:Date.now() + SESSION_DAYS * 86400000});
+    u.last = Date.now(); u.via = via; u.signins = (u.signins || 0) + 1;
+    await this.ctx.storage.put('u:' + u.uid, u);
     return token;
   }
   async session(token) {
@@ -419,81 +505,95 @@ export class Accounts extends DurableObject {
     if (s.exp < Date.now()) { await this.ctx.storage.delete('s:' + token); return null; }
     return (await this.ctx.storage.get('u:' + s.uid)) || null;
   }
-
-  async signup(body) {
-    const email = String(body.email || '').trim().toLowerCase(), password = String(body.password || '');
-    if (!EMAIL_OK.test(email) || email.length > 200) return err('auth/invalid-email');
-    if (!password) return err('auth/missing-password');
-    if (password.length < 6) return err('auth/weak-password');
-    if (password.length > 200) return err('auth/weak-password');
-    if (await this.ctx.storage.get('e:' + email)) return err('auth/email-already-in-use');
-    if (email === this.adminEmail()) {
-      if (!body.setupCode) return err('auth/setup-code-required');
-      if (!this.env.ADMIN_CODE_HASH || (await sha256(String(body.setupCode).trim())) !== this.env.ADMIN_CODE_HASH) return err('auth/setup-code-wrong', 403);
+  // the account for this email, made if there isn't one yet
+  async accountFor(email) {
+    const uid = await this.ctx.storage.get('e:' + email);
+    let u = uid ? await this.ctx.storage.get('u:' + uid) : null;
+    if (!u) {
+      u = {uid:'u' + rand(15).replace(/[-_]/g, 'x'), email, created:Date.now()};
+      await this.ctx.storage.put('e:' + email, u.uid);
+      await this.ctx.storage.put('u:' + u.uid, u);
     }
-    const uid = 'u' + rand(15).replace(/[-_]/g, 'x');
-    const salt = rand(16);
-    const u = {uid, email, salt, iter:PBKDF2_ITER, hash:await hashPassword(password, salt), created:Date.now()};
-    await this.ctx.storage.put('u:' + uid, u);
-    await this.ctx.storage.put('e:' + email, uid);
-    return json({token:await this.newSession(uid), user:{uid, email, admin:email === this.adminEmail()}});
+    return u;
   }
 
-  async signin(body) {
-    const email = String(body.email || '').trim().toLowerCase(), password = String(body.password || '');
-    if (!EMAIL_OK.test(email)) return err('auth/invalid-email');
-    if (!password) return err('auth/missing-password');
-    const fk = 'f:' + email, f = (await this.ctx.storage.get(fk)) || {n:0, until:0};
-    if (f.until > Date.now()) return err('auth/too-many-requests', 429);
-    const uid = await this.ctx.storage.get('e:' + email);
-    const u = uid ? await this.ctx.storage.get('u:' + uid) : null;
-    if (u && !u.hash) return err('auth/use-google', 400); // made with Google, no password
-    const ok = u ? sameText(await hashPassword(password, u.salt, u.iter), u.hash) : (await hashPassword(password, 'no-such-account'), false);
-    if (!ok) {
-      const n = f.n + 1;
-      await this.ctx.storage.put(fk, {n:n >= 8 ? 0 : n, until:n >= 8 ? Date.now() + 15 * 60000 : 0});
-      return err('auth/invalid-credential', 401);
+  async sendCode(body) {
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!EMAIL_OK.test(email) || email.length > 200) return err('auth/invalid-email');
+    const now = Date.now(), key = 'c:' + email;
+    const rec = (await this.ctx.storage.get(key)) || {};
+    const resendWait = Math.max(1, Number(this.env.CODE_RESEND_WAIT) || RESEND_WAIT); // CODE_RESEND_WAIT: shorter only in local tests
+    const waitLeft = Math.ceil(((rec.sentAt || 0) + resendWait * 1000 - now) / 1000);
+    if (waitLeft > 0) return json({error:'auth/code-wait', wait:waitLeft}, 429);
+    const hour = (rec.hourStart || 0) > now - 3600000 ? rec : {hourStart:now, hourCount:0};
+    if ((hour.hourCount || 0) >= CODES_PER_HOUR) return json({error:'auth/too-many-codes', wait:Math.ceil((hour.hourStart + 3600000 - now) / 1000)}, 429);
+    const ip = String(body.ip || '').slice(0, 64);
+    if (ip) {
+      const ik = 'ip:' + ip, ir = (await this.ctx.storage.get(ik)) || {};
+      const ih = (ir.start || 0) > now - 3600000 ? ir : {start:now, n:0};
+      if (ih.n >= IP_CODES_PER_HOUR) return json({error:'auth/too-many-codes', wait:Math.ceil((ih.start + 3600000 - now) / 1000)}, 429);
+      await this.ctx.storage.put(ik, {start:ih.start, n:ih.n + 1});
     }
-    if (f.n || f.until) await this.ctx.storage.delete(fk);
-    return json({token:await this.newSession(u.uid), user:{uid:u.uid, email:u.email, admin:u.email === this.adminEmail()}});
+    const code = sixDigits();
+    const key2 = this.env.RESEND_API_KEY, dev = String(this.env.DEV_SHOW_CODE || '') === 'true';
+    if (key2) {
+      const {text, html} = codeEmail(code);
+      let r;
+      try {
+        r = await fetch('https://api.resend.com/emails', {method:'POST',
+          headers:{'Authorization':'Bearer ' + key2, 'Content-Type':'application/json'},
+          body:JSON.stringify({from:this.env.EMAIL_FROM || 'BidStumps <no-reply@bidstumps.in>', to:[email], subject:`${code} is your BidStumps code`, text, html})});
+      } catch (e) { return err('auth/email-failed', 502); }
+      if (!r.ok) return err(r.status === 429 ? 'auth/email-limit' : 'auth/email-failed', r.status === 429 ? 429 : 502);
+    } else if (!dev) return err('auth/email-not-set-up', 503);
+    await this.ctx.storage.put(key, {hash:await sha256(email + ':' + code), exp:now + CODE_MINUTES * 60000, tries:0, sentAt:now, hourStart:hour.hourStart, hourCount:(hour.hourCount || 0) + 1});
+    return json(Object.assign({ok:true, wait:resendWait}, !key2 && dev ? {devCode:code} : {}));
+  }
+
+  async verifyCode(body) {
+    const email = String(body.email || '').trim().toLowerCase(), code = String(body.code || '').replace(/\D/g, '');
+    if (!EMAIL_OK.test(email)) return err('auth/invalid-email');
+    if (code.length !== 6) return err('auth/code-wrong');
+    const key = 'c:' + email, rec = await this.ctx.storage.get(key);
+    if (!rec || !rec.hash || rec.exp < Date.now()) return err('auth/code-expired');
+    if (!sameText(await sha256(email + ':' + code), rec.hash)) {
+      const tries = (rec.tries || 0) + 1;
+      if (tries >= CODE_TRIES) { // that code is used up; the resend limits still apply
+        await this.ctx.storage.put(key, {sentAt:rec.sentAt, hourStart:rec.hourStart, hourCount:rec.hourCount});
+        return err('auth/code-used-up');
+      }
+      await this.ctx.storage.put(key, Object.assign({}, rec, {tries}));
+      return json({error:'auth/code-wrong', left:CODE_TRIES - tries}, 400);
+    }
+    // right code: it can't be used again, and the 3-minute wait is cleared (they're in)
+    await this.ctx.storage.delete(key);
+    const u = await this.accountFor(email);
+    return json({token:await this.newSession(u, 'code'), user:this.userJson(u)});
   }
 
   // Signed in with Google (the Worker has checked Google's token): the account for this Google account, or
-  // the account already made with this email (now also opened with Google), or a new one. The organiser's
-  // email needs no setup code here, because Google has confirmed who owns it.
+  // the account already made with this email (now also opened with Google), or a new one.
   async google(who) {
     const sub = String(who.sub || ''), email = String(who.email || '').toLowerCase();
     if (!sub || !EMAIL_OK.test(email)) return err('auth/google-failed', 401);
     let uid = await this.ctx.storage.get('g:' + sub);
     let u = uid ? await this.ctx.storage.get('u:' + uid) : null;
     if (!u) {
-      const eu = await this.ctx.storage.get('e:' + email);
-      u = eu ? await this.ctx.storage.get('u:' + eu) : null;
-      if (u) u.google = sub;
-      else {
-        u = {uid:'u' + rand(15).replace(/[-_]/g, 'x'), email, google:sub, created:Date.now()};
-        await this.ctx.storage.put('e:' + email, u.uid);
-      }
+      u = await this.accountFor(email);
+      u.google = sub;
       await this.ctx.storage.put('u:' + u.uid, u);
       await this.ctx.storage.put('g:' + sub, u.uid);
     }
-    return json({token:await this.newSession(u.uid), user:{uid:u.uid, email:u.email, admin:u.email === this.adminEmail()}});
+    return json({token:await this.newSession(u, 'google'), user:this.userJson(u)});
   }
 
-  // The organiser sets a temporary password for someone who forgot theirs (no emails yet).
-  async reset(token, body) {
-    const me = await this.session(token);
-    if (!me || me.email !== this.adminEmail()) return err('auth/not-allowed', 403);
-    // by account id (approvals list) or by email ("Reset a password" box)
-    let uid = body.uid;
-    if (!uid && body.email) uid = await this.ctx.storage.get('e:' + String(body.email).trim().toLowerCase());
-    const u = uid ? await this.ctx.storage.get('u:' + uid) : null;
-    if (!u) return err('auth/user-not-found', 404);
-    const password = rand(9).replace(/[-_]/g, 'k');
-    u.salt = rand(16); u.iter = PBKDF2_ITER; u.hash = await hashPassword(password, u.salt);
-    await this.ctx.storage.put('u:' + u.uid, u);
-    await this.ctx.storage.delete('f:' + u.email);
-    return json({password, email:u.email});
+  // every account, for the organiser's view
+  async users() {
+    const out = [];
+    for (const [, u] of await this.ctx.storage.list({prefix:'u:'})) {
+      out.push({uid:u.uid, email:u.email, created:u.created || 0, last:u.last || 0, via:u.via || (u.hash ? 'password' : u.google ? 'google' : ''), signins:u.signins || 0, google:!!u.google, admin:u.email === this.adminEmail()});
+    }
+    return json(out);
   }
 }
 

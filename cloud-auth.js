@@ -1,5 +1,5 @@
-// Sign-in on Cloudflare (worker.js → Accounts), with the same functions the app used from Firebase Auth:
-// getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, ...
+// Sign-in on Cloudflare (worker.js → Accounts): an emailed 6-digit code or Google, no passwords.
+// getAuth / onAuthStateChanged / signOut keep the shape the app used with Firebase Auth.
 // The session is a random token kept in this browser (localStorage); every tab shares it.
 const KEY = 'ca_session';
 const listeners = new Set();
@@ -24,7 +24,7 @@ async function api(path, body, token) {
   } catch (e) { throw Object.assign(new Error('No connection'), {code:'auth/network-request-failed'}); }
   let d = {};
   try { d = await r.json(); } catch (e) {}
-  if (!r.ok) throw Object.assign(new Error(d.error || 'Could not sign in'), {code:d.error || 'auth/unknown'});
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Could not sign in'), {code:d.error || 'auth/unknown', wait:d.wait, left:d.left});
   return d;
 }
 function announce() {
@@ -65,14 +65,12 @@ addEventListener('storage', e => {
   else api('me', null, e.newValue).then(d => { current = mkUser(d.user); announce(); }).catch(() => {});
 });
 
-export async function signInWithEmailAndPassword(auth, email, password) {
-  const d = await api('signin', {email, password});
-  setUser(d.user, d.token);
-  return {user:current};
-}
-// extra: {setupCode} for the organiser's account
-export async function createUserWithEmailAndPassword(auth, email, password, extra) {
-  const d = await api('signup', Object.assign({email, password}, extra || {}));
+// Email the 6-digit code. Resolves {wait} (seconds before another code can be sent; devCode only in local tests).
+// Errors carry .wait (seconds) when it's too soon to send another.
+export async function sendSignInCode(email) { return api('code/send', {email}); }
+// The code from the email: signs in (a new email gets an account).
+export async function verifySignInCode(email, code) {
+  const d = await api('code/verify', {email, code});
   setUser(d.user, d.token);
   return {user:current};
 }
@@ -94,9 +92,21 @@ export async function signOut() {
   setUser(null, null);
   if (t) api('signout', {}, t).catch(() => {});
 }
-// No emails yet: the organiser sets a temporary password instead.
-export async function sendPasswordResetEmail() { throw Object.assign(new Error('Ask the organiser'), {code:'auth/reset-by-organiser'}); }
 export async function sendEmailVerification() {}
-// The organiser gives someone a new temporary password. Returns {password, email}.
-// Give it an account id, or {email}.
-export async function adminResetPassword(who) { return api('reset', typeof who === 'object' ? who : {uid:who}, sessionToken()); }
+
+// The organiser's view (the server refuses anyone else): every account, one account's auctions, and saving an edit.
+async function admin(path, body) {
+  let r;
+  try {
+    r = await fetch('/api/admin/' + path, {method:body ? 'POST' : 'GET', cache:'no-store',
+      headers:Object.assign({'Content-Type':'application/json', Authorization:'Bearer ' + sessionToken()}), body:body ? JSON.stringify(body) : undefined});
+  } catch (e) { throw Object.assign(new Error('No connection'), {code:'network'}); }
+  let d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Failed'), {code:d.error || 'failed', status:r.status});
+  return d;
+}
+export const adminUsers = () => admin('users').then(d => d.users || []);
+export const adminAuctions = uid => admin('auctions?uid=' + encodeURIComponent(uid)).then(d => d.auctions || []);
+// baseRev: the auction's rev when it was loaded; refused (code 'changed') if they've changed it since
+export const adminSaveAuction = (uid, id, data, baseRev) => admin('auction', {uid, id, data, baseRev});

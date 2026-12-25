@@ -1,20 +1,20 @@
 // BidStumps — sign-in, per-account auctions, control panel and projector screen.
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612260312';
+  getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
+} from './cloud-auth.js?v=202612260418';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612260312';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612260312';
-import { readPlayersFile } from './players.js?v=202612260312';
+} from './cloud-db.js?v=202612260418';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612260418';
+import { createAdminView } from './admin.js?v=202612260418';
+import { readPlayersFile } from './players.js?v=202612260418';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '26 Dec, 3:12 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '26 Dec, 4:18 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -122,22 +122,23 @@ function showErr(err) {
   if (err && err.code === 'permission-denied') tip('The server refused that. Sign out and back in, then try again.');
   else tip('Something went wrong: ' + (err && err.message ? err.message : err));
 }
+const mmss = sec => { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
 function authErr(err) {
   const c = (err && err.code) || '';
-  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong email or password.';
-  if (c.includes('email-already-in-use')) return 'An account with this email already exists. Sign in instead.';
-  if (c.includes('weak-password')) return 'Use a password of at least 6 characters.';
   if (c.includes('invalid-email')) return 'That email address doesn’t look right.';
-  if (c.includes('missing-password')) return 'Enter a password.';
+  if (c.includes('code-wait')) return `A code was sent to this email a moment ago. Check your inbox (and spam), or wait ${mmss(err.wait || 0)} for a new one.`;
+  if (c.includes('too-many-codes')) return `Too many codes asked for. Try again in ${Math.max(1, Math.ceil((err.wait || 60) / 60))} min${gState === 'ready' ? ', or use “Continue with Google”' : ''}.`;
+  if (c.includes('email-limit')) return `We can’t send more codes today${gState === 'ready' ? '. Use “Continue with Google”, or try again tomorrow' : '. Try again tomorrow'}.`;
+  if (c.includes('email-failed')) return 'The email couldn’t be sent. Try again in a minute.';
+  if (c.includes('email-not-set-up')) return gState === 'ready' ? 'Email codes aren’t switched on yet. Use “Continue with Google” for now.' : 'Email codes aren’t switched on yet. Try again later.';
+  if (c.includes('code-wrong')) return err.left ? `That code isn’t right. ${err.left} ${err.left === 1 ? 'try' : 'tries'} left.` : 'That code isn’t right. Check the 6 digits in the email.';
+  if (c.includes('code-expired')) return 'That code has expired. Send a new one.';
+  if (c.includes('code-used-up')) return 'Too many wrong tries for that code. Send a new one.';
   if (c.includes('too-many-requests')) return 'Too many attempts. Wait a few minutes and try again.';
   if (c.includes('network-request-failed')) return 'No internet connection. Check it and try again.';
-  if (c.includes('setup-code-required')) return 'This email needs the setup code: enter it below.';
-  if (c.includes('setup-code-wrong')) return 'That setup code isn’t right.';
-  if (c.includes('reset-by-organiser')) return gState === 'ready' ? 'If you signed up with Google, use “Continue with Google”. Otherwise ask the organiser to give you a new password.' : 'Ask the organiser to give you a new password.';
-  if (c.includes('use-google')) return 'This account signs in with Google: tap “Continue with Google” above.';
   if (c.includes('google-failed')) return 'Google sign-in didn’t go through. Try again.';
   if (c.includes('google-unavailable')) return 'Couldn’t check with Google just now. Try again in a minute.';
-  if (c.includes('google-not-set-up')) return 'Google sign-in isn’t set up yet. Use email and password.';
+  if (c.includes('google-not-set-up')) return 'Google sign-in isn’t set up yet. Use your email instead.';
   return (err && err.message) || 'Could not sign in.';
 }
 
@@ -245,12 +246,7 @@ function watchApprovals() {
 function renderApprovals() {
   show('approvalCard', isAdmin() && access === 'ok');
   if (!isAdmin()) return;
-  if (openSignup) {
-    $('apH').textContent = 'Reset a password'; show('apNote', false);
-    if (!$('rpForm')) setHTML($('apBody'), `<p class="note" style="margin:-4px 0 12px">Anyone can sign up and create auctions. If someone who uses a password forgets it, type their email to give them a temporary one. Google sign-ins don’t need this.</p>
-      <form id="rpForm" class="newf"><div><label for="rpEmail">Their email</label><input id="rpEmail" type="email" required autocomplete="off"></div><button type="submit" class="go">New password</button></form><p class="msg" id="rpMsg" style="margin-top:10px"></p>`);
-    return;
-  }
+  if (openSignup) { show('approvalCard', false); return; } // anyone can sign in: nothing to approve
   const when2 = t => when(tsMs(t));
   const row = (x, btns, note) => `<div class="acard"><div><h3 style="font-size:19px">${esc(x.email || x.uid)}</h3><p class="note">${note}</p></div><div class="acts">${btns}</div></div>`;
   // a request left over from an account that's already approved isn't shown (and is tidied away)
@@ -261,7 +257,7 @@ function renderApprovals() {
     ? '<p class="note">Couldn’t load the accounts list. Reload the page to try again.</p>'
     : `<h3 class="aph">Waiting (${waiting.length})</h3>${waiting.map(x => row(x, `<button type="button" class="pri" data-ap="ok" data-uid="${esc(x.uid)}">Approve</button><button type="button" data-ap="no" data-uid="${esc(x.uid)}">Decline</button>`, `Asked ${esc(when2(x.at))}`)).join('') || '<p class="note">Nobody is waiting.</p>'}
        ${declined.length ? `<h3 class="aph">Declined (${declined.length})</h3>${declined.map(x => row(x, `<button type="button" data-ap="ok" data-uid="${esc(x.uid)}">Approve</button>`, `Asked ${esc(when2(x.at))}`)).join('')}` : ''}
-       <h3 class="aph">Approved (${apOk.length})</h3>${apOk.map(x => row(x, `<button type="button" data-ap="pw" data-uid="${esc(x.uid)}">New password</button><button type="button" class="danger${apArmed === x.uid ? ' arm' : ''}" data-ap="rm" data-uid="${esc(x.uid)}">${apArmed === x.uid ? 'Tap again to remove' : 'Remove access'}</button>`, `Approved ${esc(when2(x.at))}`)).join('') || '<p class="note">No approved accounts yet.</p>'}`;
+       <h3 class="aph">Approved (${apOk.length})</h3>${apOk.map(x => row(x, `<button type="button" class="danger${apArmed === x.uid ? ' arm' : ''}" data-ap="rm" data-uid="${esc(x.uid)}">${apArmed === x.uid ? 'Tap again to remove' : 'Remove access'}</button>`, `Approved ${esc(when2(x.at))}`)).join('') || '<p class="note">No approved accounts yet.</p>'}`;
   setHTML($('apBody'), (apMsg ? `<p class="msg" style="margin:8px 0">${apMsg}</p>` : '') + h);
 }
 async function approvalAction(act, uid) {
@@ -276,11 +272,6 @@ async function approvalAction(act, uid) {
       await setDoc(doc(db, 'requests', uid), {email:r.email || '', at:r.at || serverTimestamp(), status:'declined'});
     } else if (act === 'rm') {
       await deleteDoc(doc(db, 'approved', uid));
-    } else if (act === 'pw') {
-      // no emails yet: the organiser gives a forgotten password a temporary replacement
-      const r = await adminResetPassword(uid);
-      apMsg = `New password for <b>${esc(r.email)}</b>: <code style="font-size:18px;user-select:all">${esc(r.password)}</code>. Send it to them; they can sign in with it straight away.`;
-      render();
     }
   } catch (e) { showErr(e); }
 }
@@ -603,7 +594,10 @@ function receive(st) {
   if (!S || a > b || (a === b && (st.updated || 0) > (S.updated || 0))) { S = st; render(); }
 }
 
-/* ---------- routing: ?a=<auction id>, #projector ---------- */
+/* ---------- routing: ?a=<auction id>, #projector, ?admin (the organiser view) ---------- */
+const adminWanted = () => new URLSearchParams(location.search).has('admin');
+let adminViewObj = null; // made the first time the organiser opens it
+const adminView = {render:() => (adminViewObj || (adminViewObj = createAdminView({$, esc, withUnit, setHTML, route:() => route(), tip}))).render()};
 function go(id, projector) {
   $('tip').classList.add('hide');
   history.pushState(null, '', id ? '?a=' + encodeURIComponent(id) + (projector ? '#projector' : '') : location.pathname);
@@ -611,7 +605,7 @@ function go(id, projector) {
 }
 function route() {
   if (PUB) return render();
-  const want = user && access === 'ok' ? new URLSearchParams(location.search).get('a') : null;
+  const want = user && access === 'ok' && !adminWanted() ? new URLSearchParams(location.search).get('a') : null;
   if (want !== aid) {
     if (docUnsub) docUnsub();
     docUnsub = null; S = null; docMissing = false; aid = want;
@@ -680,11 +674,11 @@ function render() {
   show('proj', p); show('app', !p);
   if (p) return renderProj();
 
-  const view = user === undefined ? 'loading' : !user ? 'auth' : access !== 'ok' ? 'access' : !aid ? 'list' : !S ? (docMissing ? 'missing' : 'loading') : S.phase;
-  for (const [id, v] of [['loadingView','loading'],['authView','auth'],['accessView','access'],['listView','list'],['missingView','missing'],['setup','setup'],['auction','auction']]) show(id, view === v);
-  show('homeBtn', !!(user && aid));
+  const view = user === undefined ? 'loading' : !user ? 'auth' : access !== 'ok' ? 'access' : adminWanted() && isAdmin() ? 'admin' : !aid ? 'list' : !S ? (docMissing ? 'missing' : 'loading') : S.phase;
+  for (const [id, v] of [['loadingView','loading'],['authView','auth'],['accessView','access'],['listView','list'],['adminView','admin'],['missingView','missing'],['setup','setup'],['auction','auction']]) show(id, view === v);
+  show('homeBtn', !!(user && (aid || view === 'admin')));
   show('openProj', !!S); show('projHere', !!S);
-  show('outBtn', !!user && !aid);
+  show('outBtn', !!user && !aid && view !== 'admin');
 
   if (S) {
     const cur = S.theme || savedTheme();
@@ -697,8 +691,9 @@ function render() {
     });
   }
   // sign-in, approval and My auctions: BidStumps header with Home; an open auction: its own name and theme
-  const acct = view === 'auth' || view === 'access' || view === 'list' || !S;
+  const acct = view === 'auth' || view === 'access' || view === 'list' || view === 'admin' || !S;
   document.documentElement.classList.toggle('acct', acct);
+  document.documentElement.classList.toggle('authv', view === 'auth');
   show('brandL', acct); show('ttlBox', !acct); show('siteHome', acct);
   if (view === 'auth') {
     $('tTitle').textContent = 'BidStumps';
@@ -710,10 +705,13 @@ function render() {
     $('tTitle').textContent = 'BidStumps';
     $('tSub').textContent = 'Signed in as ' + (user.email || '');
     renderAccess();
+  } else if (view === 'admin') {
+    adminView.render();
   } else if (view === 'list') {
     $('tTitle').textContent = 'My auctions';
     $('tSub').textContent = 'Signed in as ' + (user.email || '');
     $('whoami').textContent = 'Signed in as ' + (user.email || '');
+    show('adminCard', isAdmin());
     renderList();
     renderApprovals();
   } else if (S) {
@@ -1599,21 +1597,77 @@ function readOld() {
 }
 
 /* ---------- events ---------- */
-// sign in / create account
-let mode = 'in';
-// "Create free account" on the home page opens here as app.html#signup
-if (location.hash === '#signup') { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => setMode('up')); }
-function setMode(m) {
-  mode = m;
-  $('modeIn').classList.toggle('on', m === 'in'); $('modeUp').classList.toggle('on', m === 'up');
-  $('authH').textContent = m === 'in' ? 'Sign in' : 'Create an account';
-  $('authBtn').textContent = m === 'in' ? 'Sign in' : 'Create account';
-  $('aPass').autocomplete = m === 'in' ? 'current-password' : 'new-password';
-  authMsg('');
-}
+// Sign in (a new email gets an account): type the email, we email a 6-digit code, type it in. Or Google.
+// A new code can be asked for 3 minutes after the last one (the server enforces this too).
+// "Create free account" on the home page opens here as app.html#signup: same screen.
+if (location.hash === '#signup') history.replaceState(null, '', location.pathname + location.search);
+let codeEmailAddr = '', codeWaitUntil = 0, codeTimer = null;
 function authMsg(text, bad) {
   const m = $('authMsg'); m.textContent = text; m.classList.toggle('hide', !text); m.classList.toggle('bad', !!bad);
 }
+function codeStep(email, waitSec) {
+  codeEmailAddr = email;
+  codeWaitUntil = Date.now() + (waitSec || 0) * 1000;
+  $('sentTo').innerHTML = `We emailed a sign-in code to <b>${esc(email)}</b>. It works for 10 minutes; check spam if you don’t see it.`;
+  show('emailForm', false); show('codeForm', true);
+  $('aCode').value = '';
+  setTimeout(() => $('aCode').focus(), 50);
+  tickResend();
+}
+function tickResend() {
+  clearInterval(codeTimer);
+  const b = $('resendBtn');
+  const step = () => {
+    const left = (codeWaitUntil - Date.now()) / 1000;
+    if (left > 0) { b.disabled = true; b.textContent = `Send a new code in ${mmss(left)}`; }
+    else { b.disabled = false; b.textContent = 'Send a new code'; clearInterval(codeTimer); }
+  };
+  step();
+  codeTimer = setInterval(step, 1000);
+}
+function emailStep() {
+  clearInterval(codeTimer);
+  show('codeForm', false); show('emailForm', true);
+  authMsg('');
+  setTimeout(() => $('aEmail').focus(), 50);
+}
+async function askCode(email, btn) {
+  authMsg(''); btn.disabled = true;
+  try {
+    const r = await sendSignInCode(email);
+    codeStep(email, r.wait || 180);
+    if (r.devCode) authMsg('Test mode: your code is ' + r.devCode); // local testing only, never on the live site
+  } catch (err) {
+    // a code was already sent a moment ago: go to the code box, with the countdown
+    if (err.code === 'auth/code-wait') { codeStep(email, err.wait || 0); authMsg(authErr(err)); }
+    else authMsg(authErr(err), true);
+  } finally { btn.disabled = false; }
+}
+$('emailForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const email = $('aEmail').value.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { authMsg('Type your email address, like name@gmail.com.', true); $('aEmail').focus(); return; }
+  askCode(email, $('sendBtn'));
+});
+$('resendBtn').addEventListener('click', () => { if (codeEmailAddr) askCode(codeEmailAddr, $('resendBtn')); });
+$('otherEmail').addEventListener('click', emailStep);
+let verifying = false;
+async function verifyNow() {
+  const code = $('aCode').value.replace(/\D/g, '');
+  if (code.length !== 6) { authMsg('Type the 6 digits from the email.', true); return; }
+  if (verifying) return;
+  verifying = true; $('verifyBtn').disabled = true; authMsg('Signing in…');
+  try { await verifySignInCode(codeEmailAddr, code); authMsg(''); clearInterval(codeTimer); show('codeForm', false); show('emailForm', true); }
+  catch (err) { authMsg(authErr(err), true); if (/expired|used-up/.test(err.code || '')) { codeWaitUntil = Math.min(codeWaitUntil, Date.now()); tickResend(); } $('aCode').select(); }
+  finally { verifying = false; $('verifyBtn').disabled = false; }
+}
+$('codeForm').addEventListener('submit', e => { e.preventDefault(); verifyNow(); });
+// typing or pasting the 6th digit signs in straight away
+$('aCode').addEventListener('input', () => {
+  const v = $('aCode').value.replace(/\D/g, '').slice(0, 6);
+  if ($('aCode').value !== v) $('aCode').value = v;
+  if (v.length === 6) verifyNow();
+});
 // "Continue with Google": shown once the site has a Google client ID. Google's script draws the button and hands
 // back an ID token, which the server checks before opening (or creating) the account.
 let gState = 'idle'; // idle → loading → ready, or off (not set up, or Google's script couldn't load)
@@ -1650,53 +1704,11 @@ async function onGoogle(resp) {
 }
 addEventListener('resize', () => { if (gState === 'ready') drawGoogle(); });
 
-// the organiser's account can only be created with the setup code
-// the setup-code box appears only when the server asks for it (creating the organiser's account with a password)
-let needCode = false;
-const codeRowSync = () => show('codeRow', mode === 'up' && needCode);
-$('aEmail').addEventListener('input', codeRowSync);
-$('modeUp').addEventListener('click', () => setTimeout(codeRowSync));
-$('modeIn').addEventListener('click', () => setTimeout(codeRowSync));
-$('modeIn').addEventListener('click', () => setMode('in'));
-$('modeUp').addEventListener('click', () => setMode('up'));
-$('authForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const email = $('aEmail').value.trim(), pw = $('aPass').value, btn = $('authBtn');
-  authMsg(''); btn.disabled = true;
-  try {
-    if (mode === 'in') await signInWithEmailAndPassword(auth, email, pw);
-    else await createUserWithEmailAndPassword(auth, email, pw, $('aCode').value.trim() ? {setupCode:$('aCode').value.trim()} : undefined);
-    $('aPass').value = '';
-  } catch (err) {
-    if (/setup-code/.test(err.code || '')) { needCode = true; codeRowSync(); $('aCode').focus(); }
-    authMsg(authErr(err), true);
-  }
-  finally { btn.disabled = false; }
-});
-$('forgotBtn').addEventListener('click', async () => {
-  const email = $('aEmail').value.trim();
-  if (!email) { authMsg('Type your email above first, then tap “Forgot password?”.', true); $('aEmail').focus(); return; }
-  try { await sendPasswordResetEmail(auth, email); }
-  catch (err) { authMsg(authErr(err), err.code !== 'auth/reset-by-organiser'); }
-});
 $('accBody').addEventListener('click', e => {
   const b = e.target.closest('button[data-acc]'); if (!b) return;
   if (b.dataset.acc === 'send') sendVerifyEmail();
   else if (b.dataset.acc === 'check') recheckVerified(true);
   else { history.replaceState(null, '', location.pathname); signOut(auth); }
-});
-// open sign-up: the organiser gives a forgotten password a temporary replacement, by email
-document.addEventListener('submit', async e => {
-  if (e.target.id !== 'rpForm') return;
-  e.preventDefault();
-  const email = $('rpEmail').value.trim(), m = $('rpMsg');
-  m.textContent = 'Working…';
-  try {
-    const r = await adminResetPassword({email});
-    m.innerHTML = `New password for <b>${esc(r.email)}</b>: <code style="font-size:18px;user-select:all">${esc(r.password)}</code>. Send it to them; they can sign in with it straight away.`;
-  } catch (err) {
-    m.textContent = err && err.code === 'auth/user-not-found' ? 'There’s no account with that email.' : 'Couldn’t do that: ' + ((err && err.message) || err);
-  }
 });
 $('apBody').addEventListener('click', e => {
   const b = e.target.closest('button[data-ap]'); if (!b) return;
@@ -1759,6 +1771,7 @@ $('importBtn').addEventListener('click', () => {
 });
 $('missHome').addEventListener('click', () => go(null));
 $('homeBtn').addEventListener('click', () => go(null));
+$('adminOpen').addEventListener('click', () => { history.pushState(null, '', '?admin'); route(); });
 
 // setup
 const num = (id, k, min) => $(id).addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (v >= min) { S[k] = v; commit(true); } });
