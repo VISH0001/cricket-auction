@@ -232,7 +232,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612250953" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612251122" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -249,6 +249,21 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <ul class="pool" id="poolList"></ul>
 </div>
 </div>
+<div id="scrHostSetup" style="display:contents">
+<div class="card" id="scrCard">
+  <h2>Public projector links</h2>
+  <p class="note" style="margin:-4px 0 12px">Anyone with one of these links can watch the projector screen live on a TV, laptop or phone, without signing in. They can only watch.</p>
+  <div id="scrBody"></div>
+</div>
+</div>
+<style>
+.scrl{display:grid}
+.scrr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.scrr:first-child{padding-top:0}
+.scrr>div:first-child{flex:1 1 220px}
+.scrr b{display:block;font-weight:700;font-size:17px}
+.scrr .note{display:block;margin:0}
+</style>
 </section>
 
 <section id="auction" class="hide">
@@ -412,6 +427,7 @@ tr.stopped td{opacity:.75}
       <p class="note">Used when there are more than 5 teams, so the squads board needs more than one page.</p>
     </div>
   </div>
+  <div id="scrHostAuction" style="display:contents"></div>
   <div id="poolHostAuction" style="display:contents"></div>
   <div class="card" id="auctCard">
     <h2>Auctioneer’s phone</h2>
@@ -465,7 +481,7 @@ tr.stopped td{opacity:.75}
     </div>
     <div class="card">
       <h2>Start over</h2>
-      <p class="note" style="margin:0 0 12px">Clears this auction's teams, bids and sales so you can set it up again. A copy is saved first under My auctions → Saved before reset, so a mistaken reset can be undone. Captain links stop working until you restore the copy; the live sheet link stays the same.</p>
+      <p class="note" style="margin:0 0 12px">Clears this auction's teams, bids and sales so you can set it up again. A copy is saved first under My auctions → Saved before reset, so a mistaken reset can be undone. Captain links stop working until you restore the copy; the live sheet link and the projector links stay the same.</p>
       <button class="danger" id="resetBtn" type="button">Reset this auction</button>
     </div>
   </div>
@@ -597,6 +613,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612250953"></script>
+<script type="module" src="app.js?v=202612251122"></script>
 </body>
 </html>

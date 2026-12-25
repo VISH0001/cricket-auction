@@ -19,7 +19,7 @@ Live site: https://cricket.tournamentauction.workers.dev/ (Cloudflare Workers, d
 
 Download the blank sheet (`players-template.xlsx`, also linked from the app), fill in one player per row: **Name**, **Details** (shown as a second line), **Unavailability**, and **Photo (Google Drive link)**, then upload it with **Upload players sheet** (`.xlsx` or `.csv`). The sheet's **S.No** column gives each player a serial number (a sheet without it is numbered in row order). **Random player** puts a random player who hasn't been up yet on the block, from the serial-number range set under **Pick at random from serial no.** (or the whole list); when everyone in the range has been up, the panel says so. **Random unsold player** brings back a random unsold player at any time, whatever the range. **Bring by serial no.** brings up a specific player, and any player can also be brought up from the list. Re-uploading an edited sheet keeps who has been sold or unsold.
 
-Photos must be shared in Drive as “Anyone with the link”. They show on the projector, the captains' pages and the control panel; if a photo can't load, the player's initials show instead. `players.js` reads the sheet in the browser, with no extra library.
+Photos must be shared in Drive as “Anyone with the link”. They show on the projector, the captains' pages, the control panel and (small, before each name) the live players sheet; if a photo can't load, the player's initials show instead. `players.js` reads the sheet in the browser, with no extra library.
 
 ## Live players sheet
 
@@ -47,11 +47,15 @@ The control panel can make one more link, for the auctioneer's own phone. It sho
 
 Resetting an auction first saves a copy of it under My auctions → Saved before reset (the setup screen also offers it straight after a reset). Restore brings back the teams, sales, players and the same captain links. Copies are deleted after 7 days, except copies of finished auctions, which stay until you delete them.
 
+## Public projector links
+
+The **Public projector links** card (setup and auction screens) gives three view-only links that anyone can open on a TV, laptop or phone without signing in: **Auto** (squads board between players, bidding while a player is on the block), **Squads** (always the squads board, with no SOLD card) and **Bidding** (always the bidding view). Each link always shows its own view, whatever **Projector shows** is set to. All three read one copy, `live/<screenId>`, which holds only what the projector shows and is written by the control panel whenever that changes. **New links** replaces all three (the old ones say they aren't active); reset keeps them, and deleting the auction switches them off.
+
 ## Running an auction with a projector
 
 **Same laptop:** press Windows key + P and choose Extend. Open the auction, click **Open projector screen**, drag that window onto the projector and click **Full screen**.
 
-**Different devices:** sign in on the projector laptop and click **Projector screen** next to the auction. Then run the bidding from any other device signed in to the same account.
+**Different devices:** sign in on the projector laptop and click **Projector screen** next to the auction. Then run the bidding from any other device signed in to the same account. Or, with no sign-in on the projector laptop, open one of the public projector links.
 
 ## How it's built
 

@@ -3,18 +3,18 @@
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword
-} from './cloud-auth.js?v=202612250953';
+} from './cloud-auth.js?v=202612251122';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612250953';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn } from './shared.js?v=202612250953';
-import { readPlayersFile } from './players.js?v=202612250953';
+} from './cloud-db.js?v=202612251122';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251122';
+import { readPlayersFile } from './players.js?v=202612251122';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 9:53 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 11:22 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -44,7 +44,15 @@ function updateSoldBtn() {
 const FLASH_MS = 6000;
 const THEME_KEY = 'cricketAuction.theme'; // last theme picked on this device, used for new auctions
 const $ = id => document.getElementById(id);
-const isProj = () => location.hash === '#projector';
+// Public projector screen: ?screen=<id>&view=auto|squads|bidding. No sign-in and view only: it shows live/<id>,
+// a copy of what the projector needs, which the control panel keeps up to date.
+const PUB = (() => {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('screen')) return null;
+  const id = (q.get('screen') || '').trim(), v = (q.get('view') || '').toLowerCase();
+  return {id, bad:!/^[A-Za-z0-9_-]{6,80}$/.test(id), view:v === 'squads' ? 'squads' : v === 'bidding' || v === 'live' ? 'live' : 'auto'};
+})();
+const isProj = () => !!PUB || location.hash === '#projector';
 const savedTheme = () => { try { return localStorage.getItem(THEME_KEY) || 'royal'; } catch (e) { return 'royal'; } };
 const savedCustom = () => { try { return JSON.parse(localStorage.getItem(THEME_KEY + '.custom')) || null; } catch (e) { return null; } };
 let themeNow = null;
@@ -271,7 +279,7 @@ async function bringOver() {
   if (!email || !pw) { migMsg = 'Enter the email and password you used in the old version.'; return render(); }
   migBusy = true; migMsg = 'Signing in to the old version…'; render();
   try {
-    const { readOld } = await import('./migrate.js?v=202612250953');
+    const { readOld } = await import('./migrate.js?v=202612251122');
     const old = await readOld(email, pw);
     migMsg = `Found ${old.auctions.length} auction${old.auctions.length === 1 ? '' : 's'}. Copying…`; render();
     let n = 0, skip = 0;
@@ -318,6 +326,7 @@ function commit(debounce) {
 function saveAll(ref, st) {
   setDoc(ref, JSON.parse(JSON.stringify(st))).catch(showErr);
   saveLive(st);
+  saveScreen(st);
 }
 // the public copy that captain pages and the live sheet read
 function saveLive(st) {
@@ -407,7 +416,7 @@ async function ensureSheetKey() {
     if (S && S.liveId && !S.sheetKey) { S.sheetKey = key; S.sheetHash = hash; commit(); }
   } finally { sheetKeyBusy = false; }
 }
-const poolData = st => (st.pool || []).map((p, i) => ({id:p.id, sn:p.sn || i + 1, name:p.name, role:p.role || '', details:p.details || '', unavail:p.unavail || ''}));
+const poolData = st => (st.pool || []).map((p, i) => ({id:p.id, sn:p.sn || i + 1, name:p.name, role:p.role || '', details:p.details || '', unavail:p.unavail || '', photo:p.photo || ''}));
 // What the captains' bid pages can see: a copy of the auction without the links or bid history.
 function liveData(st) {
   const c = st.current, f = st.flash;
@@ -453,6 +462,7 @@ function revokeLinks(st) {
   const sid = sheetIdOf(st);
   if (sid && sid !== st.liveId) for (const sfx of ['_pool', '_board']) deleteDoc(doc(db, 'live', sid + sfx)).catch(() => {});
   if (sid) closeRoom(sid, st.sheetKey);
+  if (st.screenId) deleteDoc(doc(db, 'live', st.screenId)).catch(() => {});
 }
 // The live players sheet (sheet.html#<liveId>): view-only, for captains and anyone else following the auction.
 const sheetUrl = id => new URL('sheet.html#' + id, location.href.split(/[?#]/)[0]).href;
@@ -462,6 +472,75 @@ function renderSheetLink() {
     : `<button type="button" data-sheet="copy">Copy live sheet link</button>${navigator.share ? '<button type="button" data-sheet="share">Share</button>' : ''}<a class="btnlink" href="${esc(sheetUrl(sheetIdOf(S)))}" target="_blank" rel="noopener">Open</a><button type="button" class="danger${armedSheet ? ' arm' : ''}" data-sheet="renew">${armedSheet ? 'Tap again: old link stops working' : 'New link'}</button>`);
 }
 let armedSheet = false, armedSheetTimer;
+
+/* ---------- public projector links ---------- */
+// One copy, live/<screenId>, feeds three links: Auto, Squads and Bidding (?screen=<screenId>&view=...).
+// It holds only what the projector shows (no links, keys or players list), and is written over the
+// panel's existing connection whenever something on the projector changes.
+const SCREEN_VIEWS = [
+  ['auto', 'Auto', 'Squads board between players, bidding while a player is on the block'],
+  ['squads', 'Squads', 'Always the squads board'],
+  ['bidding', 'Bidding', 'Always the bidding view']
+];
+const screenUrl = (id, view) => new URL('?screen=' + encodeURIComponent(id) + '&view=' + view, location.href.split(/[?#]/)[0]).href;
+let screenSaved = '';
+function screenData(st) {
+  const c = st.current, f = st.flash;
+  return {
+    v:1, kind:'screen', owner:user.uid, logoId:st.logoId || null, name:st.name || '', phase:st.phase, theme:st.theme || '', themeCustom:st.themeCustom || null,
+    unit:st.unit || '', purse:st.purse, purseAdds:(st.purseAdds || []).map(x => ({all:!!x.all, teams:x.teams || [], amt:x.amt})),
+    teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color})), stopped:st.stopped || {}, rules:st.rules || null,
+    showBids:st.showBids !== false, pageSec:st.pageSec ?? null, teamScale:st.teamScale ?? null,
+    sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team, t:x.t || 0})),
+    unsold:st.unsold.map(x => ({name:x.name})),
+    current:c ? {k:c.k || '', sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base,
+      bid:c.bid ?? null, lead:c.lead ?? null, hist:(c.hist || []).filter(h => h.lead).map(h => ({lead:h.lead, bid:h.bid}))} : null,
+    flash:f ? JSON.parse(JSON.stringify(f)) : null
+  };
+}
+function saveScreen(st) {
+  if (!st || !st.screenId || !user || PUB) return;
+  const d = screenData(st), key = st.screenId + JSON.stringify(d);
+  if (key === screenSaved) return;
+  screenSaved = key;
+  setDoc(doc(db, 'live', st.screenId), d).catch(e => { screenSaved = ''; showErr(e); });
+}
+let armedScreen = false, armedScreenTimer;
+function renderScreenLinks() {
+  const card = $('scrCard'), host = S.phase === 'setup' ? $('scrHostSetup') : $('scrHostAuction');
+  if (card.parentNode !== host) host.appendChild(card);
+  setHTML($('scrBody'), !S.screenId
+    ? `<button type="button" data-scr="make">Create public projector links</button>`
+    : `<div class="scrl">${SCREEN_VIEWS.map(([v, label, what]) => `<div class="scrr"><div><b>${label}</b><span class="note">${what}</span></div>
+        <div class="acts"><button type="button" data-scr="copy" data-v="${v}">Copy link</button>${navigator.share ? `<button type="button" data-scr="share" data-v="${v}">Share</button>` : ''}<a class="btnlink" href="${esc(screenUrl(S.screenId, v))}" target="_blank" rel="noopener">Open</a></div></div>`).join('')}</div>
+      <p class="note">Each link always shows its own view, whatever “Projector shows” is set to.</p>
+      <button type="button" class="danger${armedScreen ? ' arm' : ''}" data-scr="renew" style="margin-top:10px">${armedScreen ? 'Tap again: all three old links stop working' : 'New links'}</button>`);
+}
+// New links: the old copy is deleted, so screens still open on an old link say it isn't active any more.
+function renewScreenLinks() {
+  if (!S) return;
+  const old = S.screenId;
+  S.screenId = randToken();
+  screenSaved = '';
+  commit();
+  if (old) {
+    deleteDoc(doc(db, 'live', old)).catch(() => {});
+    tip('The projector links are new. The old links no longer work, so share the new ones.');
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-scr]'); if (!b || !S || PUB) return;
+  const k = b.dataset.scr, url = b.dataset.v ? screenUrl(S.screenId, b.dataset.v) : '';
+  if (k === 'make') renewScreenLinks();
+  else if (k === 'copy') copyText(url, b);
+  else if (k === 'share') {
+    const label = (SCREEN_VIEWS.find(x => x[0] === b.dataset.v) || [])[1] || '';
+    navigator.share({title:`${S.name}: projector screen`, text:`Watch ${S.name} live${label === 'Auto' ? '' : ` (${label.toLowerCase()})`}`, url}).catch(() => {});
+  } else if (k === 'renew') {
+    if (!armedScreen) { armedScreen = true; render(); clearTimeout(armedScreenTimer); armedScreenTimer = setTimeout(() => { armedScreen = false; render(); }, 4000); return; }
+    clearTimeout(armedScreenTimer); armedScreen = false; renewScreenLinks();
+  }
+});
 // A new sheet link: the old one stops (its viewers are told), captains' and auctioneer's pages follow the new one.
 async function renewSheetLink() {
   if (!S || !S.liveId) return;
@@ -556,6 +635,7 @@ function go(id, projector) {
   route();
 }
 function route() {
+  if (PUB) return render();
   const want = user && access === 'ok' ? new URLSearchParams(location.search).get('a') : null;
   if (want !== aid) {
     if (docUnsub) docUnsub();
@@ -599,7 +679,20 @@ function syncListListener() {
     render();
   }, showErr);
 }
+// A public projector link: the projector screen alone, or a short message while it connects or if the link is off.
+let pubGone = false;
+function renderPub() {
+  syncLogo();
+  applyTheme(S && S.theme ? S.theme : 'royal', S ? S.themeCustom : null);
+  show('proj', true); show('app', false); show('backBtn', false);
+  if (S) { document.title = `${S.name || 'Auction'}: live`; return renderProj(); }
+  $('pTitle').textContent = ''; $('pTeams').classList.add('hide'); setHTML($('pStat'), '');
+  const [big, small] = PUB.bad ? ['This link is incomplete', 'Ask the organiser for the projector link.']
+    : pubGone ? ['This projector link isn’t active', 'Ask the organiser for the current link.'] : ['Connecting…', ''];
+  setHTML($('stage'), `<div class="idle"><div class="big">${big}</div>${small ? `<p>${small}</p>` : ''}</div>`);
+}
 function render() {
+  if (PUB) return renderPub();
   ensureSheetKey();
   syncListListener();
   syncBidListener();
@@ -677,6 +770,7 @@ function renderList() {
 
 function renderSetup() {
   renderPool();
+  renderScreenLinks();
   renderRules();
   renderLogoCtl();
   for (const [id, k] of [['sName','name'],['sPurse','purse'],['sInc','inc'],['sUnit','unit']]) {
@@ -703,6 +797,7 @@ function renderAuction() {
   }
   renderIncs();
   renderPool();
+  renderScreenLinks();
   renderLogoCtl();
   $('bringBtn').disabled = !!c;
 
@@ -1047,6 +1142,7 @@ async function restoreBackup(b) {
     data.logoId = orig.logoId || data.logoId || null;
     if (orig.sheetKey) { data.sheetKey = orig.sheetKey; data.sheetHash = orig.sheetHash; }
     data.sheetId = orig.sheetId || null; // the sheet link people have now
+    data.screenId = orig.screenId || data.screenId || null; // and the projector links
   }
   const open = S && aid === id;
   if (open) clearTimeout(saveTimer); // a half-typed setup change shouldn't land on top of the restored auction
@@ -1058,7 +1154,8 @@ async function restoreBackup(b) {
   if (now) saveBackup(now, id);
   try {
     await setDoc(auctionRef(id), data);
-    poolSaved = null; boardSaved = null; liveSaved = null; bidSaved = null; saveLive(data); // captain pages and the live sheet show the restored auction straight away
+    poolSaved = null; boardSaved = null; liveSaved = null; bidSaved = null; saveLive(data);
+    screenSaved = ''; saveScreen(data); // captain pages and the live sheet show the restored auction straight away
     // links made after the reset stop; the captains' original links work again
     if (orig) for (const tok of allTokens(orig)) if (!keepTok.has(tok)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
     if (data.liveId) await Promise.all((data.teams || []).filter(t => links[t.id]).map(t => setDoc(doc(db, 'capLinks', links[t.id]), {liveId:data.liveId, team:t.id, owner:user.uid}))
@@ -1149,7 +1246,9 @@ const PV_NOTES = {
   squads: 'The projector keeps showing the squads board, even during bidding.',
   live: 'The projector keeps showing the bidding view, even between players.'
 };
-const projLive = () => S.phase === 'auction' && ((S.pview || 'auto') === 'live' || ((S.pview || 'auto') === 'auto' && !!S.current));
+// A public screen link always shows its own view; the projector window follows "Projector shows".
+const projView = () => PUB ? PUB.view : S.pview || 'auto';
+const projLive = () => S.phase === 'auction' && (projView() === 'live' || (projView() === 'auto' && !!S.current));
 
 function squadsHTML(teams, roles) {
   const lastT = S.sold.length ? S.sold[S.sold.length - 1].t : null;
@@ -1328,7 +1427,9 @@ function fitSquads(plan) {
 }
 
 function renderProj() {
-  const n = S.teams.length, flashing = flashOn(S.flash), c = S.current, f = S.flash;
+  // the public Squads link shows only the squads board: no SOLD card or stamp (it still jumps to the buying team)
+  const sqOnly = !!PUB && PUB.view === 'squads';
+  const n = S.teams.length, flashing = flashOn(S.flash) && !sqOnly, c = S.current, f = S.flash;
   // after SOLD or Unsold the player's card stays up for a few seconds with the result on it
   const res = flashing && !c && f && f.p && S.phase === 'auction' ? f : null;
   const live = projLive() || !!res;
@@ -1708,7 +1809,7 @@ $('resetBtn').addEventListener('click', e => {
   // Captain links stop working (the saved copy remembers them, and Restore switches them back on).
   // The live sheet link and the logo stay.
   for (const tok of allTokens(S)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
-  const keep = {name:S.name, logoId:S.logoId || null, liveId:S.liveId || null, sheetId:S.sheetId || null, sheetKey:S.sheetKey || null, sheetHash:S.sheetHash || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
+  const keep = {name:S.name, logoId:S.logoId || null, liveId:S.liveId || null, sheetId:S.sheetId || null, screenId:S.screenId || null, sheetKey:S.sheetKey || null, sheetHash:S.sheetHash || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
   S = Object.assign(fresh(keep.name), keep);
   commit();
   poolMessage('');
@@ -1911,7 +2012,19 @@ watchVersion(new URL(import.meta.url).searchParams.get('v'), v => {
   show('updBar', true);
 });
 $('updBtn').addEventListener('click', () => reloadFresh(newVer));
-onAuthStateChanged(auth, u => {
+if (PUB) {
+  // no sign-in here: follow the screen copy while the page is on screen (a phone in a pocket stops after a minute)
+  window.__appReady = true;
+  if (!PUB.bad) whileVisible(() => onSnapshot(doc(db, 'live', PUB.id), snap => {
+    const d = snap.exists() ? snap.data() : null;
+    if (!d || d.kind !== 'screen' || !Array.isArray(d.teams)) {
+      if (!snap.metadata.fromCache) { pubGone = true; S = null; render(); }
+      return;
+    }
+    pubGone = false; S = d; render();
+  }, err => { console.error(err); }), 60000);
+  render();
+} else onAuthStateChanged(auth, u => {
   window.__appReady = true;
   user = u || null;
   watchAccess();

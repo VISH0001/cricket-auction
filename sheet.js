@@ -1,6 +1,6 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
-import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612250953';
-import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible } from './shared.js?v=202612250953';
+import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612251122';
+import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, watchPhotos, initials } from './shared.js?v=202612251122';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -40,7 +40,7 @@ function rows() {
   // players typed in by hand (not on the uploaded list)
   for (const x of sold) if (!x.pid) out.push({sn:null, name:x.name, role:x.role, st:'sold', team:x.team, price:x.price});
   for (const x of uns) if (!x.pid) out.push({sn:null, name:x.name, role:x.role, st:'uns'});
-  if (c && !c.pid) out.push({sn:null, name:c.name, role:c.role, details:c.details, st:'block'});
+  if (c && !c.pid) out.push({sn:null, name:c.name, role:c.role, details:c.details, photo:c.photo || '', st:'block'});
   return out;
 }
 
@@ -72,6 +72,9 @@ function render() {
   const opts = '<option value="">All teams</option>' + (L.teams || []).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
   if (sel._h !== opts) { sel.innerHTML = opts; sel._h = opts; sel.value = teamF; }
 
+  // a small photo before each name, once any player has one (players without a photo get their initials)
+  const pics = all.some(r => r.photo);
+  const face = r => pics ? `<span class="av" data-i="${esc(initials(r.name))}">${r.photo ? photoTag(r.photo, 'ph', '', 120).replace('<img ', '<img loading="lazy" decoding="async" ') : ''}</span>` : '';
   const q = norm(query);
   const shown = all.filter(r => (filter === 'all' || r.st === filter || (filter === 'left' && r.st === 'block'))
     && (!teamF || r.team === teamF)
@@ -82,8 +85,8 @@ function render() {
     const tm = t ? `<span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span>` : '';
     return `<tr class="${r.st}"${t ? ` style="--tc:${esc(t.color)}"` : ''}>
       <td class="no">${r.sn ?? '–'}</td>
-      <td class="nm"><b>${esc(r.name)}</b><span class="m">${r.role ? `<span class="rl" style="margin:0">${esc(r.role)}</span>` : ''}</span>
-        ${r.details ? `<span class="sub m">${esc(r.details)}</span>` : ''}${r.unavail ? `<span class="sub un m">${esc(unText(r.unavail))}</span>` : ''}</td>
+      <td class="nm"><div class="pw">${face(r)}<div><b>${esc(r.name)}</b><span class="m">${r.role ? `<span class="rl" style="margin:0">${esc(r.role)}</span>` : ''}</span>
+        ${r.details ? `<span class="sub m">${esc(r.details)}</span>` : ''}${r.unavail ? `<span class="sub un m">${esc(unText(r.unavail))}</span>` : ''}</div></div></td>
       <td class="w">${esc(r.role || '')}</td>
       <td class="w">${esc(r.details || '')}</td>
       <td class="w" style="color:var(--unsInk)">${esc(r.unavail || '')}</td>
@@ -176,4 +179,5 @@ function connectRoom() {
   open();
   return () => { closed = true; liveMode = false; clearTimeout(retryTimer); clearTimeout(fallbackTimer); clearInterval(keepAlive); try { ws && ws.close(); } catch (e) {} };
 }
+watchPhotos();
 watchVersion(new URL(import.meta.url).searchParams.get('v'), v => reloadFresh(v));
