@@ -85,6 +85,9 @@ async function verifyGoogle(env, jwt) {
   return {sub:String(body.sub), email};
 }
 
+// Open sign-up (OPEN_SIGNUP = "true" in wrangler.jsonc): every signed-in account may create auctions, no approval.
+const openSignup = env => String(env.OPEN_SIGNUP || '').toLowerCase() === 'true';
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname;
@@ -100,7 +103,7 @@ export default {
     }
 
     // accounts
-    if (p === '/api/auth/config') return json({googleClientId:env.GOOGLE_CLIENT_ID || ''});
+    if (p === '/api/auth/config') return json({googleClientId:env.GOOGLE_CLIENT_ID || '', openSignup:openSignup(env)});
     if (p === '/api/auth/google') {
       if (request.method !== 'POST') return err('not-found', 404);
       if (!env.GOOGLE_CLIENT_ID) return err('auth/google-not-set-up', 400);
@@ -133,7 +136,7 @@ export default {
         if (r.ok) {
           const u = await r.json();
           who = {uid:u.uid, email:u.email, admin:!!u.admin, approved:!!u.admin};
-          if (!who.admin) who.approved = (await internalGet(env, 'a', 'approved/' + u.uid)).exists;
+          if (!who.admin) who.approved = openSignup(env) || (await internalGet(env, 'a', 'approved/' + u.uid)).exists;
         }
       }
       // the Store trusts only these two headers, which only this code sets
@@ -384,7 +387,7 @@ export class Accounts extends DurableObject {
       if (route === '/auth/signout') { if (token) await this.ctx.storage.delete('s:' + token); return json({ok:true}); }
       if (route === '/auth/me') {
         const u = await this.session(token);
-        return u ? json({user:{uid:u.uid, email:u.email}}) : err('auth/no-session', 401);
+        return u ? json({user:{uid:u.uid, email:u.email, admin:u.email === this.adminEmail()}}) : err('auth/no-session', 401);
       }
       if (route === '/auth/reset') return await this.reset(token, body);
       if (route === '/internal/google') return await this.google(body);
@@ -425,7 +428,7 @@ export class Accounts extends DurableObject {
     const u = {uid, email, salt, iter:PBKDF2_ITER, hash:await hashPassword(password, salt), created:Date.now()};
     await this.ctx.storage.put('u:' + uid, u);
     await this.ctx.storage.put('e:' + email, uid);
-    return json({token:await this.newSession(uid), user:{uid, email}});
+    return json({token:await this.newSession(uid), user:{uid, email, admin:email === this.adminEmail()}});
   }
 
   async signin(body) {
@@ -444,7 +447,7 @@ export class Accounts extends DurableObject {
       return err('auth/invalid-credential', 401);
     }
     if (f.n || f.until) await this.ctx.storage.delete(fk);
-    return json({token:await this.newSession(u.uid), user:{uid:u.uid, email:u.email}});
+    return json({token:await this.newSession(u.uid), user:{uid:u.uid, email:u.email, admin:u.email === this.adminEmail()}});
   }
 
   // Signed in with Google (the Worker has checked Google's token): the account for this Google account, or
@@ -466,14 +469,17 @@ export class Accounts extends DurableObject {
       await this.ctx.storage.put('u:' + u.uid, u);
       await this.ctx.storage.put('g:' + sub, u.uid);
     }
-    return json({token:await this.newSession(u.uid), user:{uid:u.uid, email:u.email}});
+    return json({token:await this.newSession(u.uid), user:{uid:u.uid, email:u.email, admin:u.email === this.adminEmail()}});
   }
 
   // The organiser sets a temporary password for someone who forgot theirs (no emails yet).
   async reset(token, body) {
     const me = await this.session(token);
     if (!me || me.email !== this.adminEmail()) return err('auth/not-allowed', 403);
-    const u = body.uid ? await this.ctx.storage.get('u:' + body.uid) : null;
+    // by account id (approvals list) or by email ("Reset a password" box)
+    let uid = body.uid;
+    if (!uid && body.email) uid = await this.ctx.storage.get('e:' + String(body.email).trim().toLowerCase());
+    const u = uid ? await this.ctx.storage.get('u:' + uid) : null;
     if (!u) return err('auth/user-not-found', 404);
     const password = rand(9).replace(/[-_]/g, 'k');
     u.salt = rand(16); u.iter = PBKDF2_ITER; u.hash = await hashPassword(password, u.salt);

@@ -19,7 +19,7 @@ Live site: https://cricket.paddleup.workers.dev/ (Cloudflare Workers, deployed f
 
 - **Website files**: served by Cloudflare Workers from this repo (`wrangler.jsonc`, `.assetsignore`); every push to `main` deploys.
 - **Accounts, data and live updates**: `worker.js`. Accounts (email + scrambled password, 90-day sessions) are in the `Accounts` Durable Object. The app's data lives in `Store` Durable Objects, one per channel (a person's auctions, an auction's public copies and bids, links, approvals), with the same access rules. Pages talk to it through `cloud-auth.js` and `cloud-db.js` over live connections.
-- **Approvals**: every new account waits for the organiser (gayarivishal@gmail.com). That account can only be created with the one-time setup code (its hash is in `wrangler.jsonc`). There are no emails yet: a forgotten password gets a temporary one from the organiser's "New accounts" card.
+- **Approvals**: with `OPEN_SIGNUP` "false", every new account waits for the organiser (`ADMIN_EMAIL` in `wrangler.jsonc`). That account can only be created with the one-time setup code (its hash is in `wrangler.jsonc`). There are no emails yet: a forgotten password gets a temporary one from the organiser's "New accounts" card.
 
 ## Players list
 
@@ -41,7 +41,7 @@ Bids are checked and applied by the auctioneer's open control panel: the bid mus
 
 ## Accounts: Google or email and password, and approval
 
-The organiser (admin) is **gayarivishal@gmail.com** (`ADMIN_EMAIL` in `wrangler.jsonc`). Every other new account waits until the organiser approves it on the "New accounts" card under My auctions (Approve, Decline, Remove access, New password).
+The organiser (admin) is the account set as `ADMIN_EMAIL` in `wrangler.jsonc`; the server tells the app which account that is, so the email isn't in any page. Anyone can sign up and create auctions straight away (`OPEN_SIGNUP` "true" in `wrangler.jsonc`); the organiser has a "Reset a password" box under My auctions for people who forget theirs. With `OPEN_SIGNUP` "false", new accounts wait for the organiser on a "New accounts" card (Approve, Decline, Remove access, New password).
 
 People sign in with **Continue with Google** or with an email and password. With Google, the page gets an ID token from Google and `worker.js` checks it (Google's signature, made for this site's client ID, not expired, email verified) before opening the account, so nobody can use someone else's email. The organiser's email needs no setup code when signing in with Google. A Google sign-in with an email that already has a password account opens that same account (the password keeps working). Someone who forgets a password asks the organiser, whose "New password" button gives a temporary one. The Google button shows only once `GOOGLE_CLIENT_ID` in `wrangler.jsonc` is set to the site's OAuth client ID from Google Cloud (Google Auth Platform → Clients → Web application, with `https://cricket.paddleup.workers.dev` as an authorised JavaScript origin).
 

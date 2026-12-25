@@ -170,8 +170,8 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <div class="alist" id="aList"></div>
 </div>
 <div class="card hide" id="approvalCard">
-  <h2>New accounts</h2>
-  <p class="note" style="margin:-4px 0 6px">Only you see this. People who create an account wait here until you approve them. “New password” gives someone who forgot theirs a temporary one.</p>
+  <h2 id="apH">New accounts</h2>
+  <p class="note" id="apNote" style="margin:-4px 0 6px">Only you see this. People who create an account wait here until you approve them. “New password” gives someone who forgot theirs a temporary one.</p>
   <div class="alist" id="apBody"></div>
 </div>
 <div class="card hide" id="backupCard">
@@ -206,6 +206,12 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .pool b em{font-style:normal;font-size:12px;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:1px}
 .pool small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
 .pool small.un{color:var(--ball)}
+.drivehelp{margin:10px 0 0;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg)}
+.drivehelp summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--accent)}
+.drivehelp[open]{padding-bottom:6px}
+.drivehelp p,.drivehelp ol{margin:0 0 10px;font-size:15px}
+.drivehelp ol{padding-left:22px}
+.drivehelp li{margin:0 0 4px}
 .pool .sn{flex:none;width:30px;text-align:right;font:700 14px/1 var(--cond);color:var(--mute)}
 .pool .av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font:700 13px/1 var(--cond)}
 .pool .tag{flex:none;font-size:13px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--c,var(--line));color:#fff}
@@ -247,13 +253,29 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612251624" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612251639" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
   </div>
   <p class="poolmsg hide" id="poolMsg" role="status"></p>
   <p class="note" style="margin:8px 0 0">Excel (.xlsx) or CSV. From Google Sheets: File → Download → Microsoft Excel (.xlsx). From Numbers: File → Export To → Excel.</p>
+  <details class="drivehelp">
+    <summary>Photos from Google Drive or a Google Form? Make the folder public first</summary>
+    <p>Photos only show if anyone with the link can view them. If players sent photos through a Google Form, they’re all in one Drive folder, usually called “<i>your form name</i> (File responses)”. Share that whole folder once and every photo in it works.</p>
+    <p><b>On a computer</b></p>
+    <ol>
+      <li>Open <a href="https://drive.google.com" target="_blank" rel="noopener">drive.google.com</a> and find the folder with the photos. For a Google Form: open the form, go to <b>Responses</b>, and tap the photo question’s folder link.</li>
+      <li>Right-click the folder, then choose <b>Share</b> → <b>Share</b>.</li>
+      <li>Under <b>General access</b>, change <b>Restricted</b> to <b>Anyone with the link</b>, keep it as <b>Viewer</b>, and tap <b>Done</b>.</li>
+    </ol>
+    <p><b>On a phone (Google Drive app)</b></p>
+    <ol>
+      <li>Find the folder and tap <b>⋮</b> next to it, then <b>Share</b>.</li>
+      <li>Tap <b>Restricted</b> under General access (or <b>Manage access</b>), and change it to <b>Anyone with the link</b>.</li>
+    </ol>
+    <p>Then put each photo’s Drive link in the sheet’s photo column. In a sheet made from Google Form responses, the links are already there: copy that column across.</p>
+  </details>
   <p class="note" id="poolInfo"></p>
   <div class="sheetrow" id="sheetRow">
     <span class="plabel">Live players sheet</span>
@@ -687,6 +709,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612251624"></script>
+<script type="module" src="app.js?v=202612251639"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ export const sessionToken = () => { try { return localStorage.getItem(KEY) || ''
 function storeToken(t) { try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); } catch (e) {} }
 
 function mkUser(u) {
-  return {uid:u.uid, email:u.email, emailVerified:true, async reload() {}, async getIdToken() { return sessionToken(); }};
+  return {uid:u.uid, email:u.email, admin:!!u.admin, emailVerified:true, async reload() {}, async getIdToken() { return sessionToken(); }};
 }
 async function api(path, body, token) {
   let r;
@@ -82,10 +82,13 @@ export async function signInWithGoogle(credential) {
   setUser(d.user, d.token);
   return {user:current};
 }
-// The site's Google client ID ('' when Google sign-in isn't set up).
-export async function googleClientId() {
-  try { return (await api('config')).googleClientId || ''; } catch (e) { return ''; }
+// The site's settings: {googleClientId ('' = no Google button), openSignup (true = no approval needed)}.
+let configP = null;
+export function authConfig() {
+  if (!configP) configP = api('config').catch(() => { configP = null; return {}; });
+  return configP;
 }
+export async function googleClientId() { return (await authConfig()).googleClientId || ''; }
 export async function signOut() {
   const t = sessionToken();
   setUser(null, null);
@@ -95,4 +98,5 @@ export async function signOut() {
 export async function sendPasswordResetEmail() { throw Object.assign(new Error('Ask the organiser'), {code:'auth/reset-by-organiser'}); }
 export async function sendEmailVerification() {}
 // The organiser gives someone a new temporary password. Returns {password, email}.
-export async function adminResetPassword(uid) { return api('reset', {uid}, sessionToken()); }
+// Give it an account id, or {email}.
+export async function adminResetPassword(who) { return api('reset', typeof who === 'object' ? who : {uid:who}, sessionToken()); }

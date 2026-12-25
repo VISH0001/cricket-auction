@@ -2,19 +2,19 @@
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword, signInWithGoogle, googleClientId
-} from './cloud-auth.js?v=202612251624';
+  sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword, signInWithGoogle, googleClientId, authConfig
+} from './cloud-auth.js?v=202612251639';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612251624';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251624';
-import { readPlayersFile } from './players.js?v=202612251624';
+} from './cloud-db.js?v=202612251639';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251639';
+import { readPlayersFile } from './players.js?v=202612251639';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 4:24 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 4:39 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -131,7 +131,7 @@ function authErr(err) {
   if (c.includes('missing-password')) return 'Enter a password.';
   if (c.includes('too-many-requests')) return 'Too many attempts. Wait a few minutes and try again.';
   if (c.includes('network-request-failed')) return 'No internet connection. Check it and try again.';
-  if (c.includes('setup-code-required')) return 'This is the organiser’s email: enter the setup code too.';
+  if (c.includes('setup-code-required')) return 'This email needs the setup code: enter it below.';
   if (c.includes('setup-code-wrong')) return 'That setup code isn’t right.';
   if (c.includes('reset-by-organiser')) return gState === 'ready' ? 'If you signed up with Google, use “Continue with Google”. Otherwise ask the organiser to give you a new password.' : 'Ask the organiser to give you a new password.';
   if (c.includes('use-google')) return 'This account signs in with Google: tap “Continue with Google” above.';
@@ -142,11 +142,11 @@ function authErr(err) {
 }
 
 /* ---------- who may use the app ---------- */
-// Every new account waits until the organiser (ADMIN_EMAIL) approves it; until then it can't create or open
+// Every new account waits until the organiser approves it (unless sign-up is open); until then it can't create or open
 // auctions. The server (worker.js) enforces this; these screens explain the wait and give the organiser the
 // approve / decline buttons. (Email checks come later: for now accounts count as confirmed.)
-const ADMIN_EMAIL = 'gayarivishal@gmail.com';
-const isAdmin = () => !!user && (user.email || '').toLowerCase() === ADMIN_EMAIL;
+// the server says which account is the organiser's (its email isn't in the page)
+const isAdmin = () => !!user && !!user.admin;
 let access = null;         // null while checking, then 'verify' (email not confirmed), 'waiting', 'declined' or 'ok'
 let accessStops = [], myRequest, accessMsg = '', verifyTimer = null;
 function setAccess(a) {
@@ -166,7 +166,17 @@ function watchAccess() {
     verifyTimer = setInterval(() => recheckVerified(false), 8000);
     return;
   }
-  if (isAdmin()) { access = 'ok'; watchApprovals(); return; }
+  const gen = ++accessGen;
+  // open sign-up: everyone's in straight away (the organiser gets a "Reset a password" box instead of approvals)
+  if (isAdmin()) { access = 'ok'; authConfig().then(c => { if (gen !== accessGen) return; openSignup = !!c.openSignup; if (!openSignup) watchApprovals(); render(); }); return; }
+  authConfig().then(c => {
+    if (gen !== accessGen || !user) return;
+    openSignup = !!c.openSignup;
+    if (openSignup) setAccess('ok'); else watchApproval();
+  });
+}
+let accessGen = 0, openSignup = false;
+function watchApproval() {
   let approved = null;
   const decide = () => {
     if (approved === null || myRequest === undefined) return;
@@ -235,6 +245,12 @@ function watchApprovals() {
 function renderApprovals() {
   show('approvalCard', isAdmin() && access === 'ok');
   if (!isAdmin()) return;
+  if (openSignup) {
+    $('apH').textContent = 'Reset a password'; show('apNote', false);
+    if (!$('rpForm')) setHTML($('apBody'), `<p class="note" style="margin:-4px 0 12px">Anyone can sign up and create auctions. If someone who uses a password forgets it, type their email to give them a temporary one. Google sign-ins don’t need this.</p>
+      <form id="rpForm" class="newf"><div><label for="rpEmail">Their email</label><input id="rpEmail" type="email" required autocomplete="off"></div><button type="submit" class="go">New password</button></form><p class="msg" id="rpMsg" style="margin-top:10px"></p>`);
+    return;
+  }
   const when2 = t => when(tsMs(t));
   const row = (x, btns, note) => `<div class="acard"><div><h3 style="font-size:19px">${esc(x.email || x.uid)}</h3><p class="note">${note}</p></div><div class="acts">${btns}</div></div>`;
   // a request left over from an account that's already approved isn't shown (and is tidied away)
@@ -252,7 +268,7 @@ async function approvalAction(act, uid) {
   try {
     if (act === 'ok') {
       const r = apReq.find(x => x.uid === uid) || {};
-      await setDoc(doc(db, 'approved', uid), {email:r.email || '', at:serverTimestamp(), by:ADMIN_EMAIL});
+      await setDoc(doc(db, 'approved', uid), {email:r.email || '', at:serverTimestamp(), by:'organiser'});
       await deleteDoc(doc(db, 'requests', uid));
       tip(`${r.email || 'The account'} is approved and can start using the app.`);
     } else if (act === 'no') {
@@ -1602,7 +1618,9 @@ async function onGoogle(resp) {
 addEventListener('resize', () => { if (gState === 'ready') drawGoogle(); });
 
 // the organiser's account can only be created with the setup code
-const codeRowSync = () => show('codeRow', mode === 'up' && $('aEmail').value.trim().toLowerCase() === ADMIN_EMAIL);
+// the setup-code box appears only when the server asks for it (creating the organiser's account with a password)
+let needCode = false;
+const codeRowSync = () => show('codeRow', mode === 'up' && needCode);
 $('aEmail').addEventListener('input', codeRowSync);
 $('modeUp').addEventListener('click', () => setTimeout(codeRowSync));
 $('modeIn').addEventListener('click', () => setTimeout(codeRowSync));
@@ -1614,9 +1632,12 @@ $('authForm').addEventListener('submit', async e => {
   authMsg(''); btn.disabled = true;
   try {
     if (mode === 'in') await signInWithEmailAndPassword(auth, email, pw);
-    else await createUserWithEmailAndPassword(auth, email, pw, email.toLowerCase() === ADMIN_EMAIL ? {setupCode:$('aCode').value.trim()} : undefined);
+    else await createUserWithEmailAndPassword(auth, email, pw, $('aCode').value.trim() ? {setupCode:$('aCode').value.trim()} : undefined);
     $('aPass').value = '';
-  } catch (err) { authMsg(authErr(err), true); }
+  } catch (err) {
+    if (/setup-code/.test(err.code || '')) { needCode = true; codeRowSync(); $('aCode').focus(); }
+    authMsg(authErr(err), true);
+  }
   finally { btn.disabled = false; }
 });
 $('forgotBtn').addEventListener('click', async () => {
@@ -1630,6 +1651,19 @@ $('accBody').addEventListener('click', e => {
   if (b.dataset.acc === 'send') sendVerifyEmail();
   else if (b.dataset.acc === 'check') recheckVerified(true);
   else { history.replaceState(null, '', location.pathname); signOut(auth); }
+});
+// open sign-up: the organiser gives a forgotten password a temporary replacement, by email
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'rpForm') return;
+  e.preventDefault();
+  const email = $('rpEmail').value.trim(), m = $('rpMsg');
+  m.textContent = 'Working…';
+  try {
+    const r = await adminResetPassword({email});
+    m.innerHTML = `New password for <b>${esc(r.email)}</b>: <code style="font-size:18px;user-select:all">${esc(r.password)}</code>. Send it to them; they can sign in with it straight away.`;
+  } catch (err) {
+    m.textContent = err && err.code === 'auth/user-not-found' ? 'There’s no account with that email.' : 'Couldn’t do that: ' + ((err && err.message) || err);
+  }
 });
 $('apBody').addEventListener('click', e => {
   const b = e.target.closest('button[data-ap]'); if (!b) return;
