@@ -239,69 +239,12 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
     <div><label for="sUnit">Money unit</label><input id="sUnit" maxlength="10"></div>
   </div>
   <div style="margin-top:16px"><label>Tournament logo</label><div class="logoctl" data-logoctl></div></div>
-  <div style="margin-top:16px"><label>Theme (also changes the projector screen)</label><div class="themes" data-themes></div></div>
   <div class="trows" id="teamRows"></div>
   <p class="msg" id="tlMsg" role="status"></p>
   <p class="note">Team names are examples — type your own, and tap <b>+ Logo</b> to add a team’s logo (it shows on the projector, the squads board, captains’ pages and the live sheet). The number of teams is locked once the auction starts; names, colours and logos can still be changed on the <b>Teams &amp; rules</b> tab.</p>
   <p class="err hide" id="setupErr"></p>
-  <button class="go" id="startBtn" type="button">Lock teams and start auction</button>
-</div>
-<div id="rulesHostSetup" style="display:contents">
-<div class="card" id="rulesCard">
-  <h2>Squad rules</h2>
-  <p class="note" style="margin:-4px 0 12px">Optional. Leave a box empty to switch that rule off. You can change these during the auction too.</p>
-  <div class="g2">
-    <div><label for="rMin">Minimum players per team</label><input id="rMin" type="number" min="0" inputmode="numeric" placeholder="e.g. 20"></div>
-    <div><label for="rMinPrice">Base price to keep aside per player</label><input id="rMinPrice" type="number" min="0" inputmode="numeric" placeholder="e.g. 1"></div>
-    <div><label for="rMax">Maximum players per team</label><input id="rMax" type="number" min="0" inputmode="numeric" placeholder="e.g. 25"></div>
-  </div>
-  <p class="note" id="rulesNote"></p>
-</div>
-</div>
-<div id="poolHostSetup" style="display:contents">
-<div class="card" id="poolCard">
-  <h2>Players list</h2>
-  <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
-  <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612251701" download="players-template.xlsx">Download blank sheet</a>
-    <button type="button" id="poolUp">Upload players sheet</button>
-    <button type="button" id="poolClear" class="danger hide">Remove list</button>
-    <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
-  </div>
-  <p class="poolmsg hide" id="poolMsg" role="status"></p>
-  <p class="note" style="margin:8px 0 0">Excel (.xlsx) or CSV. From Google Sheets: File → Download → Microsoft Excel (.xlsx). From Numbers: File → Export To → Excel.</p>
-  <details class="drivehelp">
-    <summary>Photos from Google Drive or a Google Form? Make the folder public first</summary>
-    <p>Photos only show if anyone with the link can view them. If players sent photos through a Google Form, they’re all in one Drive folder, usually called “<i>your form name</i> (File responses)”. Share that whole folder once and every photo in it works.</p>
-    <p><b>On a computer</b></p>
-    <ol>
-      <li>Open <a href="https://drive.google.com" target="_blank" rel="noopener">drive.google.com</a> and find the folder with the photos. For a Google Form: open the form, go to <b>Responses</b>, and tap the photo question’s folder link.</li>
-      <li>Right-click the folder, then choose <b>Share</b> → <b>Share</b>.</li>
-      <li>Under <b>General access</b>, change <b>Restricted</b> to <b>Anyone with the link</b>, keep it as <b>Viewer</b>, and tap <b>Done</b>.</li>
-    </ol>
-    <p><b>On a phone (Google Drive app)</b></p>
-    <ol>
-      <li>Find the folder and tap <b>⋮</b> next to it, then <b>Share</b>.</li>
-      <li>Tap <b>Restricted</b> under General access (or <b>Manage access</b>), and change it to <b>Anyone with the link</b>.</li>
-    </ol>
-    <p>Then put each photo’s Drive link in the sheet’s photo column. In a sheet made from Google Form responses, the links are already there: copy that column across.</p>
-  </details>
-  <p class="note" id="poolInfo"></p>
-  <div class="sheetrow" id="sheetRow">
-    <span class="plabel">Live players sheet</span>
-    <span class="note" style="margin:0">A view-only page for captains: sold rows turn green, unsold rows red, updated as you go.</span>
-    <div id="sheetHostSetup"><div class="prow" id="sheetLink"></div></div>
-  </div>
-  <input id="poolSearch" type="search" placeholder="Search players" aria-label="Search players" class="hide" style="margin-top:10px">
-  <ul class="pool" id="poolList"></ul>
-</div>
-</div>
-<div id="scrHostSetup" style="display:contents">
-<div class="card" id="scrCard">
-  <h2>Public projector links</h2>
-  <p class="note" style="margin:-4px 0 12px">Anyone with one of these links can watch the projector screen live on a TV, laptop or phone, without signing in. They can only watch.</p>
-  <div id="scrBody"></div>
-</div>
+  <p class="note" style="margin:14px 0 12px">Next, on the control panel: upload your players list (<b>Players</b> tab), set squad rules (<b>Teams &amp; rules</b>), pick a theme and get the projector links (<b>Projector</b>), and share captain and sheet links (<b>Links</b>).</p>
+  <button class="go" id="startBtn" type="button">Lock teams and open the control panel</button>
 </div>
 <style>
 .scrl{display:grid}
@@ -503,7 +446,18 @@ tr.stopped td{opacity:.75}
       <div class="trows" id="teamRowsA"></div>
       <p class="msg" id="tlMsgA" role="status"></p>
     </div>
-    <div id="rulesHostAuction" style="display:contents"></div>
+    <div id="rulesHostAuction" style="display:contents">
+<div class="card" id="rulesCard">
+  <h2>Squad rules</h2>
+  <p class="note" style="margin:-4px 0 12px">Optional. Leave a box empty to switch that rule off. You can change these during the auction too.</p>
+  <div class="g2">
+    <div><label for="rMin">Minimum players per team</label><input id="rMin" type="number" min="0" inputmode="numeric" placeholder="e.g. 20"></div>
+    <div><label for="rMinPrice">Base price to keep aside per player</label><input id="rMinPrice" type="number" min="0" inputmode="numeric" placeholder="e.g. 1"></div>
+    <div><label for="rMax">Maximum players per team</label><input id="rMax" type="number" min="0" inputmode="numeric" placeholder="e.g. 25"></div>
+  </div>
+  <p class="note" id="rulesNote"></p>
+</div>
+    </div>
   </div>
   <div class="col">
     <div class="card" id="bidRulesCard">
@@ -529,7 +483,39 @@ tr.stopped td{opacity:.75}
 <!-- Players -->
 <div class="tpanel cols hide" id="tp-players" role="tabpanel" aria-labelledby="tab-players">
   <div class="col">
-    <div id="poolHostAuction" style="display:contents"></div>
+    <div id="poolHostAuction" style="display:contents">
+<div class="card" id="poolCard">
+  <h2>Players list</h2>
+  <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
+  <div class="dec" style="margin:0">
+    <a class="btnlink" href="players-template.xlsx?v=202612251849" download="players-template.xlsx">Download blank sheet</a>
+    <button type="button" id="poolUp">Upload players sheet</button>
+    <button type="button" id="poolClear" class="danger hide">Remove list</button>
+    <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+  </div>
+  <p class="poolmsg hide" id="poolMsg" role="status"></p>
+  <p class="note" style="margin:8px 0 0">Excel (.xlsx) or CSV. From Google Sheets: File → Download → Microsoft Excel (.xlsx). From Numbers: File → Export To → Excel.</p>
+  <details class="drivehelp">
+    <summary>Photos from Google Drive or a Google Form? Make the folder public first</summary>
+    <p>Photos only show if anyone with the link can view them. If players sent photos through a Google Form, they’re all in one Drive folder, usually called “<i>your form name</i> (File responses)”. Share that whole folder once and every photo in it works.</p>
+    <p><b>On a computer</b></p>
+    <ol>
+      <li>Open <a href="https://drive.google.com" target="_blank" rel="noopener">drive.google.com</a> and find the folder with the photos. For a Google Form: open the form, go to <b>Responses</b>, and tap the photo question’s folder link.</li>
+      <li>Right-click the folder, then choose <b>Share</b> → <b>Share</b>.</li>
+      <li>Under <b>General access</b>, change <b>Restricted</b> to <b>Anyone with the link</b>, keep it as <b>Viewer</b>, and tap <b>Done</b>.</li>
+    </ol>
+    <p><b>On a phone (Google Drive app)</b></p>
+    <ol>
+      <li>Find the folder and tap <b>⋮</b> next to it, then <b>Share</b>.</li>
+      <li>Tap <b>Restricted</b> under General access (or <b>Manage access</b>), and change it to <b>Anyone with the link</b>.</li>
+    </ol>
+    <p>Then put each photo’s Drive link in the sheet’s photo column. In a sheet made from Google Form responses, the links are already there: copy that column across.</p>
+  </details>
+  <p class="note" id="poolInfo"></p>
+  <input id="poolSearch" type="search" placeholder="Search players" aria-label="Search players" class="hide" style="margin-top:10px">
+  <ul class="pool" id="poolList"></ul>
+</div>
+    </div>
   </div>
   <div class="col">
     <div class="card">
@@ -571,7 +557,13 @@ tr.stopped td{opacity:.75}
     </div>
   </div>
   <div class="col">
-    <div id="scrHostAuction" style="display:contents"></div>
+    <div id="scrHostAuction" style="display:contents">
+<div class="card" id="scrCard">
+  <h2>Public projector links</h2>
+  <p class="note" style="margin:-4px 0 12px">Anyone with one of these links can watch the projector screen live on a TV, laptop or phone, without signing in. They can only watch.</p>
+  <div id="scrBody"></div>
+</div>
+    </div>
   </div>
 </div>
 
@@ -594,7 +586,7 @@ tr.stopped td{opacity:.75}
     <div class="card" id="sheetCard">
       <h2>Live players sheet</h2>
       <p class="note" style="margin:-4px 0 14px">A view-only page anyone can follow: every player, sold rows green, unsold red, updated as you go. Captains’ pages link to it too.</p>
-      <div id="sheetHostAuction"></div>
+      <div id="sheetHostAuction"><div class="prow" id="sheetLink"></div></div>
     </div>
   </div>
 </div>
@@ -725,6 +717,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612251701"></script>
+<script type="module" src="app.js?v=202612251849"></script>
 </body>
 </html>

@@ -3,18 +3,18 @@
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612251701';
+} from './cloud-auth.js?v=202612251849';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612251701';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612251701';
-import { readPlayersFile } from './players.js?v=202612251701';
+} from './cloud-db.js?v=202612251849';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612251849';
+import { readPlayersFile } from './players.js?v=202612251849';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 5:01 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 6:49 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -444,10 +444,6 @@ function revokeLinks(st) {
 // The live players sheet (sheet.html#<liveId>): view-only, for captains and anyone else following the auction.
 const sheetUrl = id => new URL('sheet.html#' + id, location.href.split(/[?#]/)[0]).href;
 function renderSheetLink() {
-  // in setup the sheet link sits in the players card; during the auction it's on the Links tab
-  const host = S.phase === 'setup' ? $('sheetHostSetup') : $('sheetHostAuction');
-  if ($('sheetLink').parentNode !== host) host.appendChild($('sheetLink'));
-  show('sheetRow', S.phase === 'setup');
   setHTML($('sheetLink'), !S.liveId
     ? `<button type="button" data-sheet="make">Create live sheet link</button>`
     : `<button type="button" data-sheet="copy">Copy live sheet link</button>${navigator.share ? '<button type="button" data-sheet="share">Share</button>' : ''}<a class="btnlink" href="${esc(sheetUrl(sheetIdOf(S)))}" target="_blank" rel="noopener">Open</a><button type="button" class="danger${armedSheet ? ' arm' : ''}" data-sheet="renew">${armedSheet ? 'Tap again: old link stops working' : 'New link'}</button>`);
@@ -488,8 +484,6 @@ function saveScreen(st) {
 }
 let armedScreen = false, armedScreenTimer;
 function renderScreenLinks() {
-  const card = $('scrCard'), host = S.phase === 'setup' ? $('scrHostSetup') : $('scrHostAuction');
-  if (card.parentNode !== host) host.appendChild(card);
   setHTML($('scrBody'), !S.screenId
     ? `<button type="button" data-scr="make">Create public projector links</button>`
     : `<div class="scrl">${SCREEN_VIEWS.map(([v, label, what]) => `<div class="scrr"><div><b>${label}</b><span class="note">${what}</span></div>
@@ -724,7 +718,7 @@ function render() {
     renderApprovals();
   } else if (S) {
     $('tTitle').textContent = S.name || 'PaddleUp';
-    $('tSub').textContent = S.phase === 'setup' ? 'Set up the teams, then start the auction'
+    $('tSub').textContent = S.phase === 'setup' ? 'Set up the teams, then open the control panel'
       : `${S.teams.length} teams · purse ${money(S.purse)} each · ${S.sold.length} sold`;
     if (S.phase === 'setup') renderSetup(); else renderAuction();
     renderRestoreHint();
@@ -759,9 +753,6 @@ function renderList() {
 }
 
 function renderSetup() {
-  renderPool();
-  renderScreenLinks();
-  renderRules();
   renderLogoCtl();
   for (const [id, k] of [['sName','name'],['sPurse','purse'],['sInc','inc'],['sUnit','unit']]) {
     const e = $(id); if (document.activeElement !== e) e.value = S[k];
@@ -1028,8 +1019,6 @@ function snMessage(text, bad) {
 let poolQuery = '';
 function renderPool() {
   renderSheetLink();
-  const card = $('poolCard'), host = S.phase === 'setup' ? $('poolHostSetup') : $('poolHostAuction');
-  if (card.parentNode !== host) host.appendChild(card);
   const pool = S.pool || [];
   show('poolClear', pool.length > 0); show('poolSearch', pool.length > 8);
   const st = pool.map(poolStatus), count = k => st.filter(x => x.k === k).length;
@@ -1158,8 +1147,6 @@ function renderTeamRows(box, pre) {
 
 /* ---------- squad rules ---------- */
 function renderRules() {
-  const card = $('rulesCard'), host = S.phase === 'setup' ? $('rulesHostSetup') : $('rulesHostAuction');
-  if (card.parentNode !== host) host.appendChild(card);
   const r = S.rules || {};
   for (const [id, k] of [['rMin', 'minPlayers'], ['rMinPrice', 'minPrice'], ['rMax', 'maxPlayers']]) {
     const e = $(id); if (document.activeElement !== e) e.value = r[k] > 0 ? r[k] : '';

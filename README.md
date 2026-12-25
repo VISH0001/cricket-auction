@@ -4,7 +4,7 @@ A web app for running cricket player auctions with a projector.
 Live site: https://cricket.paddleup.workers.dev/ (Cloudflare Workers, deployed from this repo on every push; settings in wrangler.jsonc and .assetsignore)
 
 - **Accounts:** anyone can create an account with an email and password. Each account has its own auctions, and nobody else can see them.
-- **Setup:** tournament name, number of teams (locked once the auction starts), team names and colours, purse per team, bid increment.
+- **Setup:** tournament name, number of teams (locked once the auction starts), team names, colours and logos, purse per team, bid increment. Everything else (players list, squad rules, theme, projector and sheet links) is on the control panel.
 - **Control panel:** put a player on the block, tap a team to raise the bid, mark them SOLD or Unsold, and undo a bid or a sale if needed.
 - **Projector screen:** a full-screen view of the current player, the current bid, the leading team, the last 10 bids as team-coloured plates, the SOLD or UNSOLD result on the player's card, and every team's remaining purse. It updates live, on the same computer or on a different one signed in to the same account.
 
@@ -65,7 +65,7 @@ In setup, each team row has **+ Logo**. Logos are shrunk to at most 160px and ke
 
 ## Public projector links
 
-The **Public projector links** card (setup and auction screens) gives three view-only links that anyone can open on a TV, laptop or phone without signing in: **Auto** (squads board between players, bidding while a player is on the block), **Squads** (always the squads board, with no SOLD card) and **Bidding** (always the bidding view). Each link always shows its own view, whatever **Projector shows** is set to. All three read one copy, `live/<screenId>`, which holds only what the projector shows and is written by the control panel whenever that changes. **New links** replaces all three (the old ones say they aren't active); reset keeps them, and deleting the auction switches them off.
+The **Public projector links** card (Projector tab) gives three view-only links that anyone can open on a TV, laptop or phone without signing in: **Auto** (squads board between players, bidding while a player is on the block), **Squads** (always the squads board, with no SOLD card) and **Bidding** (always the bidding view). Each link always shows its own view, whatever **Projector shows** is set to. All three read one copy, `live/<screenId>`, which holds only what the projector shows and is written by the control panel whenever that changes. **New links** replaces all three (the old ones say they aren't active); reset keeps them, and deleting the auction switches them off.
 
 ## Running an auction with a projector
 
