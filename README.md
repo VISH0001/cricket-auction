@@ -1,4 +1,4 @@
-# BidStump: cricket player auctions
+# BidStumps: cricket player auctions
 
 A web app for running cricket player auctions with a projector.
 Live site: https://cricket.paddleup.workers.dev/ (Cloudflare Workers, deployed from this repo on every push; settings in wrangler.jsonc and .assetsignore)
@@ -79,4 +79,4 @@ The **Public projector links** card (Projector tab) gives three view-only links 
 - `captain.html`/`captain.js`, `auctioneer.html`/`auctioneer.js`, `sheet.html`/`sheet.js`: the captains', auctioneer's and live sheet pages.
 - `worker.js`: everything on the server (accounts, Google sign-in check, data with its access rules, live sheet rooms). `cloud-auth.js` and `cloud-db.js` are how pages talk to it.
 - `shared.js`: themes and helpers used by every page (including Drive photo links). `players.js` reads the uploaded players sheet; `players-template.xlsx` is the blank one.
-- `logo.svg`, `favicon.svg`, `apple-touch-icon.png`: the BidStump logo and icons. `privacy.html`: the privacy policy.
+- `logo.svg`, `favicon.svg`, `apple-touch-icon.png`: the BidStumps logo and icons. `privacy.html`: the privacy policy.
