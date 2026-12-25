@@ -1,20 +1,20 @@
-// PaddleUp — sign-in, per-account auctions, control panel and projector screen.
+// BidStump — sign-in, per-account auctions, control panel and projector screen.
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612251849';
+} from './cloud-auth.js?v=202612252149';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612251849';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612251849';
-import { readPlayersFile } from './players.js?v=202612251849';
+} from './cloud-db.js?v=202612252149';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612252149';
+import { readPlayersFile } from './players.js?v=202612252149';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 6:49 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 9:49 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -674,7 +674,7 @@ function render() {
   syncBidListener();
   syncLogo();
   syncTeamLogos();
-  // an open auction wears its own theme; sign-in and My auctions wear PaddleUp's (royal = the home page colours)
+  // an open auction wears its own theme; sign-in and My auctions wear BidStump's (royal = the home page colours)
   applyTheme(S ? (S.theme ? S.theme : savedTheme()) : 'royal', S ? S.themeCustom : null);
   const p = isProj() && user && S;
   show('proj', p); show('app', !p);
@@ -696,18 +696,18 @@ function render() {
       setHTML(el, h);
     });
   }
-  // sign-in, approval and My auctions: PaddleUp header with Home; an open auction: its own name and theme
+  // sign-in, approval and My auctions: BidStump header with Home; an open auction: its own name and theme
   const acct = view === 'auth' || view === 'access' || view === 'list' || !S;
   document.documentElement.classList.toggle('acct', acct);
   show('brandL', acct); show('ttlBox', !acct); show('siteHome', acct);
   if (view === 'auth') {
-    $('tTitle').textContent = 'PaddleUp';
+    $('tTitle').textContent = 'BidStump';
     $('tSub').textContent = '';
     $('authNote').textContent = isProj() ? 'Sign in with the same account to show the projector screen.' : '';
     show('authNote', isProj());
     if (gState === 'idle') setupGoogle(); else drawGoogle();
   } else if (view === 'access') {
-    $('tTitle').textContent = 'PaddleUp';
+    $('tTitle').textContent = 'BidStump';
     $('tSub').textContent = 'Signed in as ' + (user.email || '');
     renderAccess();
   } else if (view === 'list') {
@@ -717,13 +717,13 @@ function render() {
     renderList();
     renderApprovals();
   } else if (S) {
-    $('tTitle').textContent = S.name || 'PaddleUp';
+    $('tTitle').textContent = S.name || 'BidStump';
     $('tSub').textContent = S.phase === 'setup' ? 'Set up the teams, then open the control panel'
       : `${S.teams.length} teams · purse ${money(S.purse)} each · ${S.sold.length} sold`;
     if (S.phase === 'setup') renderSetup(); else renderAuction();
     renderRestoreHint();
   } else {
-    $('tTitle').textContent = 'PaddleUp';
+    $('tTitle').textContent = 'BidStump';
     $('tSub').textContent = '';
   }
 }
@@ -1488,7 +1488,7 @@ function renderProj() {
   const live = projLive() || !!res;
   $('pTeams').style.setProperty('--cols', Math.ceil(n / Math.ceil(n / 8)));
   $('pTeams').classList.toggle('hide', !live);
-  $('pTitle').textContent = S.name || 'PaddleUp';
+  $('pTitle').textContent = S.name || 'BidStump';
 
   let h, plan = null, pageNote = '', pages = 1, bidHTML = '';
   if (!live) {
