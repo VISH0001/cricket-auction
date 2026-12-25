@@ -72,12 +72,13 @@ a{color:inherit}
 .screen{container-type:inline-size;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,var(--glow) 0%,var(--field) 45%,var(--night) 100%);box-shadow:0 0 0 10px #05070d,0 0 0 11px rgba(255,255,255,.12),0 40px 80px -20px rgba(0,0,0,.7);color:var(--chalk);display:grid;grid-template-rows:auto 1fr auto}
 .stage::after{content:"";display:block;width:34%;height:16px;margin:10px auto 0;border-radius:0 0 10px 10px;background:#05070d;opacity:.8}
 .s-top{display:flex;align-items:center;gap:1.6cqw;padding:1.8cqw 2.6cqw;background:rgba(0,0,0,.25);font:700 2.5cqw/1 var(--cond)}
-.s-logo{display:grid;place-items:center;width:4.2cqw;height:4.2cqw;border-radius:50%;background:var(--chalk);color:var(--field);font-size:1.7cqw}
+.s-logo{display:block;width:4.6cqw;height:4.6cqw;border-radius:1cqw;background:#fff;padding:.4cqw;object-fit:contain}
 .s-top b{font-weight:700;color:#fff}
 .s-top span:last-child{margin-left:auto;color:rgba(247,244,234,.7);font-weight:600}
 .s-main{display:grid;grid-template-columns:1.45fr 1fr;gap:2cqw;padding:2.4cqw 2.6cqw;min-height:0}
 .s-card{position:relative;display:flex;align-items:center;gap:2.4cqw;padding:2.2cqw;border-radius:1.6cqw;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
-.s-face{flex:none;display:grid;place-items:center;width:13cqw;height:13cqw;border-radius:50%;background:linear-gradient(160deg,#2c5bc4,#0f2a66);border:.4cqw solid rgba(247,244,234,.85);font:800 5cqw/1 var(--cond);color:var(--chalk)}
+.s-face{flex:none;width:14cqw;height:17cqw;border-radius:1.4cqw;overflow:hidden;background:#dfe6f0;border:.35cqw solid rgba(247,244,234,.85);box-shadow:0 1cqw 2cqw rgba(0,0,0,.3)}
+.s-face img{display:block;width:100%;height:100%;object-fit:cover}
 .s-name{font:800 4.6cqw/.95 var(--cond);color:#fff}
 .s-role{display:inline-block;margin-top:1cqw;padding:.4cqw 1.2cqw;border-radius:99px;background:var(--chalk);color:var(--night);font:700 1.7cqw/1.3 var(--cond)}
 .s-base{margin-top:1.2cqw;font:600 1.9cqw/1 Barlow,sans-serif;color:rgba(247,244,234,.75)}
@@ -90,14 +91,16 @@ a{color:inherit}
 .s-bid b{display:block;margin-top:.6cqw;font:800 7cqw/1 var(--cond);color:#fff;font-variant-numeric:tabular-nums}
 .s-bid b small{font-size:2.4cqw;font-weight:700;margin-left:.6cqw;color:rgba(247,244,234,.75)}
 .s-bid em{display:flex;align-items:center;gap:.8cqw;margin-top:.8cqw;font:700 2cqw/1 var(--cond);font-style:normal}
-.s-bid em i{width:1.6cqw;height:1.6cqw;border-radius:50%;background:var(--c,transparent)}
+.s-bid em img{width:2.4cqw;height:2.4cqw;object-fit:contain}
 .s-recent{display:flex;flex-direction:column;gap:.7cqw;min-height:0;overflow:hidden}
+.s-plate img{width:2cqw;height:2cqw;object-fit:contain;margin-right:.6cqw;vertical-align:-.4cqw}
 .s-plate{display:flex;justify-content:space-between;padding:.7cqw 1.2cqw;border-radius:.8cqw;background:color-mix(in srgb,var(--c) 30%,rgba(10,28,69,.6));border-left:.6cqw solid var(--c);font:700 1.8cqw/1.1 var(--cond)}
 .s-plate:first-child{background:color-mix(in srgb,var(--c) 55%,rgba(10,28,69,.4))}
 .s-teams{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2cqw;padding:1.6cqw 2.6cqw 2.2cqw;background:rgba(0,0,0,.32)}
 .s-team{padding:1.1cqw 1.3cqw;border-radius:1cqw;background:rgba(255,255,255,.06);border-top:.6cqw solid var(--c);transition:background .3s}
 .s-team.lead{background:color-mix(in srgb,var(--c) 32%,transparent)}
 .s-team b{display:block;font:700 2cqw/1.05 var(--cond);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-team b img{width:2.2cqw;height:2.2cqw;object-fit:contain;margin-right:.5cqw;vertical-align:-.5cqw}
 .s-team span{display:block;margin-top:.5cqw;font:600 1.6cqw/1.2 Barlow,sans-serif;color:rgba(247,244,234,.75);font-variant-numeric:tabular-nums}
 
 /* sections */
@@ -120,64 +123,24 @@ h2{font-size:clamp(40px,4.6vw,64px);line-height:.95}
 .ticks li{position:relative;padding-left:34px}
 .ticks li::before{content:"";position:absolute;left:0;top:.28em;width:20px;height:20px;border-radius:50%;background:var(--tick) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
 
-/* squads board replica */
-.board{container-type:inline-size;border-radius:14px;padding:3cqw;background:radial-gradient(ellipse at 50% 30%,var(--glow) 0%,var(--field) 50%,var(--night) 100%);color:var(--chalk);box-shadow:0 30px 60px -24px rgba(10,28,69,.55)}
-.board h3{font-size:4.4cqw;color:#fff}
-.board .cols{display:grid;grid-template-columns:repeat(4,1fr);gap:1.8cqw;margin-top:2.6cqw}
-.board .col{border-radius:1.4cqw;background:rgba(0,0,0,.25);overflow:hidden}
-.board .col h4{margin:0;padding:1.4cqw 1.6cqw;background:var(--c);color:#14171f;font:800 2.6cqw/1 var(--cond)}
-.board .col p{display:flex;justify-content:space-between;gap:1cqw;padding:1cqw 1.6cqw;border-top:1px solid rgba(255,255,255,.08);font:600 2.1cqw/1.2 Barlow,sans-serif}
-.board .col p b{font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
-.board .col p.new{background:rgba(255,255,255,.14)}
-.board .col .sum{font:600 1.8cqw/1.2 Barlow,sans-serif;color:rgba(247,244,234,.7);padding:1.2cqw 1.6cqw}
+/* real screenshots */
+.shots{position:relative}
+.tv{display:block;width:100%;height:auto;border-radius:12px;background:#05070d;box-shadow:0 0 0 6px #05070d,0 0 0 7px rgba(255,255,255,.1),0 34px 64px -26px rgba(10,28,69,.6)}
+.projshots{padding:0 0 22% 0}
+.projshots .tv.small{position:absolute;width:56%;left:-5%;bottom:0}
+.phones{display:flex;justify-content:center;gap:24px;align-items:flex-start}
+.phone{width:min(270px,42vw);border-radius:40px;padding:10px;background:#0c0e14;box-shadow:0 30px 60px -20px rgba(10,28,69,.5)}
+.phone img{display:block;width:100%;height:auto;border-radius:31px}
+.phone + .phone{margin-top:48px}
+.win{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);box-shadow:0 30px 60px -28px rgba(10,28,69,.4)}
+.sheetshots{padding:0 6% 10% 0}
+.sheetshots .phone{position:absolute;right:-2%;bottom:0;width:30%;border-radius:26px;padding:6px}
+.sheetshots .phone img{border-radius:21px}
+.panelshot{margin:60px 0 0}
+.panelshot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);box-shadow:0 40px 80px -40px rgba(10,28,69,.45)}
+.panelshot figcaption{margin-top:14px;color:var(--mute);font-size:16px}
 
-/* captain's phone replica */
-.phones{display:flex;justify-content:center;gap:28px;align-items:flex-end}
-.phone{width:min(300px,78vw);border-radius:38px;padding:12px;background:#0c0e14;box-shadow:0 30px 60px -20px rgba(10,28,69,.5)}
-/* the example phone and sheet are pictures of light screens, so they keep light colours in dark mode */
-.phone .in,.sheet{--ink:#14171f;--mute:#5b6170;--mist:#f4f5f7;--line:#dde1e7;color:var(--ink)}
-.phone .in{border-radius:28px;overflow:hidden;background:#fff;color:var(--ink)}
-.phone .hd{padding:26px 20px 18px;background:var(--hawks);color:#fff}
-.phone .hd b{display:block;font:800 30px/1 var(--cond)}
-.phone .hd span{display:block;margin-top:6px;font-weight:600;font-size:15px;opacity:.9}
-.phone .bd{padding:18px 20px 22px}
-.phone .on{font-size:14px;color:var(--mute);font-weight:600}
-.phone .pl{margin-top:2px;font:800 26px/1.05 var(--cond)}
-.phone .cur{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--mist)}
-.phone .cur span{display:block;font-size:13px;color:var(--mute);font-weight:600}
-.phone .cur b{display:block;font:800 34px/1 var(--cond);margin-top:2px}
-.phone .cur em{font-style:normal;font-size:14px;font-weight:600;color:var(--titans)}
-.bidbtn{display:block;width:100%;margin-top:16px;padding:18px 0;border:0;border-radius:16px;background:var(--hawks);color:#fff;font:800 32px/1 var(--cond);text-align:center;animation:glow 1.6s ease-in-out infinite}
-@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(25,167,161,.55)}50%{box-shadow:0 0 0 12px rgba(25,167,161,0)}}
-.phone .meta{display:flex;justify-content:space-between;margin-top:14px;font-size:14px;color:var(--mute);font-weight:600}
-.phone.auct{width:min(220px,58vw)}
-.phone.auct .in{background:var(--night);color:var(--chalk);padding:22px 16px 26px;text-align:center}
-.phone.auct .on{color:rgba(247,244,234,.7)}
-.phone.auct .pl{color:#fff;font-size:22px}
-.soldbtn{display:block;margin-top:18px;padding:30px 0;border-radius:18px;background:var(--red);color:#fff;font:800 40px/1 var(--cond);letter-spacing:.03em}
-.phone.auct small{display:block;margin-top:10px;font-size:13px;color:rgba(247,244,234,.7)}
 
-/* live sheet replica */
-.sheet{border-radius:14px;background:#fff;border:1px solid var(--line);overflow:hidden;box-shadow:0 30px 60px -28px rgba(10,28,69,.35)}
-.sheet .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;background:var(--field);color:#fff}
-.sheet .bar b{font:800 24px/1 var(--cond)}
-.sheet .bar span{font-size:14px;font-weight:600;opacity:.85}
-.sheet .blk{padding:10px 18px;background:#fff7d6;border-bottom:1px solid var(--line);font-weight:600;font-size:15px}
-.sheet table{width:100%;border-collapse:collapse;font-size:15px}
-.sheet td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
-.sheet tr:last-child td{border-bottom:0}
-.sheet .no{width:40px;color:var(--mute);font-variant-numeric:tabular-nums;text-align:right;padding-right:4px}
-.sheet .who{display:flex;align-items:center;gap:10px}
-.sheet .av{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#e7e9ee;color:var(--mute);font:700 14px/1 var(--cond);box-shadow:0 0 0 2px #fff,0 0 0 3px var(--c,var(--line))}
-.sheet .who b{display:block;font-weight:700}
-.sheet .who small{display:block;color:var(--mute);font-size:13px}
-.sheet .st{text-align:right;font-weight:700;white-space:nowrap}
-.sheet tr.sold{background:#eaf7ee}
-.sheet tr.uns{background:#fdecec}
-.sheet tr.uns .st{color:#b3261e}
-.sheet .tm{display:inline-block;margin-right:8px;padding:2px 8px;border-radius:6px;background:var(--c);color:#14171f;font-size:13px}
-
-/* free, with no limits */
 .free{background:var(--night);color:var(--chalk);padding:112px 0}
 .free .big{font:800 clamp(48px,7.4vw,112px)/.92 var(--cond);color:#fff;max-width:11em}
 .free p{margin-top:28px;font-size:20px;max-width:34em;color:rgba(247,244,234,.85)}
@@ -216,22 +179,22 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
   .steps li{padding:22px 0}
   .steps li + li{border-top:1px solid var(--line)}
   .also{columns:1}
-  .phones{gap:14px}
-  .phone{border-radius:30px;padding:9px}
-  .phone .in{border-radius:22px}
-  .phone.auct{display:none}
-  .sheet .hide-s{display:none}
+  .phones{gap:12px}
+  .phone{border-radius:28px;padding:7px}
+  .phone img{border-radius:22px}
+  .phone + .phone{margin-top:32px}
+  .projshots .tv.small{left:0;width:64%}
+  .sheetshots{padding:0 0 18% 0}
+  .sheetshots .phone{width:38%;right:0}
   .btn{min-height:50px;padding:0 20px}
 }
 /* dark mode: the same colours as the app in dark mode */
 @media (prefers-color-scheme:dark){
   :root{--paper:#0f1115;--mist:#151820;--ink:#e9ebf0;--mute:#a0a6b4;--line:#2b303a;--accent:#c9d3ff;--tick:#2459c4}
   .btn.dark{border-color:var(--ink);color:var(--ink)}
-  .sheet{border-color:transparent}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
-  .bidbtn{animation:none}
   .s-stamp{transition:none}
 }
 </style>
@@ -269,10 +232,10 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
 
     <div class="stage">
       <div class="screen" role="img" aria-label="Example projector screen: teams bid for a player, the current bid rises, and the player is stamped SOLD">
-        <div class="s-top"><span class="s-logo">RPL</span><b>Riverside Premier League</b><span id="dLot">Player 14</span></div>
+        <div class="s-top"><img class="s-logo" src="img/demo/rpl.png" alt=""><b>Riverside Premier League</b><span id="dLot">Player 14</span></div>
         <div class="s-main">
           <div class="s-card">
-            <div class="s-face" id="dFace">AK</div>
+            <div class="s-face"><img id="dFace" src="img/players/p01.svg" alt=""></div>
             <div>
               <div class="s-name" id="dName">Aarav Kulkarni</div>
               <span class="s-role" id="dRole">All-rounder</span>
@@ -281,7 +244,7 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
             <div class="s-stamp" id="dStamp">SOLD</div>
           </div>
           <div class="s-side">
-            <div class="s-bid"><span>Current bid</span><b><span id="dBid" style="display:inline;font:inherit;color:inherit;margin:0">220</span><small>pts</small></b><em id="dLead"><i style="--c:var(--titans)"></i>Old Town Titans</em></div>
+            <div class="s-bid"><span>Current bid</span><b><span id="dBid" style="display:inline;font:inherit;color:inherit;margin:0">220</span><small>pts</small></b><em id="dLead"><img src="img/demo/titans.png" alt="">Old Town Titans</em></div>
             <div class="s-recent" id="dRecent"></div>
           </div>
         </div>
@@ -301,6 +264,10 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
       <li><h3>Take bids</h3><p>Bring players up at random, by serial number or from the list. Every bid shows on the projector at once.</p></li>
       <li><h3>Sell</h3><p>Tap SOLD. Purses, squads, the projector and the live sheet all update together.</p></li>
     </ol>
+    <figure class="panelshot">
+      <img src="img/shots/panel.webp" width="1600" height="911" loading="lazy" decoding="async" alt="The PaddleUp control panel during an auction: random pick, bring by serial number, SOLD and Unsold, the player on the block with the current bid, and a bid button for each team with its logo">
+      <figcaption>The control panel during the auction: bring a player up, tap a team to bid for them, tap SOLD.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -312,19 +279,15 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
       <ul class="ticks">
         <li>Shows the bidding while a player is on the block, and the squads board in between</li>
         <li>SOLD or UNSOLD stamped right on the player’s card, with their photo</li>
+        <li>Each team’s logo on its box, its bids and its squad</li>
         <li>The last 10 bids as plates in each team’s colour</li>
         <li>20 colour themes, or your own colours, plus your tournament logo</li>
         <li>Bigger team text, so the back row can read purses and squad counts</li>
       </ul>
     </div>
-    <div class="board" role="img" aria-label="Example squads board with four teams, their players and prices">
-      <h3>Squads</h3>
-      <div class="cols">
-        <div class="col" style="--c:var(--royals)"><h4>Riverside Royals</h4><p>Dev Bhatia<b>160</b></p><p>Rohan Iyer<b>120</b></p><p>Manav Shah<b>90</b></p><div class="sum">630 pts left, 3 of 11</div></div>
-        <div class="col" style="--c:var(--hawks)"><h4>Harbour Hawks</h4><p>Ishaan Rao<b>140</b></p><p>Neel Joshi<b>200</b></p><div class="sum">660 pts left, 2 of 11</div></div>
-        <div class="col" style="--c:var(--lions)"><h4>Lakeview Lions</h4><p>Kabir Menon<b>160</b></p><p>Yash Pillai<b>110</b></p><p>Arjun Das<b>80</b></p><div class="sum">650 pts left, 3 of 11</div></div>
-        <div class="col" style="--c:var(--titans)"><h4>Old Town Titans</h4><p class="new">Aarav Kulkarni<b>220</b></p><p>Sahil Gupta<b>130</b></p><div class="sum">650 pts left, 2 of 11</div></div>
-      </div>
+    <div class="shots projshots">
+      <img class="tv" src="img/shots/proj-squads.webp" width="1600" height="900" loading="lazy" decoding="async" alt="The squads board on the projector: four teams with their logos, players, prices and purse left">
+      <img class="tv small" src="img/shots/proj-sold.webp" width="1600" height="900" loading="lazy" decoding="async" alt="The projector after a sale: the player's photo and SOLD to Old Town Titans for 200 points">
     </div>
   </div>
 </section>
@@ -341,27 +304,9 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
         <li>Give the auctioneer a phone link too: one button that says UNSOLD until the first bid, then SOLD</li>
       </ul>
     </div>
-    <div class="phones" aria-hidden="true">
-      <div class="phone">
-        <div class="in">
-          <div class="hd"><b>Harbour Hawks</b><span>Purse left 660 pts</span></div>
-          <div class="bd">
-            <div class="on">On the block</div>
-            <div class="pl">Aarav Kulkarni</div>
-            <div class="cur"><span>Current bid</span><b>200 pts</b><em>Old Town Titans</em></div>
-            <div class="bidbtn">BID 220</div>
-            <div class="meta"><span>Squad 2 of 11</span><span>Max bid 400</span></div>
-          </div>
-        </div>
-      </div>
-      <div class="phone auct">
-        <div class="in">
-          <div class="on">Auctioneer</div>
-          <div class="pl">Aarav Kulkarni, 220</div>
-          <div class="soldbtn">SOLD</div>
-          <small>Unlocks 3 seconds after the last bid</small>
-        </div>
-      </div>
+    <div class="phones">
+      <div class="phone"><img src="img/shots/captain.webp" width="600" height="1298" loading="lazy" decoding="async" alt="A captain's phone: the team and its purse, the player on the block, the current bid and a big round BID button with the team logo"></div>
+      <div class="phone"><img src="img/shots/auctioneer.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The auctioneer's phone: the player on the block and one big round SOLD button"></div>
     </div>
   </div>
 </section>
@@ -377,16 +322,9 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
         <li>Replace any link in a tap, and the old one stops working</li>
       </ul>
     </div>
-    <div class="sheet" role="img" aria-label="Example live players sheet: sold players in green with team and price, unsold in red, and the player on the block highlighted">
-      <div class="bar"><b>Riverside Premier League</b><span>Live players sheet</span></div>
-      <div class="blk">On the block: Kabir Menon, bid 140 by Riverside Royals</div>
-      <table>
-        <tr class="sold" style="--c:var(--titans)"><td class="no">12</td><td><div class="who"><span class="av">AK</span><div><b>Aarav Kulkarni</b><small>All-rounder</small></div></div></td><td class="st"><span class="tm hide-s">Titans</span>220</td></tr>
-        <tr class="sold" style="--c:var(--hawks)"><td class="no">13</td><td><div class="who"><span class="av">IR</span><div><b>Ishaan Rao</b><small>Batter</small></div></div></td><td class="st"><span class="tm hide-s">Hawks</span>140</td></tr>
-        <tr class="uns"><td class="no">14</td><td><div class="who"><span class="av">PN</span><div><b>Pranav Nair</b><small>Bowler</small></div></div></td><td class="st">Unsold</td></tr>
-        <tr><td class="no">15</td><td><div class="who"><span class="av">KM</span><div><b>Kabir Menon</b><small>Bowler</small></div></div></td><td class="st">On the block</td></tr>
-        <tr><td class="no">16</td><td><div class="who"><span class="av">VS</span><div><b>Vihaan Sethi</b><small>Wicketkeeper</small></div></div></td><td class="st" style="color:var(--mute);font-weight:600">Waiting</td></tr>
-      </table>
+    <div class="shots sheetshots">
+      <img class="win" src="img/shots/sheet.webp" width="1600" height="937" loading="lazy" decoding="async" alt="The live players sheet on a computer: every player with a photo, sold rows green with team logo and price">
+      <div class="phone"><img src="img/shots/sheet-phone.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The live players sheet on a phone"></div>
     </div>
   </div>
 </section>
@@ -410,6 +348,7 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
       <li><b>Stop a team</b><span>Pause a team’s bidding, then let them back in.</span></li>
       <li><b>Wait before SOLD</b><span>A few seconds after each bid before SOLD can be tapped, so late bids still count.</span></li>
       <li><b>Your money unit</b><span>Points, lakhs, rupees or anything else.</span></li>
+      <li><b>Team logos</b><span>Add each team’s logo once; it shows on every screen. Change names and logos mid-auction.</span></li>
       <li><b>Players from Excel</b><span>Fill in the template, with photos straight from Google Drive.</span></li>
       <li><b>A safety net</b><span>Starting over saves a copy you can restore for 7 days.</span></li>
     </ul>
@@ -449,33 +388,35 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
 // The projector replica: bids climb between teams, SOLD is stamped, the next player comes up.
 (function () {
   var T = [
-    {name:'Riverside Royals', c:'var(--royals)'}, {name:'Harbour Hawks', c:'var(--hawks)'},
-    {name:'Lakeview Lions', c:'var(--lions)'}, {name:'Old Town Titans', c:'var(--titans)'}
+    {name:'Riverside Royals', c:'var(--royals)', l:'royals'}, {name:'Harbour Hawks', c:'var(--hawks)', l:'hawks'},
+    {name:'Lakeview Lions', c:'var(--lions)', l:'lions'}, {name:'Old Town Titans', c:'var(--titans)', l:'titans'}
   ];
+  var logo = function (i) { return '<img src="img/demo/' + T[i].l + '.png" alt="">'; };
   var P = [
-    {name:'Aarav Kulkarni', role:'All-rounder', base:100, bids:[1, 3, 1, 2, 1, 3], to:3},
-    {name:'Ishaan Rao', role:'Batter', base:80, bids:[0, 1, 0, 1], to:1},
-    {name:'Kabir Menon', role:'Bowler', base:60, bids:[2, 0, 2, 0, 2], to:2}
+    {name:'Aarav Kulkarni', role:'All-rounder', base:100, bids:[1, 3, 1, 2, 1, 3], to:3, pic:'p01'},
+    {name:'Ishaan Rao', role:'Batter', base:80, bids:[0, 1, 0, 1], to:1, pic:'p02'},
+    {name:'Kabir Menon', role:'Bowler', base:60, bids:[2, 0, 2, 0, 2], to:2, pic:'p03'}
   ];
+  P.forEach(function (p) { new Image().src = 'img/players/' + p.pic + '.svg'; });
   var $ = function (id) { return document.getElementById(id); };
   var teams, recent, lot, lead;
   function reset() { teams = T.map(function () { return {left:1000, n:0}; }); recent = []; lot = 14; }
   function drawTeams() {
     $('dTeams').innerHTML = T.map(function (t, i) {
-      return '<div class="s-team' + (i === lead ? ' lead' : '') + '" style="--c:' + t.c + '"><b>' + t.name + '</b><span>' + teams[i].left + ' left, ' + teams[i].n + '/11</span></div>';
+      return '<div class="s-team' + (i === lead ? ' lead' : '') + '" style="--c:' + t.c + '"><b>' + logo(i) + t.name + '</b><span>' + teams[i].left + ' left, ' + teams[i].n + '/11</span></div>';
     }).join('');
   }
   function drawRecent() {
     $('dRecent').innerHTML = recent.slice(0, 4).map(function (r) {
-      return '<div class="s-plate" style="--c:' + T[r.t].c + '"><span>' + T[r.t].name + '</span><span>' + r.amt + '</span></div>';
+      return '<div class="s-plate" style="--c:' + T[r.t].c + '"><span>' + logo(r.t) + T[r.t].name + '</span><span>' + r.amt + '</span></div>';
     }).join('');
   }
   function show(p, bid) {
     $('dName').textContent = p.name; $('dRole').textContent = p.role; $('dBase').textContent = p.base;
-    $('dFace').textContent = p.name.split(' ').map(function (w) { return w[0]; }).join('');
+    $('dFace').src = 'img/players/' + p.pic + '.svg';
     $('dLot').textContent = 'Player ' + lot;
     $('dBid').textContent = bid;
-    $('dLead').innerHTML = lead == null ? '<i></i>No bids yet' : '<i style="--c:' + T[lead].c + '"></i>' + T[lead].name;
+    $('dLead').innerHTML = lead == null ? 'No bids yet' : logo(lead) + T[lead].name;
   }
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   reset();
