@@ -7,7 +7,10 @@
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": ".",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    // pages go through worker.js first, so old addresses can forward to SITE_HOST; images, scripts etc. are served straight
+    "run_worker_first": ["/", "/index.html", "/app", "/app.html", "/privacy", "/privacy.html", "/captain", "/captain.html",
+      "/auctioneer", "/auctioneer.html", "/sheet", "/sheet.html", "/robots.txt", "/sitemap.xml", "/api/*"]
   },
   "durable_objects": {
     "bindings": [
@@ -21,6 +24,8 @@
     { "tag": "v2", "new_sqlite_classes": ["Store", "Accounts"] }
   ],
   "vars": {
+    // the site's main address; the workers.dev address and www. forward here
+    "SITE_HOST": "bidstumps.in",
     // The organiser's email is the ORGANISER_EMAIL secret, set in the Cloudflare dashboard
     // (Worker -> Settings -> Variables and Secrets), so it isn't in this public file.
     // Their account can only be created with the setup code, whose SHA-256 hash is here

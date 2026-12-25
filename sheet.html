@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* moved: the old GitHub address forwards to the new one, keeping the page and any link code after # */
-if (location.hostname === 'vish0001.github.io') location.replace('https://cricket.bidstumps.workers.dev' + location.pathname.replace(/^\/cricket-auction/, '') + location.search + location.hash);</script>
+if (location.hostname === 'vish0001.github.io' || /\.workers\.dev$/.test(location.hostname) || location.hostname === 'www.bidstumps.in') location.replace('https://bidstumps.in' + location.pathname.replace(/^\/cricket-auction/, '') + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -70,7 +70,7 @@ main{max-width:1240px;margin:auto;padding:14px clamp(10px,3vw,32px) 40px;display
 </style>
 <aside class="promo" aria-label="About BidStumps"><div class="in">
   <img src="logo.svg" alt="">
-  <p style="margin:0"><b>Organizing a Cricket tournament?</b> Host a player auction for free at <a id="promoLink" href="/" target="_blank" rel="noopener">cricket.bidstumps.workers.dev</a></p>
+  <p style="margin:0"><b>Organizing a Cricket tournament?</b> Host a player auction for free at <a id="promoLink" href="/" target="_blank" rel="noopener">bidstumps.in</a></p>
 </div></aside>
 <main>
   <div class="onblock hide" id="sBlock"></div>
@@ -127,6 +127,6 @@ td.pr{font-family:var(--cond);font-size:18px;font-weight:700;text-align:right;wh
 </main>
 </div>
 
-<script type="module" src="sheet.js?v=202612260144"></script>
+<script type="module" src="sheet.js?v=202612260312"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 // Firebase Firestore: doc, collection, setDoc, deleteDoc, getDoc, addDoc, onSnapshot, serverTimestamp.
 // Documents live in channels (see worker.js); this page keeps one live connection (WebSocket) per channel it
 // uses, reconnects by itself and re-subscribes. Your own changes show here at once (and go to the others).
-import { sessionToken } from './cloud-auth.js?v=202612260144';
+import { sessionToken } from './cloud-auth.js?v=202612260312';
 
 const SEG_OK = /^[A-Za-z0-9_.@-]{1,128}$/;
 const TS = '__sv_ts__';

@@ -2,4 +2,4 @@ User-agent: *
 Disallow: /api/
 Allow: /
 
-Sitemap: https://cricket.bidstumps.workers.dev/sitemap.xml
+Sitemap: https://bidstumps.in/sitemap.xml

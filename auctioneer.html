@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* moved: the old GitHub address forwards to the new one, keeping the page and any link code after # */
-if (location.hostname === 'vish0001.github.io') location.replace('https://cricket.bidstumps.workers.dev' + location.pathname.replace(/^\/cricket-auction/, '') + location.search + location.hash);</script>
+if (location.hostname === 'vish0001.github.io' || /\.workers\.dev$/.test(location.hostname) || location.hostname === 'www.bidstumps.in') location.replace('https://bidstumps.in' + location.pathname.replace(/^\/cricket-auction/, '') + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -132,6 +132,6 @@ td.r,th.r{text-align:right}
 </style>
 <div id="toast" class="toast hide" role="status"></div>
 
-<script type="module" src="auctioneer.js?v=202612260144"></script>
+<script type="module" src="auctioneer.js?v=202612260312"></script>
 </body>
 </html>

@@ -91,6 +91,12 @@ const openSignup = env => String(env.OPEN_SIGNUP || '').toLowerCase() === 'true'
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname;
+    // Old addresses (the workers.dev one, www.) forward pages to the main domain (SITE_HOST) with a permanent redirect,
+    // keeping the path and link codes. /api/ keeps answering on every address, so pages already open don't break.
+    const site = String(env.SITE_HOST || '');
+    if (site && url.hostname !== site && (url.hostname.endsWith('.workers.dev') || url.hostname === 'www.' + site)
+        && !p.startsWith('/api/') && (request.method === 'GET' || request.method === 'HEAD'))
+      return Response.redirect('https://' + site + p + url.search, 301);
     if (!p.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', {status:404});
 
     // live players sheet
