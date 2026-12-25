@@ -3,18 +3,18 @@
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword, signInWithGoogle, googleClientId
-} from './cloud-auth.js?v=202612251608';
+} from './cloud-auth.js?v=202612251622';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612251608';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251608';
-import { readPlayersFile } from './players.js?v=202612251608';
+} from './cloud-db.js?v=202612251622';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251622';
+import { readPlayersFile } from './players.js?v=202612251622';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 4:08 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 4:22 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -283,7 +283,7 @@ async function bringOver() {
   if (!email || !pw) { migMsg = 'Enter the email and password you used in the old version.'; return render(); }
   migBusy = true; migMsg = 'Signing in to the old version…'; render();
   try {
-    const { readOld } = await import('./migrate.js?v=202612251608');
+    const { readOld } = await import('./migrate.js?v=202612251622');
     const old = await readOld(email, pw);
     migMsg = `Found ${old.auctions.length} auction${old.auctions.length === 1 ? '' : 's'}. Copying…`; render();
     let n = 0, skip = 0;
