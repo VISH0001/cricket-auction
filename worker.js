@@ -356,7 +356,7 @@ export class Store extends DurableObject {
 
 /* ============================== accounts ============================== */
 // Each account: email, a scrambled password (PBKDF2-SHA256 with its own salt), sessions that last 90 days.
-// The organiser's email (ADMIN_EMAIL) can only be signed up with the setup code (its hash: ADMIN_CODE_HASH),
+// The organiser's email (ORGANISER_EMAIL secret) can only be signed up with the setup code (its hash: ADMIN_CODE_HASH),
 // since there's no email check yet. Wrong passwords: after 8 tries an email is paused for 15 minutes.
 
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -374,7 +374,8 @@ function sameText(a, b) {
 
 export class Accounts extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.env = env; }
-  adminEmail() { return String(this.env.ADMIN_EMAIL || '').toLowerCase(); }
+  // ORGANISER_EMAIL is a secret set in the Cloudflare dashboard (kept out of the public code); ADMIN_EMAIL is the old plain setting
+  adminEmail() { return String(this.env.ORGANISER_EMAIL || this.env.ADMIN_EMAIL || '').trim().toLowerCase(); }
 
   async fetch(request) {
     const route = new URL(request.url).pathname;
