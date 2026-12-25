@@ -11,12 +11,12 @@ else if (/[?&](a|screen)=/.test(location.search) || location.hash === '#projecto
 <meta name="theme-color" content="#0a1c45">
 <title>BidStumps: free cricket player auctions with a live projector screen</title>
 <meta name="google-site-verification" content="ypNuB6Mz7kbCXclXsoQ4fzEdG2L7Cu1H-JBWHPglIxg">
-<meta name="description" content="BidStumps: run your cricket player auction like it's on TV. Captains bid from their phones, the projector shows every bid and SOLD, and everyone follows a live players sheet. Free, with any number of teams and players.">
+<meta name="description" content="BidStumps: bring a big-league player auction to your cricket tournament. Real-time bidding from captains’ phones, a projector display made for the venue and live squad tracking, controlled from a single panel. Free for any number of teams and players.">
 <link rel="canonical" href="https://cricket.bidstumps.workers.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BidStumps">
 <meta property="og:title" content="BidStumps: cricket player auctions">
-<meta property="og:description" content="Captains bid from their phones, the projector shows every bid and SOLD, and everyone follows a live players sheet. Free.">
+<meta property="og:description" content="Bring a big-league player auction to your cricket tournament. Real-time bidding from captains’ phones, a projector display made for the venue and live squad tracking, controlled from a single panel. Free for any number of teams and players.">
 <meta property="og:url" content="https://cricket.bidstumps.workers.dev/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -61,7 +61,8 @@ a{color:inherit}
 .hero{position:relative;overflow:hidden;color:var(--chalk);background:radial-gradient(ellipse 80% 70% at 70% 45%,var(--glow) 0%,var(--field) 42%,var(--night) 100%)}
 .hero::before{content:"";position:absolute;left:62%;top:-10%;width:220px;height:130%;transform:translateX(-50%) rotate(8deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.05) 12%,rgba(255,255,255,.05) 88%,transparent);pointer-events:none}
 .hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:center;padding:128px 0 96px}
-.hero h1{font-size:clamp(52px,6.4vw,92px);line-height:.92;color:#fff;max-width:9.5em}
+.hero h1{font-size:clamp(40px,4.7vw,70px);line-height:1;color:#fff;max-width:11em;text-wrap:balance}
+.nobr{white-space:nowrap}
 .lede{margin-top:22px;font-size:20px;line-height:1.55;max-width:31em;color:rgba(247,244,234,.88)}
 .ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
 .facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:28px 0 0;padding:0;list-style:none;font-weight:600;font-size:16px;color:rgba(247,244,234,.85)}
@@ -217,8 +218,8 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
 <div class="hero">
   <div class="wrap">
     <div>
-      <h1>Run your player auction like it’s on TV</h1>
-      <p class="lede">Captains bid from their phones, the projector shows every bid and the SOLD stamp, and the whole ground follows a live players sheet. You run it all from one control panel.</p>
+      <h1>Bring a <span class="nobr">big-league</span> auction to your tournament</h1>
+      <p class="lede">Real-time bidding, a projector display made for the venue and live squad tracking, controlled from a single panel. Free for any number of teams and players.</p>
       <div class="ctas">
         <a class="btn go" href="app.html#signup" data-out>Create free account</a>
         <a class="btn line" href="app.html" data-out>Sign in</a>
