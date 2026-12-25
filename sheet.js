@@ -1,9 +1,11 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
-import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612260139';
-import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, watchPhotos, initials, teamLogoUrls } from './shared.js?v=202612260139';
+import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612260141';
+import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, watchPhotos, initials, teamLogoUrls } from './shared.js?v=202612260141';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
+// the invite strip shows the address the sheet is served from, so it stays right if the site moves to its own domain
+if ($('promoLink') && location.hostname.includes('.')) $('promoLink').textContent = location.host;
 const id = decodeURIComponent(location.hash.slice(1)).trim();
 let L = null, P = null, lastAt = 0;
 let filter = 'all', teamF = '', query = '';

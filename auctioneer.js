@@ -1,8 +1,8 @@
 // Auctioneer's phone: one big button (auctioneer.html#<token>). UNSOLD until the first bid comes in, then SOLD.
 // SOLD unlocks only after the wait-before-SOLD set on the control panel, counted from when this phone sees the bid.
 // A press is sent like a captain's bid (team 'auct'); the control panel checks it again and applies it.
-import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612260139';
-import { themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible, teamLogoUrls, tlogo } from './shared.js?v=202612260139';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612260141';
+import { themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible, teamLogoUrls, tlogo } from './shared.js?v=202612260141';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);

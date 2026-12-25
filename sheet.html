@@ -58,6 +58,20 @@ main{max-width:1240px;margin:auto;padding:14px clamp(10px,3vw,32px) 40px;display
   <div class="ttl"><span class="logob hide" data-logo><img alt=""></span><div><small>Live players sheet</small><h1 id="sTitle"></h1></div></div>
   <div class="liveb"><i></i><span id="sUpd">Live</span></div>
 </div></header>
+<style>
+/* invite strip: everyone watching the sheet sees where to run their own auction */
+.promo{background:var(--field2);color:#d9e1f2;padding:10px clamp(14px,3vw,32px);font-size:15px;line-height:1.35}
+.promo .in{max-width:1240px;margin:auto;display:flex;align-items:center;gap:12px}
+.promo img{flex:none;width:30px;height:30px}
+.promo b{color:#fff;font-weight:700}
+.promo a{color:#fff;font-weight:700;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:3px}
+.promo a:hover{text-decoration-color:#fff}
+@media(min-width:761px){.promo{font-size:16px}}
+</style>
+<aside class="promo" aria-label="About BidStumps"><div class="in">
+  <img src="logo.svg" alt="">
+  <p style="margin:0"><b>Running a tournament?</b> Host a player auction like this one, free, at <a id="promoLink" href="/" target="_blank" rel="noopener">cricket.bidstumps.workers.dev</a></p>
+</div></aside>
 <main>
   <div class="onblock hide" id="sBlock"></div>
   <div class="chips" id="sChips"></div>
@@ -113,6 +127,6 @@ td.pr{font-family:var(--cond);font-size:18px;font-weight:700;text-align:right;wh
 </main>
 </div>
 
-<script type="module" src="sheet.js?v=202612260139"></script>
+<script type="module" src="sheet.js?v=202612260141"></script>
 </body>
 </html>
