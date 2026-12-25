@@ -93,9 +93,10 @@ export default {
     const url = new URL(request.url), p = url.pathname;
     // Old addresses (the workers.dev one, www.) forward pages to the main domain (SITE_HOST) with a permanent redirect,
     // keeping the path and link codes. /api/ keeps answering on every address, so pages already open don't break.
+    // robots.txt is answered directly (not forwarded), so Google can always read it on the old address and see the redirects.
     const site = String(env.SITE_HOST || '');
     if (site && url.hostname !== site && (url.hostname.endsWith('.workers.dev') || url.hostname === 'www.' + site)
-        && !p.startsWith('/api/') && (request.method === 'GET' || request.method === 'HEAD'))
+        && !p.startsWith('/api/') && p !== '/robots.txt' && (request.method === 'GET' || request.method === 'HEAD'))
       return Response.redirect('https://' + site + p + url.search, 301);
     if (!p.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', {status:404});
 
