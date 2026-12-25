@@ -1,6 +1,6 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
-import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612251639';
-import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, watchPhotos, initials } from './shared.js?v=202612251639';
+import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612251649';
+import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, watchPhotos, initials, teamLogoUrls } from './shared.js?v=202612251649';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -14,6 +14,7 @@ const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const unText = u => /^(not\s+available|unavailable)/i.test(u) ? u : `Unavailable: ${u}`;
 
 let logoSub = null, logoSubId = null;
+let tlUrls = {}; // team logos (blob: URLs), sent by the room with the rest
 let liveMode = false, roomLogo = null; // liveMode: the Cloudflare room is feeding the sheet (players list and logo too)
 function syncLogo() {
   if (liveMode) {
@@ -55,6 +56,7 @@ function render() {
   $('sTitle').textContent = L.name || 'Player auction';
   syncLogo();
   const team = tid => (L.teams || []).find(t => t.id === tid);
+  const tdot = t => tlUrls[t.id] ? `<img class="tlo" src="${tlUrls[t.id]}" alt="">` : '<i></i>';
   const money = n => withUnit(n, L.unit);
   $('thPrice').textContent = L.unit ? `Price (${L.unit})` : 'Price';
 
@@ -82,7 +84,7 @@ function render() {
   setHTML($('sRows'), shown.length ? shown.map(r => {
     const t = r.team && team(r.team);
     const status = {sold:'Sold', uns:'Unsold', block:'On the block', left:'Yet to come'}[r.st];
-    const tm = t ? `<span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span>` : '';
+    const tm = t ? `<span class="tm" style="--tc:${esc(t.color)}">${tdot(t)}${esc(t.name)}</span>` : '';
     return `<tr class="${r.st}"${t ? ` style="--tc:${esc(t.color)}"` : ''}>
       <td class="no">${r.sn ?? '–'}</td>
       <td class="nm"><div class="pw">${face(r)}<div><b>${esc(r.name)}</b><span class="m">${r.role ? `<span class="rl" style="margin:0">${esc(r.role)}</span>` : ''}</span>
@@ -102,7 +104,7 @@ function render() {
     const mine = sold.filter(x => x.team === t.id), spent = mine.reduce((a, x) => a + x.price, 0);
     const lim = squadLimits(L.rules, (L.purse || 0) + (t.extra || 0) - spent, mine.length);
     const note = t.stopped ? ' <small style="color:var(--unsInk)">· bidding stopped</small>' : lim.full ? ' <small style="color:var(--mute)">· squad full</small>' : '';
-    return `<tr><td><span class="tm" style="--tc:${esc(t.color)}"><i></i>${esc(t.name)}</span>${note}</td><td class="r">${mine.length}</td><td class="r">${esc(money(spent))}</td><td class="r"><b>${esc(money((L.purse || 0) + (t.extra || 0) - spent))}</b></td>${ruled ? `<td class="r">${esc(money(Math.max(0, lim.maxBid)))}</td>` : ''}</tr>`;
+    return `<tr><td><span class="tm" style="--tc:${esc(t.color)}">${tdot(t)}${esc(t.name)}</span>${note}</td><td class="r">${mine.length}</td><td class="r">${esc(money(spent))}</td><td class="r"><b>${esc(money((L.purse || 0) + (t.extra || 0) - spent))}</b></td>${ruled ? `<td class="r">${esc(money(Math.max(0, lim.maxBid)))}</td>` : ''}</tr>`;
   }).join(''));
   $('sUpd').textContent = `Live · updated ${new Date(lastAt).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', second:'2-digit'})}`;
 }
@@ -160,6 +162,7 @@ function connectRoom() {
       else if (m.hello) { liveMode = false; useFirebase(true); } // the room is empty so far: Firebase until it fills
       if (m.pool) P = m.pool;
       if ('logo' in m) roomLogo = m.logo || null;
+      if ('tlogos' in m) tlUrls = teamLogoUrls(m.tlogos || {});
       if (liveMode && P === null) P = [];
       if (L) render();
     };

@@ -1,8 +1,8 @@
 // Auctioneer's phone: one big button (auctioneer.html#<token>). UNSOLD until the first bid comes in, then SOLD.
 // SOLD unlocks only after the wait-before-SOLD set on the control panel, counted from when this phone sees the bid.
 // A press is sent like a captain's bid (team 'auct'); the control panel checks it again and applies it.
-import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612251639';
-import { themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible } from './shared.js?v=202612251639';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612251649';
+import { themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible, teamLogoUrls, tlogo } from './shared.js?v=202612251649';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -57,6 +57,16 @@ function syncLogo() {
   logoSub = null; logoSubId = want; showLogo(null);
   if (want) logoSub = onSnapshot(doc(db, 'live', want), s => showLogo(s.exists() ? s.data().logo : null), () => {});
 }
+// team logos (live/<tlId>), before team names
+let tlSub = null, tlSubId = null, tlUrls = {};
+function syncTeamLogos() {
+  const want = L.tlId || null;
+  if (want === tlSubId) return;
+  if (tlSub) tlSub();
+  tlSub = null; tlSubId = want; tlUrls = {};
+  if (want) tlSub = onSnapshot(doc(db, 'live', want), s => { tlUrls = teamLogoUrls(s.exists() ? s.data().logos : {}); render(); }, () => {});
+}
+const tlg = id => tlogo(tlUrls, id);
 function setPart(id, h) { const el = $(id); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
 
 // The wait-before-SOLD: restarts whenever a new bid shows up here.
@@ -85,7 +95,7 @@ function trackLock() {
 function render() {
   if (!L) return;
   $('msg').classList.add('hide'); $('callScreen').classList.remove('hide'); $('teams').classList.remove('hide');
-  applyTheme(); syncLogo();
+  applyTheme(); syncLogo(); syncTeamLogos();
   document.title = `Auctioneer: ${L.name || 'auction'}`;
   $('aTour').textContent = L.name || 'Player auction';
   $('sheetLink').href = 'sheet.html#' + encodeURIComponent(L.sheetId || liveId);
@@ -110,7 +120,7 @@ function render() {
       ${c.role ? `<span class="role">${esc(c.role)}</span>` : ''}<span class="base">Base price ${esc(money(c.base))}</span>`;
     setPart('aPlayer', c.photo ? `<div class="pl"><span class="cph" data-i="${esc(initials(c.name))}">${photoTag(c.photo, 'ph', c.name, 400)}</span><div>${head}</div></div>` : head);
     setPart('aCur', `<div class="cur"><div><div class="lab">${lt ? 'Current bid' : 'Opening bid'}</div><div class="amt">${bigAmount(lt ? c.bid : c.base, L.unit, 'u')}</div></div>
-      ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${esc(lt.name)}</div>` : '<div class="who none">No bids yet</div>'}</div>`);
+      ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${tlg(lt.id)}${esc(lt.name)}</div>` : '<div class="who none">No bids yet</div>'}</div>`);
   }
 
   // the button
@@ -129,7 +139,7 @@ function render() {
   $('callLbl').textContent = lbl; $('callSub').textContent = sub;
   $('aStatus').textContent = status;
 
-  $('tTeams').innerHTML = L.teams.map(t => `<tr><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}${t.stopped ? ' <small>(stopped)</small>' : ''}</td><td class="r">${L.sold.filter(x => x.team === t.id).length}</td><td class="r">${esc(money(left(t.id)))}</td></tr>`).join('');
+  $('tTeams').innerHTML = L.teams.map(t => `<tr><td>${tlg(t.id) || `<span class="dot" style="--c:${esc(t.color)}"></span>`}${esc(t.name)}${t.stopped ? ' <small>(stopped)</small>' : ''}</td><td class="r">${L.sold.filter(x => x.team === t.id).length}</td><td class="r">${esc(money(left(t.id)))}</td></tr>`).join('');
 }
 
 // Did the control panel apply what we sent?

@@ -3,18 +3,18 @@
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612251639';
+} from './cloud-auth.js?v=202612251649';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612251639';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251639';
-import { readPlayersFile } from './players.js?v=202612251639';
+} from './cloud-db.js?v=202612251649';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612251649';
+import { readPlayersFile } from './players.js?v=202612251649';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 4:39 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 4:49 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -353,7 +353,7 @@ const pushQ = {for:null, sent:{}, busy:false, next:null, off:false, tries:0, tim
 function pushSheet(st) {
   if (!st || !st.liveId || !st.sheetKey || pushQ.off || isProj()) return;
   pushQ.next = {sid:sheetIdOf(st), key:st.sheetKey,
-    parts:{state:JSON.stringify(sheetState(st)), pool:JSON.stringify(poolData(st)), logo:JSON.stringify(st === S ? logoData || null : null)}};
+    parts:{state:JSON.stringify(sheetState(st)), pool:JSON.stringify(poolData(st)), logo:JSON.stringify(st === S ? logoData || null : null), tlogos:JSON.stringify(st === S ? teamLogos || {} : {})}};
   if (!pushQ.busy) flushPush();
 }
 async function flushPush() {
@@ -361,7 +361,7 @@ async function flushPush() {
   pushQ.next = null;
   if (pushQ.for !== job.sid + job.key) { pushQ.for = job.sid + job.key; pushQ.sent = {}; }
   const body = {key:job.key};
-  const parts = ['state', 'pool', 'logo'].filter(k => pushQ.sent[k] !== job.parts[k]);
+  const parts = ['state', 'pool', 'logo', 'tlogos'].filter(k => pushQ.sent[k] !== job.parts[k]);
   if (!parts.length) return;
   for (const k of parts) body[k] = JSON.parse(job.parts[k]);
   pushQ.busy = true;
@@ -397,7 +397,7 @@ const poolData = st => (st.pool || []).map((p, i) => ({id:p.id, sn:p.sn || i + 1
 function liveData(st) {
   const c = st.current, f = st.flash;
   return {
-    v:1, owner:user.uid, logoId:st.logoId || null, name:st.name || '', theme:st.theme || '', themeCustom:st.themeCustom || null, unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
+    v:1, owner:user.uid, logoId:st.logoId || null, tlId:st.tlId || null, name:st.name || '', theme:st.theme || '', themeCustom:st.themeCustom || null, unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
     sheetId:sheetIdOf(st),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN), soldWait:cleanWait(st.soldWait ?? DEFAULT_SOLD_WAIT),
@@ -439,6 +439,7 @@ function revokeLinks(st) {
   if (sid && sid !== st.liveId) for (const sfx of ['_pool', '_board']) deleteDoc(doc(db, 'live', sid + sfx)).catch(() => {});
   if (sid) closeRoom(sid, st.sheetKey);
   if (st.screenId) deleteDoc(doc(db, 'live', st.screenId)).catch(() => {});
+  if (st.tlId) deleteDoc(doc(db, 'live', st.tlId)).catch(() => {});
 }
 // The live players sheet (sheet.html#<liveId>): view-only, for captains and anyone else following the auction.
 const sheetUrl = id => new URL('sheet.html#' + id, location.href.split(/[?#]/)[0]).href;
@@ -467,7 +468,7 @@ let screenSaved = '';
 function screenData(st) {
   const c = st.current, f = st.flash;
   return {
-    v:1, kind:'screen', owner:user.uid, logoId:st.logoId || null, name:st.name || '', phase:st.phase, theme:st.theme || '', themeCustom:st.themeCustom || null,
+    v:1, kind:'screen', owner:user.uid, logoId:st.logoId || null, tlId:st.tlId || null, name:st.name || '', phase:st.phase, theme:st.theme || '', themeCustom:st.themeCustom || null,
     unit:st.unit || '', purse:st.purse, purseAdds:(st.purseAdds || []).map(x => ({all:!!x.all, teams:x.teams || [], amt:x.amt})),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color})), stopped:st.stopped || {}, rules:st.rules || null,
     showBids:st.showBids !== false, pageSec:st.pageSec ?? null, teamScale:st.teamScale ?? null,
@@ -663,6 +664,7 @@ function syncListListener() {
 let pubGone = false;
 function renderPub() {
   syncLogo();
+  syncTeamLogos();
   applyTheme(S && S.theme ? S.theme : 'royal', S ? S.themeCustom : null);
   show('proj', true); show('app', false); show('backBtn', false);
   if (S) { document.title = `${S.name || 'Auction'}: live`; return renderProj(); }
@@ -677,6 +679,7 @@ function render() {
   syncListListener();
   syncBidListener();
   syncLogo();
+  syncTeamLogos();
   // an open auction wears its own theme; sign-in and My auctions wear PaddleUp's (royal = the home page colours)
   applyTheme(S ? (S.theme ? S.theme : savedTheme()) : 'royal', S ? S.themeCustom : null);
   const p = isProj() && user && S;
@@ -764,17 +767,8 @@ function renderSetup() {
     const e = $(id); if (document.activeElement !== e) e.value = S[k];
   }
   const n = $('sTeams'); if (document.activeElement !== n) n.value = S.teams.length;
-  const box = $('teamRows');
-  if (box.children.length !== S.teams.length || box._aid !== aid) {
-    box._aid = aid;
-    box.innerHTML = S.teams.map((t, i) => `<div class="trow"><b>${i + 1}</b><input type="color" id="tc${i}" value="${esc(t.color)}" aria-label="Team ${i + 1} colour"><input id="tn${i}" value="${esc(t.name)}" aria-label="Team ${i + 1} name" maxlength="40"></div>`).join('');
-  } else {
-    S.teams.forEach((t, i) => {
-      const n = $('tn' + i), c = $('tc' + i);
-      if (n && document.activeElement !== n && n.value !== t.name) n.value = t.name;
-      if (c && document.activeElement !== c && c.value !== t.color) c.value = t.color;
-    });
-  }
+  renderTeamRows($('teamRows'), 't');
+  setHTML($('tlMsg'), tlMsg ? esc(tlMsg) : '');
 }
 
 /* ---------- control panel tabs ---------- */
@@ -810,6 +804,8 @@ $('tabBar').addEventListener('keydown', e => {
 
 function renderAuction() {
   renderTabs();
+  renderTeamRows($('teamRowsA'), 'a');
+  setHTML($('tlMsgA'), tlMsg ? esc(tlMsg) : '');
   const c = S.current;
   for (const [id, k] of [['pName','name'],['pRole','role'],['pBase','base']]) {
     const e = $(id); if (document.activeElement !== e) e.value = k === 'base' ? (draft.base ?? String(S.lastBase ?? 100)) : draft[k];
@@ -836,7 +832,7 @@ function renderAuction() {
     const stopped = S.stopped && S.stopped[t.id], mb = limits(t.id).maxBid, ruled = rulesOn(S.rules);
     const dis = !c || isLead || !!why;
     const sub = esc(!c ? (stopped ? 'Bidding stopped' : `Purse ${money(l)}`) : isLead ? `Leading at ${money(c.bid)}` : why || `Bid ${money(nb)} · ${ruled ? `max ${money(mb)}` : `${money(l)} left`}`);
-    return `<button type="button" data-team="${esc(t.id)}" style="--c:${esc(t.color)}" class="${isLead ? 'lead' : ''}${stopped ? ' stopped' : ''}" ${dis ? 'disabled' : ''}>${esc(t.name)}<small>${sub}</small></button>`;
+    return `<button type="button" data-team="${esc(t.id)}" style="--c:${esc(t.color)}" class="${isLead ? 'lead' : ''}${stopped ? ' stopped' : ''}" ${dis ? 'disabled' : ''}>${tlg(t.id)}${esc(t.name)}<small>${sub}</small></button>`;
   }).join(''));
 
   updateSoldBtn();
@@ -862,7 +858,7 @@ function renderAuction() {
 
   setHTML($('teamTbl'), S.teams.map(t => {
     const ex = added(t.id), L = limits(t.id), stopped = S.stopped && S.stopped[t.id], ruled = S.rules && S.rules.minPlayers > 0 && S.rules.minPrice > 0;
-    return `<tr class="${stopped ? 'stopped' : ''}"><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}${stopped ? '<small class="ex">Bidding stopped</small>' : L.full ? '<small class="ex">Squad full</small>' : ''}</td><td class="r">${bought(t.id)}</td><td class="r">${esc(money(spent(t.id)))}</td><td class="r"><b>${esc(money(left(t.id)))}</b>${ex ? `<small class="ex">${ex > 0 ? '+' : '−'}${esc(money(Math.abs(ex)))} added</small>` : ''}${ruled ? `<small class="ex">max bid ${esc(money(Math.max(0, L.maxBid)))}</small>` : ''}</td>
+    return `<tr class="${stopped ? 'stopped' : ''}"><td>${tlg(t.id) || `<span class="dot" style="--c:${esc(t.color)}"></span>`}${esc(t.name)}${stopped ? '<small class="ex">Bidding stopped</small>' : L.full ? '<small class="ex">Squad full</small>' : ''}</td><td class="r">${bought(t.id)}</td><td class="r">${esc(money(spent(t.id)))}</td><td class="r"><b>${esc(money(left(t.id)))}</b>${ex ? `<small class="ex">${ex > 0 ? '+' : '−'}${esc(money(Math.abs(ex)))} added</small>` : ''}${ruled ? `<small class="ex">max bid ${esc(money(Math.max(0, L.maxBid)))}</small>` : ''}</td>
       <td class="r"><button type="button" class="stopb${stopped ? ' on' : ''}" data-stop="${esc(t.id)}" aria-pressed="${!!stopped}">${stopped ? 'Allow' : 'Stop'}</button></td></tr>`;
   }).join(''));
   renderPurseAdds();
@@ -1112,6 +1108,54 @@ async function uploadLogo(file) {
   render();
 }
 
+/* ---------- team logos ---------- */
+// One record per auction, live/<tlId> = {logos:{teamId: data URL}}, read by every screen only when it changes
+// (bids never resend the pictures). Shown before the team's name on the projector, squads board, captains'
+// pages, live sheet and the bid buttons here.
+let teamLogos = {}, tlUrls = {}, tlSub = null, tlSubId = null, tlMsg = '', tlFor = null;
+function syncTeamLogos() {
+  const want = S && S.tlId ? S.tlId : null;
+  if (want === tlSubId) return;
+  if (tlSub) tlSub();
+  tlSub = null; tlSubId = want; teamLogos = {}; tlUrls = {};
+  if (want) tlSub = onSnapshot(doc(db, 'live', want), snap => {
+    teamLogos = snap.exists() ? snap.data().logos || {} : {};
+    tlUrls = teamLogoUrls(teamLogos); render(); pushSheet(S);
+  }, () => {});
+}
+const tlg = (id, cls) => tlogo(tlUrls, id, cls);
+async function setTeamLogo(tid, file) {
+  tlMsg = file ? 'Preparing the logo…' : ''; render();
+  try {
+    const next = Object.assign({}, teamLogos);
+    if (file) next[tid] = await makeTeamLogo(file); else delete next[tid];
+    const id = S.tlId || randToken();
+    await setDoc(doc(db, 'live', id), {v:1, owner:user.uid, kind:'teamlogos', logos:next, updated:Date.now()});
+    teamLogos = next; tlUrls = teamLogoUrls(next);
+    if (S.tlId !== id) { S.tlId = id; tlSubId = id; tlSub = onSnapshot(doc(db, 'live', id), snap => { teamLogos = snap.exists() ? snap.data().logos || {} : {}; tlUrls = teamLogoUrls(teamLogos); render(); pushSheet(S); }, () => {}); commit(); }
+    pushSheet(S);
+    tlMsg = '';
+  } catch (err) { console.error(err); tlMsg = 'Couldn’t use that logo. ' + ((err && err.message) || ''); }
+  render();
+}
+// the team rows (colour, logo, name), in setup and on the Teams & rules tab during the auction
+function teamRowsHTML(pre) {
+  return S.teams.map((t, i) => `<div class="trow"><b>${i + 1}</b><input type="color" id="${pre}c${i}" data-ti="${i}" data-tf="c" value="${esc(t.color)}" aria-label="Team ${i + 1} colour">${teamLogoBtn(t)}<input id="${pre}n${i}" data-ti="${i}" data-tf="n" value="${esc(t.name)}" aria-label="Team ${i + 1} name" maxlength="40"></div>`).join('');
+}
+const teamLogoBtn = t => `<span class="tlb" data-tlw="${esc(t.id)}">${tlUrls[t.id]
+  ? `<button type="button" class="tlpic" data-tlogo="${esc(t.id)}" title="Change ${esc(t.name)}’s logo"><img src="${tlUrls[t.id]}" alt="${esc(t.name)} logo"></button><button type="button" class="tlrm" data-tlogo-rm="${esc(t.id)}" aria-label="Remove ${esc(t.name)}’s logo">×</button>`
+  : `<button type="button" class="tladd" data-tlogo="${esc(t.id)}" title="Upload ${esc(t.name)}’s logo">+ Logo</button>`}</span>`;
+function renderTeamRows(box, pre) {
+  if (box.children.length !== S.teams.length || box._aid !== aid) { box._aid = aid; box.innerHTML = teamRowsHTML(pre); return; }
+  S.teams.forEach((t, i) => {
+    const n = $(pre + 'n' + i), c = $(pre + 'c' + i);
+    if (n && document.activeElement !== n && n.value !== t.name) n.value = t.name;
+    if (c && document.activeElement !== c && c.value !== t.color) c.value = t.color;
+    const w = box.querySelector(`[data-tlw="${CSS.escape(t.id)}"]`), h = teamLogoBtn(t);
+    if (w && w.outerHTML !== h) w.outerHTML = h;
+  });
+}
+
 /* ---------- squad rules ---------- */
 function renderRules() {
   const card = $('rulesCard'), host = S.phase === 'setup' ? $('rulesHostSetup') : $('rulesHostAuction');
@@ -1276,7 +1320,7 @@ function squadsHTML(teams, roles) {
     const mine = S.sold.filter(x => x.team === t.id);
     const rows = mine.length ? mine.map(x => `<li class="${x.t === lastT ? 'new' : ''}"><span>${esc(x.name)}${x.role ? `<em>${esc(ROLE_SHORT[x.role] || x.role)}</em>` : ''}</span><b>${esc(fmt(x.price))}</b></li>`).join('')
       : '<li class="sqe">No players yet</li>';
-    return `<div class="sqt" style="--c:${esc(t.color)};--i:${i}"><div class="sqn">${esc(t.name)}</div><div class="sqm">${mine.length} player${mine.length === 1 ? '' : 's'} · <b>${esc(money(left(t.id)))}</b> left</div><ol class="sql">${rows}</ol></div>`;
+    return `<div class="sqt" style="--c:${esc(t.color)};--i:${i}"><div class="sqn">${tlg(t.id)}${esc(t.name)}</div><div class="sqm">${mine.length} player${mine.length === 1 ? '' : 's'} · <b>${esc(money(left(t.id)))}</b> left</div><ol class="sql">${rows}</ol></div>`;
   }).join('')}</div>`;
 }
 
@@ -1294,7 +1338,7 @@ function squadPlan() {
   const eN = rowEm(false), eR = rowEm(true);
   // widest card header, in em: team name, then the "N players · X left" line
   const headEm = Math.max(
-    ...S.teams.map(t => 1.45 * textEm(t.name, 800)),
+    ...S.teams.map(t => 1.45 * (textEm(t.name, 800) + (tlUrls[t.id] ? 1.5 : 0))),
     ...S.teams.map(t => 0.85 * textEm(`${count(t.id)} players · ${money(left(t.id))} left`, 500, 'Barlow')),
     0.85 * textEm('No players yet', 400, 'Barlow'));
   const cap = Math.min(34, innerHeight / 30);
@@ -1372,9 +1416,11 @@ function renderRecent(list) {
     let li = [...ol.children].find(x => x.dataset.k === w.key);
     if (!li) {
       li = document.createElement('li'); li.dataset.k = w.key;
-      li.innerHTML = `<span>${esc(t ? t.name : '?')}</span><b>${esc(money(w.bid))}</b>`;
       if (!rebuild) { li.className = 'in'; li.addEventListener('animationend', () => li.classList.remove('in'), {once:true}); }
     }
+    // redone when it changes (a team's logo or name can arrive or change after the plate is shown)
+    const inner = `<span>${t ? tlg(t.id) : ''}${esc(t ? t.name : '?')}</span><b>${esc(money(w.bid))}</b>`;
+    if (li._h !== inner) { li.innerHTML = inner; li._h = inner; }
     if (ol.children[i] !== li) ol.insertBefore(li, ol.children[i] || null);
     const style = plateVars(t ? t.color : '#888888') + ';--age:' + i; // redone each time, so a theme change recolours
     if (li.getAttribute('style') !== style) li.setAttribute('style', style);
@@ -1494,11 +1540,11 @@ function renderProj() {
       <div class="rcol"><div class="bidbox" id="pBid"></div>${rb ? '<div class="rb hide" id="pRecent"><ol></ol></div>' : ''}</div></div>`;
     const ft = res && res.k === 'sold' && team(res.team);
     bidHTML = res ? (ft
-        ? `<div class="res"><div class="stamp">SOLD</div><div class="lab">to</div><div class="plate" style="${plateVars(ft.color)}">${esc(ft.name)}</div><div class="amt">${bigAmount(res.price, S.unit)}</div></div>`
+        ? `<div class="res"><div class="stamp">SOLD</div><div class="lab">to</div><div class="plate" style="${plateVars(ft.color)}">${tlg(ft.id)}${esc(ft.name)}</div><div class="amt">${bigAmount(res.price, S.unit)}</div></div>`
         : `<div class="res"><div class="stamp uns">UNSOLD</div><div class="lab">No bids this time</div></div>`)
       : `<div class="lab">${lt ? 'Current bid' : 'Opening at'}</div>
         <div class="amt">${bigAmount(lt ? c.bid : c.base, S.unit)}</div>
-        ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${esc(lt.name)}</div>` : `<div class="who wait">Waiting for the first bid</div>`}`;
+        ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${tlg(lt.id)}${esc(lt.name)}</div>` : `<div class="who wait">Waiting for the first bid</div>`}`;
   } else {
     const last = S.sold[S.sold.length - 1], lt = last && team(last.team);
     h = `<div class="idle">${logoData ? `<span class="logob"><img src="${esc(logoData)}" alt=""></span>` : ''}<div class="big">Next player coming up</div>${lt ? `<p>Last sold: ${esc(last.name)} to ${esc(lt.name)} for ${esc(money(last.price))}</p>` : ''}</div>`;
@@ -1507,7 +1553,7 @@ function renderProj() {
   if (flashing && !res) { // an older SOLD/Unsold without the player's card: the full-screen stamp
     const ft = f.team && team(f.team);
     h += f.k === 'sold' && ft
-      ? `<div class="flash"><div class="stamp">SOLD</div><div class="fl1">${esc(f.name)}</div><div class="fl2">to <b style="--c:${esc(ft.color)}">${esc(ft.name)}</b> for ${esc(money(f.price))}</div></div>`
+      ? `<div class="flash"><div class="stamp">SOLD</div><div class="fl1">${esc(f.name)}</div><div class="fl2">to <b style="--c:${esc(ft.color)}">${tlg(ft.id)}${esc(ft.name)}</b> for ${esc(money(f.price))}</div></div>`
       : `<div class="flash"><div class="stamp uns">UNSOLD</div><div class="fl1">${esc(f.name)}</div></div>`;
   }
   if (turning && !live) return; // keep the outgoing page on screen until its slide-out ends
@@ -1534,7 +1580,7 @@ function renderProj() {
     const isLead = (c ? c.lead : res && res.k === 'sold' ? res.team : null) === t.id, cnt = S.sold.filter(x => x.team === t.id).length;
     const stopped = S.stopped && S.stopped[t.id], L = limits(t.id), full = L.full;
     const extra = stopped ? 'Stopped' : full ? 'Squad full' : rulesOn(S.rules) && S.rules.minPlayers > 0 && S.rules.minPrice > 0 ? `max bid ${money(Math.max(0, L.maxBid))}` : '';
-    return `<div class="pt${isLead ? ' lead' : ''}${stopped || full ? ' stopped' : ''}" style="--c:${esc(t.color)}"><div class="tn">${esc(t.name)}</div><div class="tp">${bigAmount(left(t.id), S.unit)}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}${extra ? ` · ${esc(extra)}` : ''}</div></div>`;
+    return `<div class="pt${isLead ? ' lead' : ''}${stopped || full ? ' stopped' : ''}" style="--c:${esc(t.color)}"><div class="tn">${tlg(t.id)}${esc(t.name)}</div><div class="tp">${bigAmount(left(t.id), S.unit)}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}${extra ? ` · ${esc(extra)}` : ''}</div></div>`;
   }).join(''));
   fitTeamText();
 }
@@ -1737,12 +1783,20 @@ $('sTeams').addEventListener('input', e => {
   if (v >= 2 && v <= MAX_TEAMS && v !== S.teams.length) { S.teams = mkTeams(v, S.teams); commit(); }
 });
 $('sTeams').addEventListener('change', e => { e.target.value = S.teams.length; });
-$('teamRows').addEventListener('input', e => {
-  const m = /^t([nc])(\d+)$/.exec(e.target.id); if (!m) return;
-  const t = S.teams[+m[2]]; if (!t) return;
-  if (m[1] === 'n') t.name = e.target.value; else t.color = e.target.value;
+document.addEventListener('input', e => {
+  const el = e.target.closest('[data-tf]'); if (!el || !S) return;
+  const t = S.teams[+el.dataset.ti]; if (!t) return;
+  if (el.dataset.tf === 'n') t.name = el.value; else t.color = el.value;
   commit(true);
 });
+// team logos: upload, change, remove
+document.addEventListener('click', e => {
+  const up = e.target.closest('[data-tlogo]'), rm = e.target.closest('[data-tlogo-rm]');
+  if (!S || (!up && !rm)) return;
+  if (rm) return setTeamLogo(rm.dataset.tlogoRm, null);
+  tlFor = up.dataset.tlogo; $('teamLogoFile').click();
+});
+$('teamLogoFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && S && tlFor) setTeamLogo(tlFor, f); });
 $('startBtn').addEventListener('click', () => {
   const err = $('setupErr');
   const names = S.teams.map(t => t.name.trim());
@@ -1884,7 +1938,7 @@ $('resetBtn').addEventListener('click', e => {
   // Captain links stop working (the saved copy remembers them, and Restore switches them back on).
   // The live sheet link and the logo stay.
   for (const tok of allTokens(S)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
-  const keep = {name:S.name, logoId:S.logoId || null, liveId:S.liveId || null, sheetId:S.sheetId || null, screenId:S.screenId || null, sheetKey:S.sheetKey || null, sheetHash:S.sheetHash || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
+  const keep = {name:S.name, logoId:S.logoId || null, tlId:S.tlId || null, liveId:S.liveId || null, sheetId:S.sheetId || null, screenId:S.screenId || null, sheetKey:S.sheetKey || null, sheetHash:S.sheetHash || null, created:S.created || Date.now(), updated:S.updated, rev:S.rev};
   S = Object.assign(fresh(keep.name), keep);
   commit();
   poolMessage('');

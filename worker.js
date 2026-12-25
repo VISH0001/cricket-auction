@@ -511,8 +511,8 @@ export class SheetRoom extends DurableObject {
       this.ctx.acceptWebSocket(server);
       if (await this.ctx.storage.get('closed')) server.send('{"hello":1,"closed":true}');
       else {
-        const [state, pool, logo] = await Promise.all(['state', 'pool', 'logo'].map(k => this.ctx.storage.get(k)));
-        server.send(`{"hello":1,"state":${state || 'null'},"pool":${pool || 'null'},"logo":${logo || 'null'}}`);
+        const [state, pool, logo, tlogos] = await Promise.all(['state', 'pool', 'logo', 'tlogos'].map(k => this.ctx.storage.get(k)));
+        server.send(`{"hello":1,"state":${state || 'null'},"pool":${pool || 'null'},"logo":${logo || 'null'},"tlogos":${tlogos || 'null'}}`);
       }
       return new Response(null, {status:101, webSocket:client});
     }
@@ -523,14 +523,14 @@ export class SheetRoom extends DurableObject {
     try { body = JSON.parse(text); } catch (e) { return new Response('Bad JSON', {status:400, headers:cors()}); }
     if (!body || typeof body.key !== 'string' || !(await this.allowed(sid, body.key))) return new Response('Forbidden', {status:403, headers:cors()});
     if (body.closed) {
-      await this.ctx.storage.delete(['state', 'pool', 'logo']);
+      await this.ctx.storage.delete(['state', 'pool', 'logo', 'tlogos']);
       await this.ctx.storage.put('closed', true);
       for (const ws of this.ctx.getWebSockets()) { try { ws.send('{"closed":true}'); ws.close(4000, 'link replaced'); } catch (e) {} }
       return json({ok:true}, 200, cors());
     }
     if ('state' in body) await this.ctx.storage.delete('closed');
     const out = {};
-    for (const k of ['state', 'pool', 'logo']) {
+    for (const k of ['state', 'pool', 'logo', 'tlogos']) {
       if (!(k in body)) continue;
       const j = JSON.stringify(body[k] ?? null);
       await this.ctx.storage.put(k, j);

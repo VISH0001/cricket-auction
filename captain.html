@@ -23,6 +23,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* team logos: before team names, and the captain's own on the BID button */
+.tli{display:inline-block;height:1.2em;width:auto;max-width:2.4em;object-fit:contain;vertical-align:-.24em;margin-right:.32em;border-radius:.12em}
+#bidIco{display:contents}
+.bico{display:block;height:clamp(34px,12vw,60px);width:auto;max-width:clamp(60px,24vw,120px);object-fit:contain;justify-self:center;margin-bottom:4px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25))}
 </style>
 </head>
 <body>
@@ -100,7 +104,7 @@ img.broken{visibility:hidden}
 </style>
   <div class="btnwrap">
     <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="48"/><circle class="prog" id="cdRing" cx="50" cy="50" r="48" pathLength="100"/></svg>
-    <button id="bidBtn" class="bid off" type="button"><span class="bl" id="bidLbl">BID</span><span class="ba" id="bidAmt"></span></button>
+    <button id="bidBtn" class="bid off" type="button"><span id="bidIco"></span><span class="bl" id="bidLbl">BID</span><span class="ba" id="bidAmt"></span></button>
   </div>
   <p class="status" id="cStatus" role="status"></p>
   <button class="more" id="moreBtn" type="button">Your squad and purse</button>
@@ -144,6 +148,6 @@ tr.me td{font-weight:700}
 </style>
 <div id="toast" class="toast hide" role="status"></div>
 
-<script type="module" src="captain.js?v=202612251639"></script>
+<script type="module" src="captain.js?v=202612251649"></script>
 </body>
 </html>

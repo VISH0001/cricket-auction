@@ -143,6 +143,51 @@ export async function makeLogo(file) {
     throw new Error('That image is too detailed to use. Try a simpler or smaller logo.');
   } finally { URL.revokeObjectURL(url); }
 }
+// Team logos: small (up to 160px), so all of an auction's team logos fit in one record that every screen reads.
+export async function makeTeamLogo(file) {
+  if (!/^image\//.test(file.type) && !/\.(png|jpe?g|webp|gif|svg|bmp)$/i.test(file.name)) throw new Error('Choose an image file (PNG, JPG, WebP or SVG).');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, bad) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => bad(new Error(/hei[cf]$/i.test(file.name) ? 'This is an iPhone HEIC photo. Save it as JPG or PNG first.' : 'Couldn’t open that image. Try a PNG or JPG.'));
+      i.src = url;
+    });
+    for (const max of [160, 128, 96]) {
+      let w = img.naturalWidth || max, h = img.naturalHeight || max;
+      const k = Math.min(1, max / Math.max(w, h)); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      let data = cv.toDataURL('image/webp', 0.9);
+      if (!data.startsWith('data:image/webp')) data = cv.toDataURL('image/png');
+      if (data.length <= 60000) return data;
+    }
+    throw new Error('That image is too detailed to use. Try a simpler logo.');
+  } finally { URL.revokeObjectURL(url); }
+}
+// data URLs → short blob: URLs, made once each, so pages can put logos into their HTML as often as they like
+const blobUrls = new Map();
+export function teamLogoUrls(logos) {
+  const out = {};
+  for (const [id, data] of Object.entries(logos || {})) {
+    if (typeof data !== 'string' || !data.startsWith('data:image/')) continue;
+    let u = blobUrls.get(data);
+    if (!u) {
+      try {
+        const [head, b64] = data.split(','), mime = (head.match(/^data:([^;,]+)/) || [])[1] || 'image/png', bin = atob(b64);
+        const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        u = URL.createObjectURL(new Blob([arr], {type:mime}));
+      } catch (e) { u = data; }
+      blobUrls.set(data, u);
+    }
+    out[id] = u;
+  }
+  return out;
+}
+// a team's logo as an <img> to put before its name ('' when it has none)
+export const tlogo = (urls, id, cls = 'tli') => urls && id && urls[id] ? `<img class="${cls}" src="${urls[id]}" alt="">` : '';
+
 // Put the logo (a data URL) into every <img data-logo> on the page and use it as the tab icon.
 export function showLogo(data) {
   document.querySelectorAll('[data-logo]').forEach(el => {

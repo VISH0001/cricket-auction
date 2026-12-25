@@ -1,6 +1,6 @@
 // Captain's bid page: opened from a team's secret link (captain.html#<token>). No sign-in needed.
-import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612251639';
-import { themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible } from './shared.js?v=202612251639';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612251649';
+import { themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible, teamLogoUrls, tlogo } from './shared.js?v=202612251649';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -60,6 +60,16 @@ function syncLogo() {
   logoSub = null; logoSubId = want; showLogo(null);
   if (want) logoSub = onSnapshot(doc(db, 'live', want), s => showLogo(s.exists() ? s.data().logo : null), () => {});
 }
+// team logos (live/<tlId>): before team names, and the captain's own logo on the BID button
+let tlSub = null, tlSubId = null, tlUrls = {};
+function syncTeamLogos() {
+  const want = L.tlId || null;
+  if (want === tlSubId) return;
+  if (tlSub) tlSub();
+  tlSub = null; tlSubId = want; tlUrls = {};
+  if (want) tlSub = onSnapshot(doc(db, 'live', want), s => { tlUrls = teamLogoUrls(s.exists() ? s.data().logos : {}); render(); }, () => {});
+}
+const tlg = (id, cls) => tlogo(tlUrls, id, cls);
 // only touch the block when it changes, so the player's photo doesn't reload on every update
 function setPart(id, h) { const el = $(id); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
 function setBlock(player, cur = '') { setPart('cPlayer', player); setPart('cCur', cur); }
@@ -70,10 +80,12 @@ function render() {
   $('msg').classList.add('hide'); $('bidScreen').classList.remove('hide'); $('squad').classList.remove('hide');
   applyTheme();
   syncLogo();
+  syncTeamLogos();
   document.title = `${me.name}: bid`;
   $('cTour').textContent = L.name || 'Player auction';
   $('sheetLink').href = 'sheet.html#' + encodeURIComponent(L.sheetId || liveId);
-  $('cTeam').textContent = me.name;
+  setPart('cTeam', tlg(myTeam) + esc(me.name));
+  setPart('bidIco', tlg(myTeam, 'bico'));
   $('cPurse').textContent = money(left(myTeam));
   $('cMax').textContent = minRule() ? `Max bid ${money(Math.max(0, myLimits().maxBid))}` : '';
   const ex = me.extra || 0;
@@ -97,7 +109,7 @@ function render() {
       ${c.role ? `<span class="role">${esc(c.role)}</span>` : ''}<span class="base">Base price ${esc(money(c.base))}</span>`;
     setBlock(c.photo ? `<div class="pl"><span class="cph" data-i="${esc(initials(c.name))}">${photoTag(c.photo, 'ph', c.name, 400)}</span><div>${head}</div></div>` : head,
       `<div class="cur"><div><div class="lab">${lt ? 'Current bid' : 'Opening bid'}</div><div class="amt">${bigAmount(lt ? c.bid : c.base, L.unit, 'u')}</div></div>
-      ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${c.lead === myTeam ? 'Your team' : esc(lt.name)}</div>` : '<div class="who none">No bids yet</div>'}</div>`);
+      ${lt ? `<div class="who" style="--c:${esc(lt.color)}">${tlg(lt.id)}${c.lead === myTeam ? 'Your team' : esc(lt.name)}</div>` : '<div class="who none">No bids yet</div>'}</div>`);
   }
 
   // the bid button
@@ -129,7 +141,7 @@ function renderSquad() {
   $('sList').innerHTML = mine.length
     ? mine.map(x => `<li><span>${esc(x.name)}${x.role ? `<em>${esc(ROLE_SHORT[x.role] || x.role)}</em>` : ''}</span><b>${esc(money(x.price))}</b></li>`).join('')
     : '<li class="empty">No players bought yet.</li>';
-  $('sTeams').innerHTML = L.teams.map(t => `<tr class="${t.id === myTeam ? 'me' : ''}"><td><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</td><td class="r">${L.sold.filter(x => x.team === t.id).length}</td><td class="r">${esc(money(left(t.id)))}</td></tr>`).join('');
+  $('sTeams').innerHTML = L.teams.map(t => `<tr class="${t.id === myTeam ? 'me' : ''}"><td>${tlg(t.id) || `<span class="dot" style="--c:${esc(t.color)}"></span>`}${esc(t.name)}</td><td class="r">${L.sold.filter(x => x.team === t.id).length}</td><td class="r">${esc(money(left(t.id)))}</td></tr>`).join('');
 }
 
 // Tell the captain what happened to the bid they sent.
