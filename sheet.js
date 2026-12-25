@@ -1,6 +1,6 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
-import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612251211';
-import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, watchPhotos, initials } from './shared.js?v=202612251211';
+import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612251306';
+import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, watchPhotos, initials } from './shared.js?v=202612251306';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);

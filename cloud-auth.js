@@ -76,6 +76,16 @@ export async function createUserWithEmailAndPassword(auth, email, password, extr
   setUser(d.user, d.token);
   return {user:current};
 }
+// "Continue with Google": the ID token Google gave the page; the server checks it and opens the account.
+export async function signInWithGoogle(credential) {
+  const d = await api('google', {credential});
+  setUser(d.user, d.token);
+  return {user:current};
+}
+// The site's Google client ID ('' when Google sign-in isn't set up).
+export async function googleClientId() {
+  try { return (await api('config')).googleClientId || ''; } catch (e) { return ''; }
+}
 export async function signOut() {
   const t = sessionToken();
   setUser(null, null);

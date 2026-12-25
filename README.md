@@ -33,9 +33,11 @@ On the auction screen, **Create captain links** gives each team its own secret l
 
 Bids are checked and applied by the auctioneer's open control panel: the bid must be for the player still on the block, at the next amount, by a team that can afford it, and outside the team's **bid cooldown** (set on the control panel, to one decimal place). If two captains bid the same amount at the same moment, the first to arrive wins and the other is told. **Replace all links** makes the old links stop working.
 
-## Accounts: email confirmation and approval
+## Accounts: Google or email and password, and approval
 
-New accounts must confirm their email (Firebase sends a link) and then be approved by the organiser (gayarivishal@gmail.com), who sees a "New accounts" card on My auctions with Approve, Decline and Remove access. The Firebase rules in `firestore.rules` enforce this; paste them into Firebase → Firestore → Rules and publish after any change.
+The organiser (admin) is **gayarivishal@gmail.com** (`ADMIN_EMAIL` in `wrangler.jsonc`). Every other new account waits until the organiser approves it on the "New accounts" card under My auctions (Approve, Decline, Remove access, New password).
+
+People sign in with **Continue with Google** or with an email and password. With Google, the page gets an ID token from Google and `worker.js` checks it (Google's signature, made for this site's client ID, not expired, email verified) before opening the account, so nobody can use someone else's email. The organiser's email needs no setup code when signing in with Google. A Google sign-in with an email that already has a password account opens that same account (the password keeps working). Someone who forgets a password asks the organiser, whose "New password" button gives a temporary one. The Google button shows only once `GOOGLE_CLIENT_ID` in `wrangler.jsonc` is set to the site's OAuth client ID from Google Cloud (Google Auth Platform → Clients → Web application, with `https://cricket.tournamentauction.workers.dev` as an authorised JavaScript origin).
 
 The live sheet link can be replaced ("New link"): the old link stops working, and captains' and the auctioneer's pages link to the new one.
 

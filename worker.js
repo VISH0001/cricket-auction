@@ -1,7 +1,8 @@
 // Cloudflare Worker for the site: everything that isn't a plain file.
 //
 // Files (pages, scripts) are served by Cloudflare directly. This code runs for /api/... only:
-//   /api/auth/...           accounts: sign up, sign in, sign out, who am I, organiser resets a password
+//   /api/auth/...           accounts: sign up, sign in, sign out, who am I, organiser resets a password,
+//                           sign in with Google (the Google ID token is checked here), the Google client ID
 //   /api/db/<channel>       the app's database, over one live connection (WebSocket) per channel
 //   /api/sheet/<id>/ws|push the live players sheet's room (updates to viewers are free)
 //
@@ -51,6 +52,39 @@ async function internalGet(env, ch, path) {
   return r.ok ? r.json() : {exists:false, data:null};
 }
 
+// Sign in with Google: the page gets an ID token from Google and sends it here. It counts only if Google signed
+// it (Google's public keys), it was made for this site (aud = GOOGLE_CLIENT_ID), it hasn't expired, and Google
+// says the email is verified. Then the email is known to belong to whoever signed in.
+let googleCerts = {at:0, keys:[]};
+async function googleKeys(env, fresh) {
+  if (!fresh && googleCerts.keys.length && Date.now() - googleCerts.at < 3600000) return googleCerts.keys;
+  const r = await fetch(env.GOOGLE_CERTS_URL || 'https://www.googleapis.com/oauth2/v3/certs');
+  if (!r.ok) throw new Error('Google keys unavailable');
+  googleCerts = {at:Date.now(), keys:(await r.json()).keys || []};
+  return googleCerts.keys;
+}
+const b64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
+async function verifyGoogle(env, jwt) {
+  const parts = String(jwt || '').split('.');
+  if (parts.length !== 3 || jwt.length > 8000) return null;
+  let head, body;
+  try { head = JSON.parse(new TextDecoder().decode(b64u(parts[0]))); body = JSON.parse(new TextDecoder().decode(b64u(parts[1]))); } catch (e) { return null; }
+  if (!head || head.alg !== 'RS256' || !head.kid) return null;
+  let jwk = (await googleKeys(env)).find(k => k.kid === head.kid);
+  if (!jwk) jwk = (await googleKeys(env, true)).find(k => k.kid === head.kid); // Google changes its keys now and then
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey('jwk', {kty:'RSA', n:jwk.n, e:jwk.e, alg:'RS256', ext:true}, {name:'RSASSA-PKCS1-v1_5', hash:'SHA-256'}, false, ['verify']);
+  if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1])))) return null;
+  const now = Date.now() / 1000;
+  if (body.iss !== 'accounts.google.com' && body.iss !== 'https://accounts.google.com') return null;
+  if (!env.GOOGLE_CLIENT_ID || body.aud !== env.GOOGLE_CLIENT_ID) return null;
+  if (!(body.exp > now - 60) || (body.iat && body.iat > now + 300)) return null;
+  if (body.email_verified !== true && body.email_verified !== 'true') return null;
+  const email = String(body.email || '').trim().toLowerCase();
+  if (!body.sub || !EMAIL_OK.test(email)) return null;
+  return {sub:String(body.sub), email};
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname;
@@ -66,6 +100,17 @@ export default {
     }
 
     // accounts
+    if (p === '/api/auth/config') return json({googleClientId:env.GOOGLE_CLIENT_ID || ''});
+    if (p === '/api/auth/google') {
+      if (request.method !== 'POST') return err('not-found', 404);
+      if (!env.GOOGLE_CLIENT_ID) return err('auth/google-not-set-up', 400);
+      let body = {};
+      try { body = await request.json(); } catch (e) {}
+      let who = null;
+      try { who = await verifyGoogle(env, body.credential); } catch (e) { return err('auth/google-unavailable', 503); }
+      if (!who) return err('auth/google-failed', 401);
+      return accounts(env).fetch('https://do/internal/google', {method:'POST', body:JSON.stringify(who)});
+    }
     m = p.match(/^\/api\/auth\/(signup|signin|signout|me|reset)$/);
     if (m) {
       return accounts(env).fetch(new Request('https://do/auth/' + m[1], {
@@ -342,6 +387,7 @@ export class Accounts extends DurableObject {
         return u ? json({user:{uid:u.uid, email:u.email}}) : err('auth/no-session', 401);
       }
       if (route === '/auth/reset') return await this.reset(token, body);
+      if (route === '/internal/google') return await this.google(body);
       if (route === '/internal/session') {
         const u = await this.session(body.token);
         return u ? json({uid:u.uid, email:u.email, admin:u.email === this.adminEmail()}) : err('auth/no-session', 401);
@@ -390,6 +436,7 @@ export class Accounts extends DurableObject {
     if (f.until > Date.now()) return err('auth/too-many-requests', 429);
     const uid = await this.ctx.storage.get('e:' + email);
     const u = uid ? await this.ctx.storage.get('u:' + uid) : null;
+    if (u && !u.hash) return err('auth/use-google', 400); // made with Google, no password
     const ok = u ? sameText(await hashPassword(password, u.salt, u.iter), u.hash) : (await hashPassword(password, 'no-such-account'), false);
     if (!ok) {
       const n = f.n + 1;
@@ -397,6 +444,28 @@ export class Accounts extends DurableObject {
       return err('auth/invalid-credential', 401);
     }
     if (f.n || f.until) await this.ctx.storage.delete(fk);
+    return json({token:await this.newSession(u.uid), user:{uid:u.uid, email:u.email}});
+  }
+
+  // Signed in with Google (the Worker has checked Google's token): the account for this Google account, or
+  // the account already made with this email (now also opened with Google), or a new one. The organiser's
+  // email needs no setup code here, because Google has confirmed who owns it.
+  async google(who) {
+    const sub = String(who.sub || ''), email = String(who.email || '').toLowerCase();
+    if (!sub || !EMAIL_OK.test(email)) return err('auth/google-failed', 401);
+    let uid = await this.ctx.storage.get('g:' + sub);
+    let u = uid ? await this.ctx.storage.get('u:' + uid) : null;
+    if (!u) {
+      const eu = await this.ctx.storage.get('e:' + email);
+      u = eu ? await this.ctx.storage.get('u:' + eu) : null;
+      if (u) u.google = sub;
+      else {
+        u = {uid:'u' + rand(15).replace(/[-_]/g, 'x'), email, google:sub, created:Date.now()};
+        await this.ctx.storage.put('e:' + email, u.uid);
+      }
+      await this.ctx.storage.put('u:' + u.uid, u);
+      await this.ctx.storage.put('g:' + sub, u.uid);
+    }
     return json({token:await this.newSession(u.uid), user:{uid:u.uid, email:u.email}});
   }
 

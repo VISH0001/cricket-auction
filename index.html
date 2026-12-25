@@ -90,10 +90,17 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .auth .go{width:100%}
 .link{background:none;border:0;color:var(--accent);text-decoration:underline;padding:0;font-weight:600}
 .msg{margin:0;font-size:15px}.msg.bad{color:var(--ball);font-weight:600}
+.gbtn{display:flex;justify-content:center;min-height:44px}
+.or{display:flex;align-items:center;gap:10px;margin:16px 0 14px;color:var(--mute);font-size:14px}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
 </style>
 <div class="card auth">
   <h2 id="authH">Sign in</h2>
   <p class="note" id="authNote" style="margin:-4px 0 14px">Each account keeps its own auctions.</p>
+  <div id="gWrap" class="hide">
+    <div id="gBtn" class="gbtn"></div>
+    <div class="or"><span>or with email and password</span></div>
+  </div>
   <div class="seg"><button type="button" id="modeIn" class="on">Sign in</button><button type="button" id="modeUp">Create account</button></div>
   <form id="authForm">
     <div><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" required></div>
@@ -232,7 +239,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612251211" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612251306" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -672,6 +679,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612251211"></script>
+<script type="module" src="app.js?v=202612251306"></script>
 </body>
 </html>

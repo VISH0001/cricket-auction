@@ -2,19 +2,19 @@
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword
-} from './cloud-auth.js?v=202612251211';
+  sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword, signInWithGoogle, googleClientId
+} from './cloud-auth.js?v=202612251306';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612251211';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251211';
-import { readPlayersFile } from './players.js?v=202612251211';
+} from './cloud-db.js?v=202612251306';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251306';
+import { readPlayersFile } from './players.js?v=202612251306';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 12:11 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 1:06 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -133,7 +133,11 @@ function authErr(err) {
   if (c.includes('network-request-failed')) return 'No internet connection. Check it and try again.';
   if (c.includes('setup-code-required')) return 'This is the organiser’s email: enter the setup code too.';
   if (c.includes('setup-code-wrong')) return 'That setup code isn’t right.';
-  if (c.includes('reset-by-organiser')) return 'Ask the organiser to give you a new password.';
+  if (c.includes('reset-by-organiser')) return gState === 'ready' ? 'If you signed up with Google, use “Continue with Google”. Otherwise ask the organiser to give you a new password.' : 'Ask the organiser to give you a new password.';
+  if (c.includes('use-google')) return 'This account signs in with Google: tap “Continue with Google” above.';
+  if (c.includes('google-failed')) return 'Google sign-in didn’t go through. Try again.';
+  if (c.includes('google-unavailable')) return 'Couldn’t check with Google just now. Try again in a minute.';
+  if (c.includes('google-not-set-up')) return 'Google sign-in isn’t set up yet. Use email and password.';
   return (err && err.message) || 'Could not sign in.';
 }
 
@@ -279,7 +283,7 @@ async function bringOver() {
   if (!email || !pw) { migMsg = 'Enter the email and password you used in the old version.'; return render(); }
   migBusy = true; migMsg = 'Signing in to the old version…'; render();
   try {
-    const { readOld } = await import('./migrate.js?v=202612251211');
+    const { readOld } = await import('./migrate.js?v=202612251306');
     const old = await readOld(email, pw);
     migMsg = `Found ${old.auctions.length} auction${old.auctions.length === 1 ? '' : 's'}. Copying…`; render();
     let n = 0, skip = 0;
@@ -726,6 +730,7 @@ function render() {
     $('tTitle').textContent = 'Cricket player auction';
     $('tSub').textContent = 'Sign in to run your auctions';
     $('authNote').textContent = isProj() ? 'Sign in with the same account to show the projector screen.' : 'Each account keeps its own auctions.';
+    if (gState === 'idle') setupGoogle(); else drawGoogle();
   } else if (view === 'access') {
     $('tTitle').textContent = 'Cricket player auction';
     $('tSub').textContent = 'Signed in as ' + (user.email || '');
@@ -1596,6 +1601,42 @@ function setMode(m) {
 function authMsg(text, bad) {
   const m = $('authMsg'); m.textContent = text; m.classList.toggle('hide', !text); m.classList.toggle('bad', !!bad);
 }
+// "Continue with Google": shown once the site has a Google client ID. Google's script draws the button and hands
+// back an ID token, which the server checks before opening (or creating) the account.
+let gState = 'idle'; // idle → loading → ready, or off (not set up, or Google's script couldn't load)
+async function setupGoogle() {
+  if (gState !== 'idle' || PUB) return;
+  gState = 'loading';
+  const id = await googleClientId();
+  if (!id) { gState = 'off'; return; }
+  try {
+    await new Promise((ok, bad) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = ok; sc.onerror = bad;
+      document.head.appendChild(sc);
+    });
+    google.accounts.id.initialize({client_id:id, callback:onGoogle, ux_mode:'popup', auto_select:false, context:'signin'});
+  } catch (e) { gState = 'off'; return; }
+  gState = 'ready';
+  drawGoogle();
+}
+let gDrawn = '';
+function drawGoogle() {
+  if (gState !== 'ready' || $('authView').classList.contains('hide')) return;
+  show('gWrap', true);
+  const el = $('gBtn'), dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const w = Math.max(220, Math.min(400, Math.floor(el.clientWidth || 320))), key = w + '|' + dark;
+  if (gDrawn === key && el.children.length) return;
+  gDrawn = key; el.innerHTML = '';
+  try { google.accounts.id.renderButton(el, {type:'standard', theme:dark ? 'filled_black' : 'outline', size:'large', text:'continue_with', shape:'pill', logo_alignment:'center', width:w}); } catch (e) { show('gWrap', false); }
+}
+async function onGoogle(resp) {
+  authMsg('Signing in with Google…');
+  try { await signInWithGoogle(resp && resp.credential); authMsg(''); }
+  catch (err) { authMsg(authErr(err), true); }
+}
+addEventListener('resize', () => { if (gState === 'ready') drawGoogle(); });
+
 // the organiser's account can only be created with the setup code
 const codeRowSync = () => show('codeRow', mode === 'up' && $('aEmail').value.trim().toLowerCase() === ADMIN_EMAIL);
 $('aEmail').addEventListener('input', codeRowSync);

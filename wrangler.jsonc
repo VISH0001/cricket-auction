@@ -24,6 +24,8 @@
     // the organiser, who approves accounts; their account can only be created with the setup code,
     // whose SHA-256 hash is here (the code itself isn't stored anywhere public)
     "ADMIN_EMAIL": "gayarivishal@gmail.com",
-    "ADMIN_CODE_HASH": "228bbebfb9f6979a17c642a621e56836169237dbc6026a16b90ffa6fdbbea36f"
+    "ADMIN_CODE_HASH": "228bbebfb9f6979a17c642a621e56836169237dbc6026a16b90ffa6fdbbea36f",
+    // "Continue with Google": the site's OAuth client ID from Google Cloud (not a secret). Empty = no Google button.
+    "GOOGLE_CLIENT_ID": ""
   }
 }
