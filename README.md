@@ -1,7 +1,7 @@
 # BidStumps: cricket player auctions
 
 A web app for running cricket player auctions with a projector.
-Live site: https://cricket.paddleup.workers.dev/ (Cloudflare Workers, deployed from this repo on every push; settings in wrangler.jsonc and .assetsignore)
+Live site: https://cricket.bidstumps.workers.dev/ (Cloudflare Workers, deployed from this repo on every push; settings in wrangler.jsonc and .assetsignore)
 
 - **Accounts:** anyone can create an account with an email and password. Each account has its own auctions, and nobody else can see them.
 - **Setup:** tournament name, number of teams (locked once the auction starts), team names, colours and logos, purse per team, bid increment. Everything else (players list, squad rules, theme, projector and sheet links) is on the control panel.
@@ -43,7 +43,7 @@ Bids are checked and applied by the auctioneer's open control panel: the bid mus
 
 The organiser (admin) is the account set as `ADMIN_EMAIL` in `wrangler.jsonc`; the server tells the app which account that is, so the email isn't in any page. Anyone can sign up and create auctions straight away (`OPEN_SIGNUP` "true" in `wrangler.jsonc`); the organiser has a "Reset a password" box under My auctions for people who forget theirs. With `OPEN_SIGNUP` "false", new accounts wait for the organiser on a "New accounts" card (Approve, Decline, Remove access, New password).
 
-People sign in with **Continue with Google** or with an email and password. With Google, the page gets an ID token from Google and `worker.js` checks it (Google's signature, made for this site's client ID, not expired, email verified) before opening the account, so nobody can use someone else's email. The organiser's email needs no setup code when signing in with Google. A Google sign-in with an email that already has a password account opens that same account (the password keeps working). Someone who forgets a password asks the organiser, whose "New password" button gives a temporary one. The Google button shows only once `GOOGLE_CLIENT_ID` in `wrangler.jsonc` is set to the site's OAuth client ID from Google Cloud (Google Auth Platform → Clients → Web application, with `https://cricket.paddleup.workers.dev` as an authorised JavaScript origin).
+People sign in with **Continue with Google** or with an email and password. With Google, the page gets an ID token from Google and `worker.js` checks it (Google's signature, made for this site's client ID, not expired, email verified) before opening the account, so nobody can use someone else's email. The organiser's email needs no setup code when signing in with Google. A Google sign-in with an email that already has a password account opens that same account (the password keeps working). Someone who forgets a password asks the organiser, whose "New password" button gives a temporary one. The Google button shows only once `GOOGLE_CLIENT_ID` in `wrangler.jsonc` is set to the site's OAuth client ID from Google Cloud (Google Auth Platform → Clients → Web application, with `https://cricket.bidstumps.workers.dev` as an authorised JavaScript origin).
 
 The live sheet link can be replaced ("New link"): the old link stops working, and captains' and the auctioneer's pages link to the new one.
 
