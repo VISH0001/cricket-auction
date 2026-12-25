@@ -47,6 +47,10 @@ The control panel can make one more link, for the auctioneer's own phone. It sho
 
 Resetting an auction first saves a copy of it under My auctions → Saved before reset (the setup screen also offers it straight after a reset). Restore brings back the teams, sales, players and the same captain links. Copies are deleted after 7 days, except copies of finished auctions, which stay until you delete them.
 
+## Control panel tabs
+
+During the auction the control panel has five tabs, grouped by what they affect: **Bidding** (player on the block, random pick and serial no., team bid buttons, SOLD / Unsold / Undo / Take off the block), **Teams & rules** (purses and top-ups, stop a team, squad rules, bid increments, wait before SOLD, bid cooldown, Start over), **Players** (players list, sold, unsold), **Projector** (what the projector window shows, last 10 bids, team-box text size, squads page timer, theme and logo, public projector links) and **Links** (captain bid links, auctioneer's phone, live sheet link). The tab bar stays at the top while scrolling, the last tab used is remembered on each device, starting the auction opens Bidding, and bringing a player up from the Players tab jumps to Bidding.
+
 ## Public projector links
 
 The **Public projector links** card (setup and auction screens) gives three view-only links that anyone can open on a TV, laptop or phone without signing in: **Auto** (squads board between players, bidding while a player is on the block), **Squads** (always the squads board, with no SOLD card) and **Bidding** (always the bidding view). Each link always shows its own view, whatever **Projector shows** is set to. All three read one copy, `live/<screenId>`, which holds only what the projector shows and is written by the control panel whenever that changes. **New links** replaces all three (the old ones say they aren't active); reset keeps them, and deleting the auction switches them off.

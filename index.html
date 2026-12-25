@@ -232,7 +232,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612251122" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612251211" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -240,10 +240,10 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <p class="poolmsg hide" id="poolMsg" role="status"></p>
   <p class="note" style="margin:8px 0 0">Excel (.xlsx) or CSV. From Google Sheets: File → Download → Microsoft Excel (.xlsx). From Numbers: File → Export To → Excel.</p>
   <p class="note" id="poolInfo"></p>
-  <div class="sheetrow">
+  <div class="sheetrow" id="sheetRow">
     <span class="plabel">Live players sheet</span>
     <span class="note" style="margin:0">A view-only page for captains: sold rows turn green, unsold rows red, updated as you go.</span>
-    <div class="prow" id="sheetLink"></div>
+    <div id="sheetHostSetup"><div class="prow" id="sheetLink"></div></div>
   </div>
   <input id="poolSearch" type="search" placeholder="Search players" aria-label="Search players" class="hide" style="margin-top:10px">
   <ul class="pool" id="poolList"></ul>
@@ -268,8 +268,20 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 
 <section id="auction" class="hide">
 <style>
-.alay{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
-@media(max-width:900px){.alay{grid-template-columns:minmax(0,1fr)}}
+#auction{display:grid;gap:16px}
+/* tabs: stay at the top while scrolling; on a phone the row scrolls sideways */
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;background:var(--bg);margin-top:-8px;padding-top:8px;border-bottom:1px solid var(--line)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;min-height:48px;border:0;border-bottom:3px solid transparent;border-radius:10px 10px 0 0;background:transparent;color:var(--mute);font-size:16px;font-weight:700;padding:0 16px;margin-bottom:-1px}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--ink);background:var(--card);border-bottom-color:var(--accent)}
+.tpanel{display:grid;gap:18px;align-items:start}
+.tpanel.cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tpanel .col{display:grid;gap:18px;align-content:start}
+@media(max-width:900px){.tpanel.cols{grid-template-columns:minmax(0,1fr)}}
+#bidRulesCard .incs,#projCard .pv{margin-top:0;padding-top:0;border-top:0}
+#bidRulesCard .incrow{margin-top:16px}
+#bidRulesCard .cdrow{margin:12px 0 0}
 .blk{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:end}
 @media(max-width:640px){.blk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.blk>div:first-child,.blk button{grid-column:1/-1}}
 .blk .bring{background:var(--field);color:#fff;border-color:var(--field)}
@@ -366,8 +378,16 @@ tr.stopped td{opacity:.75}
 .log li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .log li span:last-child{white-space:nowrap;font-weight:600}
 </style>
-<div class="alay">
-  <div style="display:grid;gap:18px">
+<nav class="tabs" id="tabBar" role="tablist" aria-label="Control panel">
+  <button type="button" role="tab" id="tab-bid" data-tab="bid" aria-controls="tp-bid">Bidding</button>
+  <button type="button" role="tab" id="tab-teams" data-tab="teams" aria-controls="tp-teams">Teams &amp; rules</button>
+  <button type="button" role="tab" id="tab-players" data-tab="players" aria-controls="tp-players">Players</button>
+  <button type="button" role="tab" id="tab-proj" data-tab="proj" aria-controls="tp-proj">Projector</button>
+  <button type="button" role="tab" id="tab-links" data-tab="links" aria-controls="tp-links">Links</button>
+</nav>
+
+<!-- Bidding: what's tapped every few seconds -->
+<div class="tpanel" id="tp-bid" role="tabpanel" aria-labelledby="tab-bid">
   <div class="card">
     <h2>Player on the block</h2>
     <div class="pickbox hide" id="pickBox">
@@ -405,45 +425,12 @@ tr.stopped td{opacity:.75}
     <div class="live" id="live"><div id="liveP"></div><div id="liveB"></div></div>
     <p class="note" style="margin:14px 0 0">Tap a team to place its next bid.</p>
     <div class="bids" id="bids"></div>
-    <div class="incs">
-      <label>Bid increments</label>
-      <div id="incRows"></div>
-      <div class="inr"><span class="lbl" id="incAbove">Every bid</span><span class="sp"></span><span class="plus">+</span><input id="aInc" type="number" min="1" inputmode="numeric" aria-label="Increment above the last range"></div>
-      <button type="button" id="addInc" class="addinc">Add a price range</button>
-      <p class="note" id="incNote"></p>
-    </div>
-    <div class="incrow" style="margin-top:8px"><label for="swIn">Wait before SOLD</label><input id="swIn" type="number" min="0" max="60" step="0.1" inputmode="decimal"><span class="note" style="margin:0">seconds after the latest bid, so other teams can respond</span></div>
-    <div class="pv">
-      <label>Projector shows</label>
-      <div class="seg" id="pvSeg"><button type="button" data-pv="auto">Auto</button><button type="button" data-pv="squads">Squads</button><button type="button" data-pv="live">Bidding</button></div>
-      <p class="note" id="pvNote"></p>
-      <label class="opt" style="margin-top:8px"><input type="checkbox" id="showBids"> Show the last 10 bids on the projector</label>
-      <label style="margin-top:14px" id="tsLab">Text size in the team boxes</label>
-      <div class="tsz" role="group" aria-labelledby="tsLab"><button type="button" id="tsDown" aria-label="Smaller text in the team boxes">A−</button><output id="tsVal" aria-live="polite">100%</output><button type="button" id="tsUp" aria-label="Bigger text in the team boxes">A+</button><button type="button" id="tsReset">Reset</button></div>
-      <p class="note">Team name, purse left and players, in the boxes along the bottom of the projector. The boxes stay the same size, so the text grows only as far as it fits inside them.</p>
-      <label for="pgSeg" style="margin-top:14px">Switch squads pages every</label>
-      <div class="seg" id="pgSeg"><button type="button" data-sec="5">5 sec</button><button type="button" data-sec="10">10 sec</button><button type="button" data-sec="15">15 sec</button><button type="button" data-sec="custom">Custom</button></div>
-      <div class="pgc hide" id="pgCustom"><input id="pgSec" type="number" min="2" max="600" step="1" inputmode="numeric" aria-label="Seconds per page"><span>seconds per page (2–600)</span></div>
-      <p class="note">Used when there are more than 5 teams, so the squads board needs more than one page.</p>
-    </div>
   </div>
-  <div id="scrHostAuction" style="display:contents"></div>
-  <div id="poolHostAuction" style="display:contents"></div>
-  <div class="card" id="auctCard">
-    <h2>Auctioneer’s phone</h2>
-    <p class="note" style="margin:-4px 0 14px">A link for the auctioneer’s own phone with one big button: UNSOLD until the first bid comes in, then SOLD. SOLD follows the same wait-before-SOLD rule as this screen, and a press is ignored if a new bid has just come in. Keep this screen open, because it applies the presses.</p>
-    <div id="auctBody"></div>
-  </div>
-  <div class="card" id="capCard">
-    <h2>Captain bid links</h2>
-    <p class="note" style="margin:-4px 0 14px">Each captain opens their team's link on a phone and bids with one tap. Keep this screen open during the auction, because it checks and accepts their bids. The links can't be guessed, but anyone who has a team's link can bid for that team.</p>
-    <div class="cdrow"><label for="cdIn">Bid cooldown</label><input id="cdIn" type="number" min="0" max="30" step="0.1" inputmode="decimal"><span>seconds before the same team can bid again</span></div>
-    <div id="bidAct" class="bidact" aria-live="polite"></div>
-    <div id="capBody"></div>
-  </div>
-  </div>
+</div>
 
-  <div style="display:grid;gap:18px">
+<!-- Teams & rules -->
+<div class="tpanel cols hide" id="tp-teams" role="tabpanel" aria-labelledby="tab-teams">
+  <div class="col">
     <div class="card">
       <h2>Teams</h2>
       <table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th><th class="r"><span class="vh">Bidding</span></th></tr></thead><tbody id="teamTbl"></tbody></table>
@@ -464,6 +451,34 @@ tr.stopped td{opacity:.75}
       <div class="plog" id="purseLog"></div>
     </div>
     <div id="rulesHostAuction" style="display:contents"></div>
+  </div>
+  <div class="col">
+    <div class="card" id="bidRulesCard">
+      <h2>Bid rules</h2>
+      <div class="incs">
+        <label>Bid increments</label>
+        <div id="incRows"></div>
+        <div class="inr"><span class="lbl" id="incAbove">Every bid</span><span class="sp"></span><span class="plus">+</span><input id="aInc" type="number" min="1" inputmode="numeric" aria-label="Increment above the last range"></div>
+        <button type="button" id="addInc" class="addinc">Add a price range</button>
+        <p class="note" id="incNote"></p>
+      </div>
+      <div class="incrow" style="margin-top:8px"><label for="swIn">Wait before SOLD</label><input id="swIn" type="number" min="0" max="60" step="0.1" inputmode="decimal"><span class="note" style="margin:0">seconds after the latest bid, so other teams can respond</span></div>
+      <div class="cdrow"><label for="cdIn">Bid cooldown</label><input id="cdIn" type="number" min="0" max="30" step="0.1" inputmode="decimal"><span>seconds before the same team can bid again from its captain’s link</span></div>
+    </div>
+    <div class="card">
+      <h2>Start over</h2>
+      <p class="note" style="margin:0 0 12px">Clears this auction's teams, bids and sales so you can set it up again. A copy is saved first under My auctions → Saved before reset, so a mistaken reset can be undone. Captain links stop working until you restore the copy; the live sheet link and the projector links stay the same.</p>
+      <button class="danger" id="resetBtn" type="button">Reset this auction</button>
+    </div>
+  </div>
+</div>
+
+<!-- Players -->
+<div class="tpanel cols hide" id="tp-players" role="tabpanel" aria-labelledby="tab-players">
+  <div class="col">
+    <div id="poolHostAuction" style="display:contents"></div>
+  </div>
+  <div class="col">
     <div class="card">
       <h2>Sold players</h2>
       <ul class="log" id="soldLog"></ul>
@@ -472,6 +487,28 @@ tr.stopped td{opacity:.75}
       <h2>Unsold</h2>
       <ul class="log" id="unsoldLog"></ul>
     </div>
+  </div>
+</div>
+
+<!-- Projector -->
+<div class="tpanel cols hide" id="tp-proj" role="tabpanel" aria-labelledby="tab-proj">
+  <div class="col">
+    <div class="card" id="projCard">
+      <h2>Projector screen</h2>
+      <div class="pv">
+        <label>Projector shows</label>
+        <div class="seg" id="pvSeg"><button type="button" data-pv="auto">Auto</button><button type="button" data-pv="squads">Squads</button><button type="button" data-pv="live">Bidding</button></div>
+        <p class="note" id="pvNote"></p>
+        <label class="opt" style="margin-top:8px"><input type="checkbox" id="showBids"> Show the last 10 bids on the projector</label>
+        <label style="margin-top:14px" id="tsLab">Text size in the team boxes</label>
+        <div class="tsz" role="group" aria-labelledby="tsLab"><button type="button" id="tsDown" aria-label="Smaller text in the team boxes">A−</button><output id="tsVal" aria-live="polite">100%</output><button type="button" id="tsUp" aria-label="Bigger text in the team boxes">A+</button><button type="button" id="tsReset">Reset</button></div>
+        <p class="note">Team name, purse left and players, in the boxes along the bottom of the projector. The boxes stay the same size, so the text grows only as far as it fits inside them.</p>
+        <label for="pgSeg" style="margin-top:14px">Switch squads pages every</label>
+        <div class="seg" id="pgSeg"><button type="button" data-sec="5">5 sec</button><button type="button" data-sec="10">10 sec</button><button type="button" data-sec="15">15 sec</button><button type="button" data-sec="custom">Custom</button></div>
+        <div class="pgc hide" id="pgCustom"><input id="pgSec" type="number" min="2" max="600" step="1" inputmode="numeric" aria-label="Seconds per page"><span>seconds per page (2–600)</span></div>
+        <p class="note">Used when there are more than 5 teams, so the squads board needs more than one page.</p>
+      </div>
+    </div>
     <div class="card">
       <h2>Theme and logo</h2>
       <p class="note" style="margin:-4px 0 12px">Changes this screen, the projector, the captains’ pages and the live sheet.</p>
@@ -479,10 +516,32 @@ tr.stopped td{opacity:.75}
       <label style="margin-top:16px">Tournament logo</label>
       <div class="logoctl" data-logoctl></div>
     </div>
-    <div class="card">
-      <h2>Start over</h2>
-      <p class="note" style="margin:0 0 12px">Clears this auction's teams, bids and sales so you can set it up again. A copy is saved first under My auctions → Saved before reset, so a mistaken reset can be undone. Captain links stop working until you restore the copy; the live sheet link and the projector links stay the same.</p>
-      <button class="danger" id="resetBtn" type="button">Reset this auction</button>
+  </div>
+  <div class="col">
+    <div id="scrHostAuction" style="display:contents"></div>
+  </div>
+</div>
+
+<!-- Links: everything you share -->
+<div class="tpanel cols hide" id="tp-links" role="tabpanel" aria-labelledby="tab-links">
+  <div class="col">
+  <div class="card" id="capCard">
+    <h2>Captain bid links</h2>
+    <p class="note" style="margin:-4px 0 14px">Each captain opens their team's link on a phone and bids with one tap. Keep this screen open during the auction, because it checks and accepts their bids. The links can't be guessed, but anyone who has a team's link can bid for that team.</p>
+    <div id="bidAct" class="bidact" aria-live="polite"></div>
+    <div id="capBody"></div>
+  </div>
+  </div>
+  <div class="col">
+  <div class="card" id="auctCard">
+    <h2>Auctioneer’s phone</h2>
+    <p class="note" style="margin:-4px 0 14px">A link for the auctioneer’s own phone with one big button: UNSOLD until the first bid comes in, then SOLD. SOLD follows the same wait-before-SOLD rule as this screen, and a press is ignored if a new bid has just come in. Keep this screen open, because it applies the presses.</p>
+    <div id="auctBody"></div>
+  </div>
+    <div class="card" id="sheetCard">
+      <h2>Live players sheet</h2>
+      <p class="note" style="margin:-4px 0 14px">A view-only page anyone can follow: every player, sold rows green, unsold red, updated as you go. Captains’ pages link to it too.</p>
+      <div id="sheetHostAuction"></div>
     </div>
   </div>
 </div>
@@ -613,6 +672,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612251122"></script>
+<script type="module" src="app.js?v=202612251211"></script>
 </body>
 </html>

@@ -3,18 +3,18 @@
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, sendEmailVerification, adminResetPassword
-} from './cloud-auth.js?v=202612251122';
+} from './cloud-auth.js?v=202612251211';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612251122';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251122';
-import { readPlayersFile } from './players.js?v=202612251122';
+} from './cloud-db.js?v=202612251211';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible } from './shared.js?v=202612251211';
+import { readPlayersFile } from './players.js?v=202612251211';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '25 Dec, 11:22 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '25 Dec, 12:11 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -279,7 +279,7 @@ async function bringOver() {
   if (!email || !pw) { migMsg = 'Enter the email and password you used in the old version.'; return render(); }
   migBusy = true; migMsg = 'Signing in to the old version…'; render();
   try {
-    const { readOld } = await import('./migrate.js?v=202612251122');
+    const { readOld } = await import('./migrate.js?v=202612251211');
     const old = await readOld(email, pw);
     migMsg = `Found ${old.auctions.length} auction${old.auctions.length === 1 ? '' : 's'}. Copying…`; render();
     let n = 0, skip = 0;
@@ -467,6 +467,10 @@ function revokeLinks(st) {
 // The live players sheet (sheet.html#<liveId>): view-only, for captains and anyone else following the auction.
 const sheetUrl = id => new URL('sheet.html#' + id, location.href.split(/[?#]/)[0]).href;
 function renderSheetLink() {
+  // in setup the sheet link sits in the players card; during the auction it's on the Links tab
+  const host = S.phase === 'setup' ? $('sheetHostSetup') : $('sheetHostAuction');
+  if ($('sheetLink').parentNode !== host) host.appendChild($('sheetLink'));
+  show('sheetRow', S.phase === 'setup');
   setHTML($('sheetLink'), !S.liveId
     ? `<button type="button" data-sheet="make">Create live sheet link</button>`
     : `<button type="button" data-sheet="copy">Copy live sheet link</button>${navigator.share ? '<button type="button" data-sheet="share">Share</button>' : ''}<a class="btnlink" href="${esc(sheetUrl(sheetIdOf(S)))}" target="_blank" rel="noopener">Open</a><button type="button" class="danger${armedSheet ? ' arm' : ''}" data-sheet="renew">${armedSheet ? 'Tap again: old link stops working' : 'New link'}</button>`);
@@ -790,7 +794,39 @@ function renderSetup() {
   }
 }
 
+/* ---------- control panel tabs ---------- */
+// Bidding, Teams & rules, Players, Projector, Links. The last tab used is remembered on this device.
+const TAB_KEY = 'cricketAuction.tab', TABS = ['bid', 'teams', 'players', 'proj', 'links'];
+let tabNow = (() => { try { const t = localStorage.getItem(TAB_KEY); return TABS.includes(t) ? t : 'bid'; } catch (e) { return 'bid'; } })();
+function renderTabs() {
+  for (const t of TABS) {
+    const b = $('tab-' + t), on = t === tabNow;
+    if (b.getAttribute('aria-selected') !== String(on)) { b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+    $('tp-' + t).classList.toggle('hide', !on);
+  }
+}
+// Switch tab; if the page was scrolled down past the tabs, go back up to them.
+function setTab(t, focus) {
+  if (!TABS.includes(t) || t === tabNow) return;
+  tabNow = t;
+  try { localStorage.setItem(TAB_KEY, t); } catch (e) {}
+  renderTabs();
+  const b = $('tab-' + t);
+  try { b.scrollIntoView({block:'nearest', inline:'nearest'}); } catch (e) {}
+  if (focus) b.focus();
+  const y = $('auction').getBoundingClientRect().top + scrollY - 4;
+  if (scrollY > y) scrollTo({top:y});
+}
+$('tabBar').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
+$('tabBar').addEventListener('keydown', e => {
+  const i = TABS.indexOf(tabNow), go = {ArrowRight:i + 1, ArrowLeft:i - 1, Home:0, End:TABS.length - 1}[e.key];
+  if (go === undefined) return;
+  e.preventDefault();
+  setTab(TABS[(go + TABS.length) % TABS.length], true);
+});
+
 function renderAuction() {
+  renderTabs();
   const c = S.current;
   for (const [id, k] of [['pName','name'],['pRole','role'],['pBase','base']]) {
     const e = $(id); if (document.activeElement !== e) e.value = k === 'base' ? (draft.base ?? String(S.lastBase ?? 100)) : draft[k];
@@ -973,11 +1009,12 @@ function rangeLabel() {
 function bringFromPool(p) {
   if (!p || S.current || S.phase !== 'auction') return;
   const base = parseInt(draft.base ?? S.lastBase ?? 100, 10);
-  if (!(base >= 0)) { tip('Enter a base price first.'); $('pBase').focus(); return; }
+  if (!(base >= 0)) { setTab('bid'); tip('Enter a base price first.'); $('pBase').focus(); return; }
   // an unsold player coming back stays on the unsold list until they're sold (so "Take off the block" keeps them unsold)
   S.current = {k:randToken().slice(0, 12), pid:p.id, sn:snOf(p), name:p.name, role:p.role || '', details:p.details || '', unavail:p.unavail || '', photo:p.photo || '', base, bid:null, lead:null, hist:[]};
   S.flash = null; S.lastBase = base; draft.base = null;
   commit();
+  setTab('bid'); // brought up from the Players tab: go to the bidding
 }
 // "Random player": a player in the chosen serial-number range who hasn't been up yet.
 // "Random unsold player": any unsold player, whatever the range.
@@ -1680,6 +1717,7 @@ $('startBtn').addEventListener('click', () => {
   if (msg) return;
   S.teams.forEach(t => t.name = t.name.trim());
   S.phase = 'auction';
+  setTab('bid'); // the auction always opens on Bidding
   commit();
   window.scrollTo(0, 0);
 });
