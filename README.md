@@ -1,4 +1,4 @@
-# Cricket player auction
+# PaddleUp: cricket player auctions
 
 A web app for running cricket player auctions with a projector.
 Live site: https://cricket.tournamentauction.workers.dev/ (Cloudflare Workers, deployed from this repo on every push; settings in wrangler.jsonc and .assetsignore)

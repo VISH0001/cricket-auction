@@ -6,12 +6,15 @@
 if (location.hostname === 'vish0001.github.io') location.replace('https://cricket.tournamentauction.workers.dev' + location.pathname.replace(/^\/cricket-auction/, '') + location.search + location.hash);
 else if (/[?&](a|screen)=/.test(location.search) || location.hash === '#projector') location.replace('app.html' + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#0a1c45">
-<title>Cricket Player Auction: free online player auction with a live projector screen</title>
-<meta name="description" content="Run your cricket player auction like it's on TV. Captains bid from their phones, the projector shows every bid and SOLD, and everyone follows a live players sheet. Free, with any number of teams and players.">
+<title>PaddleUp: free cricket player auctions with a live projector screen</title>
+<meta name="description" content="PaddleUp: run your cricket player auction like it's on TV. Captains bid from their phones, the projector shows every bid and SOLD, and everyone follows a live players sheet. Free, with any number of teams and players.">
 <link rel="canonical" href="https://cricket.tournamentauction.workers.dev/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Cricket Player Auction">
+<meta property="og:site_name" content="PaddleUp">
+<meta property="og:title" content="PaddleUp: cricket player auctions">
 <meta property="og:description" content="Captains bid from their phones, the projector shows every bid and SOLD, and everyone follows a live players sheet. Free.">
 <meta property="og:url" content="https://cricket.tournamentauction.workers.dev/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,8 +22,9 @@ else if (/[?&](a|screen)=/.test(location.search) || location.hash === '#projecto
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
+  color-scheme:light dark;
   --night:#0a1c45;--field:#163d8f;--glow:#2459c4;--chalk:#f7f4ea;--red:#e0312f;
-  --paper:#ffffff;--mist:#f4f5f7;--ink:#14171f;--mute:#5b6170;--line:#dde1e7;
+  --paper:#ffffff;--mist:#f4f5f7;--ink:#14171f;--mute:#5b6170;--line:#dde1e7;--accent:#163d8f;--tick:#163d8f;
   --cond:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
   --royals:#e9b949;--hawks:#19a7a1;--lions:#ef6c35;--titans:#8b5cf6;
 }
@@ -47,8 +51,8 @@ a{color:inherit}
 /* top bar */
 .nav{position:absolute;inset:0 0 auto;z-index:3}
 .nav .wrap{display:flex;align-items:center;gap:16px;min-height:76px}
-.brand{display:flex;align-items:center;gap:10px;color:var(--chalk);text-decoration:none;font:800 24px/1 var(--cond);margin-right:auto;white-space:nowrap}
-.brand svg{flex:none}
+.brand{display:flex;align-items:center;gap:10px;color:var(--chalk);text-decoration:none;font:800 30px/1 var(--cond);margin-right:auto;white-space:nowrap;letter-spacing:-.01em}
+.brand img{flex:none;display:block}
 .nav .btn.line{border-color:transparent}
 .nav .btn.line:hover{border-color:rgba(247,244,234,.4)}
 
@@ -105,7 +109,7 @@ h2{font-size:clamp(40px,4.6vw,64px);line-height:.95}
 /* how an auction runs: a real sequence, so it's numbered */
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:56px 0 0;padding:0;list-style:none;counter-reset:s;border-top:2px solid var(--ink)}
 .steps li{position:relative;padding:28px 28px 0 0;counter-increment:s}
-.steps li::before{content:counter(s);display:block;font:800 76px/.8 var(--cond);color:var(--field)}
+.steps li::before{content:counter(s);display:block;font:800 76px/.8 var(--cond);color:var(--accent)}
 .steps h3{margin-top:18px;font-size:30px}
 .steps p{margin-top:8px;color:var(--mute);max-width:22em}
 
@@ -114,7 +118,7 @@ h2{font-size:clamp(40px,4.6vw,64px);line-height:.95}
 .feature.flip .copy{order:2}
 .ticks{display:grid;gap:12px;margin:28px 0 0;padding:0;list-style:none}
 .ticks li{position:relative;padding-left:34px}
-.ticks li::before{content:"";position:absolute;left:0;top:.28em;width:20px;height:20px;border-radius:50%;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+.ticks li::before{content:"";position:absolute;left:0;top:.28em;width:20px;height:20px;border-radius:50%;background:var(--tick) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
 
 /* squads board replica */
 .board{container-type:inline-size;border-radius:14px;padding:3cqw;background:radial-gradient(ellipse at 50% 30%,var(--glow) 0%,var(--field) 50%,var(--night) 100%);color:var(--chalk);box-shadow:0 30px 60px -24px rgba(10,28,69,.55)}
@@ -130,6 +134,8 @@ h2{font-size:clamp(40px,4.6vw,64px);line-height:.95}
 /* captain's phone replica */
 .phones{display:flex;justify-content:center;gap:28px;align-items:flex-end}
 .phone{width:min(300px,78vw);border-radius:38px;padding:12px;background:#0c0e14;box-shadow:0 30px 60px -20px rgba(10,28,69,.5)}
+/* the example phone and sheet are pictures of light screens, so they keep light colours in dark mode */
+.phone .in,.sheet{--ink:#14171f;--mute:#5b6170;--mist:#f4f5f7;--line:#dde1e7;color:var(--ink)}
 .phone .in{border-radius:28px;overflow:hidden;background:#fff;color:var(--ink)}
 .phone .hd{padding:26px 20px 18px;background:var(--hawks);color:#fff}
 .phone .hd b{display:block;font:800 30px/1 var(--cond)}
@@ -203,8 +209,8 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
   .free,.last{padding:80px 0}
   .nav .btn.go[data-out]{display:none}
   .nav .btn.line{border-color:rgba(247,244,234,.45)}
-  .brand{font-size:20px;gap:8px}
-  .brand svg{width:26px;height:26px}
+  .brand{font-size:26px;gap:6px}
+  .brand img{width:34px;height:34px}
   .lede{font-size:18px}
   .steps{grid-template-columns:minmax(0,1fr)}
   .steps li{padding:22px 0}
@@ -216,6 +222,12 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
   .phone.auct{display:none}
   .sheet .hide-s{display:none}
   .btn{min-height:50px;padding:0 20px}
+}
+/* dark mode: the same colours as the app in dark mode */
+@media (prefers-color-scheme:dark){
+  :root{--paper:#0f1115;--mist:#151820;--ink:#e9ebf0;--mute:#a0a6b4;--line:#2b303a;--accent:#c9d3ff;--tick:#2459c4}
+  .btn.dark{border-color:var(--ink);color:var(--ink)}
+  .sheet{border-color:transparent}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -229,8 +241,7 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="./">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#e0312f"/><path d="M7 7.5c3.6 4.2 3.6 10.8 0 15M23 7.5c-3.6 4.2-3.6 10.8 0 15" fill="none" stroke="#f7f4ea" stroke-width="1.6" stroke-dasharray="2 2"/></svg>
-      Cricket Player Auction
+      <img src="logo.svg" width="42" height="42" alt="">PaddleUp
     </a>
     <a class="btn line small" href="app.html" data-out>Sign in</a>
     <a class="btn go small" href="app.html#signup" data-out>Create free account</a>
@@ -420,7 +431,7 @@ footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:
 
 <footer>
   <div class="wrap">
-    <span>Cricket Player Auction</span>
+    <span>PaddleUp</span>
     <a href="privacy.html">Privacy policy</a>
     <a href="mailto:gayarivishal@gmail.com">Contact</a>
   </div>

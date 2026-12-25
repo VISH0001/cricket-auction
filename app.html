@@ -5,8 +5,10 @@
 <script>/* moved: the old GitHub address forwards to the new one, keeping the page and any link code after # */
 if (location.hostname === 'vish0001.github.io') location.replace('https://cricket.tournamentauction.workers.dev' + location.pathname.replace(/^\/cricket-auction/, '') + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#163d8f">
-<title>Cricket player auction</title>
+<title>PaddleUp</title>
 <meta name="description" content="Run a cricket player auction: sign in, set up a fixed number of teams, take bids from a control panel and show everything live on a projector screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,6 +54,16 @@ html.plight .role{background:var(--field)}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .top button{background:transparent;color:var(--chalk);border-color:rgba(255,255,255,.4)}
 .top button.pri{background:var(--ball);border-color:var(--ball);color:var(--ballInk,#fff)}
+/* sign-in, approval and My auctions wear the home page's look: floodlit header, PaddleUp logo, red main buttons */
+html.acct .top{background:radial-gradient(ellipse 70% 170% at 85% 0%,#2459c4 0%,#163d8f 48%,#0a1c45 100%);padding-block:16px}
+.brandl{display:flex;align-items:center;gap:8px;color:var(--chalk);text-decoration:none;font:800 32px/1 var(--cond);letter-spacing:-.01em;margin-right:auto}
+.brandl img{flex:none;display:block}
+.hbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.4);color:var(--chalk);text-decoration:none;font-weight:600}
+.hbtn:hover,.top button:hover{border-color:var(--chalk)}
+html.acct .go,html.acct .acard .pri{background:#e0312f;border-color:#e0312f;color:#fff}
+.pagehead h2{font-size:clamp(36px,5vw,52px);font-weight:800;line-height:.95}
+.pagehead p{margin:6px 0 0}
+@media(max-width:560px){.brandl{font-size:28px}.brandl img{width:38px;height:38px}}
 main{max-width:1240px;margin:auto;padding:20px clamp(16px,3vw,32px) 48px;display:grid;gap:18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
 .card h2{font-size:26px;font-weight:700;margin-bottom:12px}
@@ -64,8 +76,10 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .empty{color:var(--mute);font-size:15px;margin:0}
 </style>
 <header class="top"><div class="in">
-  <div class="ttl"><span class="logob sm hide" data-logo><img alt="Tournament logo"></span><div><h1 id="tTitle">Cricket player auction</h1><small id="tSub"></small></div></div>
+  <a class="brandl hide" id="brandL" href="./" aria-label="PaddleUp home"><img src="logo.svg" width="44" height="44" alt=""><span>PaddleUp</span></a>
+  <div class="ttl" id="ttlBox"><span class="logob sm hide" data-logo><img alt="Tournament logo"></span><div><h1 id="tTitle">PaddleUp</h1><small id="tSub"></small></div></div>
   <div class="acts">
+    <a class="hbtn hide" id="siteHome" href="./">Home</a>
     <button id="homeBtn" class="hide" type="button">← My auctions</button>
     <button id="openProj" class="pri hide" type="button">Open projector screen</button>
     <button id="projHere" class="hide" type="button">Projector view in this tab</button>
@@ -139,6 +153,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .restorehint p{margin:4px 0 0}
 .acard .pri.arm{background:var(--ball);border-color:var(--ball);color:var(--ballInk,#fff)}
 </style>
+<div class="pagehead"><h2>Welcome to PaddleUp</h2><p class="note" id="whoami"></p></div>
 <div class="card">
   <h2>Start a new auction</h2>
   <form class="newf" id="newForm">
@@ -151,7 +166,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   </div>
 </div>
 <div class="card">
-  <h2>My auctions</h2>
+  <h2>Your auctions</h2>
   <div class="alist" id="aList"></div>
 </div>
 <div class="card hide" id="migCard">
@@ -242,7 +257,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612251555" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612251608" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -682,6 +697,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612251555"></script>
+<script type="module" src="app.js?v=202612251608"></script>
 </body>
 </html>
