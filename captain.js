@@ -1,6 +1,6 @@
 // Captain's bid page: opened from a team's secret link (captain.html#<token>). No sign-in needed.
-import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612260141';
-import { themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible, teamLogoUrls, tlogo } from './shared.js?v=202612260141';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612260142';
+import { themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible, teamLogoUrls, tlogo } from './shared.js?v=202612260142';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
