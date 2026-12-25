@@ -2,683 +2,497 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/* moved: the old GitHub address forwards to the new one, keeping the page and any link code after # */
-if (location.hostname === 'vish0001.github.io') location.replace('https://cricket.tournamentauction.workers.dev' + location.pathname.replace(/^\/cricket-auction/, '') + location.search + location.hash);</script>
+<script>/* old addresses: the GitHub site forwards here, and links made for the app (?a=, ?screen=, #projector) open the app */
+if (location.hostname === 'vish0001.github.io') location.replace('https://cricket.tournamentauction.workers.dev' + location.pathname.replace(/^\/cricket-auction/, '') + location.search + location.hash);
+else if (/[?&](a|screen)=/.test(location.search) || location.hash === '#projector') location.replace('app.html' + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#163d8f">
-<title>Cricket player auction</title>
-<meta name="description" content="Run a cricket player auction: sign in, set up a fixed number of teams, take bids from a control panel and show everything live on a projector screen.">
+<meta name="theme-color" content="#0a1c45">
+<title>Cricket Player Auction: free online player auction with a live projector screen</title>
+<meta name="description" content="Run your cricket player auction like it's on TV. Captains bid from their phones, the projector shows every bid and SOLD, and everyone follows a live players sheet. Free, with any number of teams and players.">
+<link rel="canonical" href="https://cricket.tournamentauction.workers.dev/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cricket Player Auction">
+<meta property="og:description" content="Captains bid from their phones, the projector shows every bid and SOLD, and everyone follows a live players sheet. Free.">
+<meta property="og:url" content="https://cricket.tournamentauction.workers.dev/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1115);--card:light-dark(#ffffff,#181b22);--ink:light-dark(#14171f,#e9ebf0);--mute:light-dark(#5b6170,#a0a6b4);--line:light-dark(#dde1e7,#2b303a);--accent:light-dark(var(--field),#c9d3ff);--field:#163d8f;--field2:#0a1c45;--glow:#2459c4;--ball:#e0312f;--chalk:#f7f4ea;
---pbg:radial-gradient(ellipse at 50% 38%,var(--glow) 0%,var(--field) 45%,var(--field2) 100%);--pink:var(--chalk);--pstrong:#fff;--pbar:rgba(0,0,0,.25);--ppanel:rgba(0,0,0,.3);--pborder:rgba(255,255,255,.14);--pcard:rgba(255,255,255,.07);--pteams:rgba(0,0,0,.32);--pflash:var(--field2);--prole:var(--field2);--cond:"Barlow Condensed","Arial Narrow","Roboto Condensed",Barlow,system-ui,sans-serif}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:var(--cond);line-height:1.05;margin:0}
-button,input,select{font:inherit;font-size:16px;color:inherit}
-button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;cursor:pointer}
-button:disabled{opacity:.4;cursor:not-allowed}
-:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
-.hide{display:none!important}
-.logob{flex:none;display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:22%;padding:6px;box-shadow:0 2px 10px rgba(0,0,0,.18);overflow:hidden}
-.logob img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
-.logob.sm{width:52px;height:52px}
-.ttl{display:flex;align-items:center;gap:14px;min-width:0}
-.go{background:var(--field);color:#fff;border-color:var(--field);font-size:18px;padding:0 26px}
-.danger{color:var(--ball);border-color:var(--ball);background:transparent}
-.danger.arm{background:var(--ball);color:var(--ballInk,#fff)}
-.themes{display:flex;flex-wrap:wrap;gap:8px}
-.sw{display:flex;align-items:center;gap:8px;padding:0 14px 0 6px;font-weight:600}
-.sw i{width:32px;height:32px;border-radius:8px;flex:none;border:1px solid var(--line);background:linear-gradient(135deg,var(--a) 0 55%,var(--b) 55% 82%,var(--x) 82%)}
-.sw.on{outline:3px solid var(--accent);outline-offset:1px}
-.custc{flex-basis:100%;display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:4px}
-.custc label{display:flex;align-items:center;gap:8px;margin:0;color:var(--ink);font-size:15px}
-.custc input{width:52px;min-height:40px;padding:2px}
-html.plight{--pbg:radial-gradient(ellipse at 50% 38%,#ffffff 0%,#eef2f7 55%,#dbe2ec 100%);--pink:#14213d;--pstrong:#0b1530;--pbar:rgba(20,33,61,.07);--ppanel:#ffffff;--pborder:rgba(20,33,61,.14);--pcard:#ffffff;--pteams:rgba(20,33,61,.06);--pflash:#f4f6fa;--prole:#ffffff}
-html.plight .role{background:var(--field)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:root{
+  --night:#0a1c45;--field:#163d8f;--glow:#2459c4;--chalk:#f7f4ea;--red:#e0312f;
+  --paper:#ffffff;--mist:#f4f5f7;--ink:#14171f;--mute:#5b6170;--line:#dde1e7;
+  --cond:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --royals:#e9b949;--hawks:#19a7a1;--lions:#ef6c35;--titans:#8b5cf6;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--cond);margin:0;line-height:1;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+p{margin:0}
+a{color:inherit}
+:focus-visible{outline:3px solid #ffd34d;outline-offset:3px;border-radius:6px}
+.wrap{width:min(1180px,100% - 40px);margin:0 auto}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:12px;font:700 18px/1 Barlow,system-ui,sans-serif;text-decoration:none;border:2px solid transparent;white-space:nowrap}
+.btn.go{background:var(--red);color:#fff}
+.btn.go:hover{background:#c92826}
+.btn.line{border-color:rgba(247,244,234,.55);color:var(--chalk)}
+.btn.line:hover{border-color:var(--chalk);background:rgba(255,255,255,.06)}
+.btn.dark{border-color:var(--ink);color:var(--ink)}
+.btn.dark:hover{background:var(--ink);color:#fff}
+.btn.small{min-height:42px;padding:0 16px;font-size:16px;border-radius:10px}
+
+/* top bar */
+.nav{position:absolute;inset:0 0 auto;z-index:3}
+.nav .wrap{display:flex;align-items:center;gap:16px;min-height:76px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--chalk);text-decoration:none;font:800 24px/1 var(--cond);margin-right:auto;white-space:nowrap}
+.brand svg{flex:none}
+.nav .btn.line{border-color:transparent}
+.nav .btn.line:hover{border-color:rgba(247,244,234,.4)}
+
+/* hero: the floodlit field, with the projector replica */
+.hero{position:relative;overflow:hidden;color:var(--chalk);background:radial-gradient(ellipse 80% 70% at 70% 45%,var(--glow) 0%,var(--field) 42%,var(--night) 100%)}
+.hero::before{content:"";position:absolute;left:62%;top:-10%;width:220px;height:130%;transform:translateX(-50%) rotate(8deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.05) 12%,rgba(255,255,255,.05) 88%,transparent);pointer-events:none}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:center;padding:128px 0 96px}
+.hero h1{font-size:clamp(52px,6.4vw,92px);line-height:.92;color:#fff;max-width:9.5em}
+.lede{margin-top:22px;font-size:20px;line-height:1.55;max-width:31em;color:rgba(247,244,234,.88)}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:28px 0 0;padding:0;list-style:none;font-weight:600;font-size:16px;color:rgba(247,244,234,.85)}
+.facts li{display:flex;align-items:center;gap:8px}
+.facts svg{flex:none}
+
+/* projector replica: sized by its own width, like the real screen */
+.stage{position:relative}
+.screen{container-type:inline-size;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,var(--glow) 0%,var(--field) 45%,var(--night) 100%);box-shadow:0 0 0 10px #05070d,0 0 0 11px rgba(255,255,255,.12),0 40px 80px -20px rgba(0,0,0,.7);color:var(--chalk);display:grid;grid-template-rows:auto 1fr auto}
+.stage::after{content:"";display:block;width:34%;height:16px;margin:10px auto 0;border-radius:0 0 10px 10px;background:#05070d;opacity:.8}
+.s-top{display:flex;align-items:center;gap:1.6cqw;padding:1.8cqw 2.6cqw;background:rgba(0,0,0,.25);font:700 2.5cqw/1 var(--cond)}
+.s-logo{display:grid;place-items:center;width:4.2cqw;height:4.2cqw;border-radius:50%;background:var(--chalk);color:var(--field);font-size:1.7cqw}
+.s-top b{font-weight:700;color:#fff}
+.s-top span:last-child{margin-left:auto;color:rgba(247,244,234,.7);font-weight:600}
+.s-main{display:grid;grid-template-columns:1.45fr 1fr;gap:2cqw;padding:2.4cqw 2.6cqw;min-height:0}
+.s-card{position:relative;display:flex;align-items:center;gap:2.4cqw;padding:2.2cqw;border-radius:1.6cqw;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
+.s-face{flex:none;display:grid;place-items:center;width:13cqw;height:13cqw;border-radius:50%;background:linear-gradient(160deg,#2c5bc4,#0f2a66);border:.4cqw solid rgba(247,244,234,.85);font:800 5cqw/1 var(--cond);color:var(--chalk)}
+.s-name{font:800 4.6cqw/.95 var(--cond);color:#fff}
+.s-role{display:inline-block;margin-top:1cqw;padding:.4cqw 1.2cqw;border-radius:99px;background:var(--chalk);color:var(--night);font:700 1.7cqw/1.3 var(--cond)}
+.s-base{margin-top:1.2cqw;font:600 1.9cqw/1 Barlow,sans-serif;color:rgba(247,244,234,.75)}
+.s-base b{color:#fff}
+.s-stamp{position:absolute;right:2cqw;top:50%;padding:.6cqw 2cqw;border:.6cqw solid var(--red);border-radius:1cqw;color:var(--red);background:rgba(255,255,255,.92);font:800 6cqw/1 var(--cond);letter-spacing:.04em;transform:translateY(-50%) rotate(-12deg) scale(1.6);opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.2,1.4,.4,1)}
+.s-stamp.on{opacity:1;transform:translateY(-50%) rotate(-12deg) scale(1)}
+.s-side{display:grid;grid-template-rows:auto 1fr;gap:1.6cqw;min-height:0}
+.s-bid{padding:1.8cqw 2cqw;border-radius:1.6cqw;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.14)}
+.s-bid span{display:block;font:600 1.7cqw/1 Barlow,sans-serif;color:rgba(247,244,234,.7)}
+.s-bid b{display:block;margin-top:.6cqw;font:800 7cqw/1 var(--cond);color:#fff;font-variant-numeric:tabular-nums}
+.s-bid b small{font-size:2.4cqw;font-weight:700;margin-left:.6cqw;color:rgba(247,244,234,.75)}
+.s-bid em{display:flex;align-items:center;gap:.8cqw;margin-top:.8cqw;font:700 2cqw/1 var(--cond);font-style:normal}
+.s-bid em i{width:1.6cqw;height:1.6cqw;border-radius:50%;background:var(--c,transparent)}
+.s-recent{display:flex;flex-direction:column;gap:.7cqw;min-height:0;overflow:hidden}
+.s-plate{display:flex;justify-content:space-between;padding:.7cqw 1.2cqw;border-radius:.8cqw;background:color-mix(in srgb,var(--c) 30%,rgba(10,28,69,.6));border-left:.6cqw solid var(--c);font:700 1.8cqw/1.1 var(--cond)}
+.s-plate:first-child{background:color-mix(in srgb,var(--c) 55%,rgba(10,28,69,.4))}
+.s-teams{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2cqw;padding:1.6cqw 2.6cqw 2.2cqw;background:rgba(0,0,0,.32)}
+.s-team{padding:1.1cqw 1.3cqw;border-radius:1cqw;background:rgba(255,255,255,.06);border-top:.6cqw solid var(--c);transition:background .3s}
+.s-team.lead{background:color-mix(in srgb,var(--c) 32%,transparent)}
+.s-team b{display:block;font:700 2cqw/1.05 var(--cond);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-team span{display:block;margin-top:.5cqw;font:600 1.6cqw/1.2 Barlow,sans-serif;color:rgba(247,244,234,.75);font-variant-numeric:tabular-nums}
+
+/* sections */
+section{padding:104px 0}
+.light{background:var(--mist)}
+h2{font-size:clamp(40px,4.6vw,64px);line-height:.95}
+.intro{margin-top:18px;font-size:19px;max-width:36em;color:var(--mute)}
+
+/* how an auction runs: a real sequence, so it's numbered */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:56px 0 0;padding:0;list-style:none;counter-reset:s;border-top:2px solid var(--ink)}
+.steps li{position:relative;padding:28px 28px 0 0;counter-increment:s}
+.steps li::before{content:counter(s);display:block;font:800 76px/.8 var(--cond);color:var(--field)}
+.steps h3{margin-top:18px;font-size:30px}
+.steps p{margin-top:8px;color:var(--mute);max-width:22em}
+
+/* feature rows: words beside a small replica */
+.feature .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:center}
+.feature.flip .copy{order:2}
+.ticks{display:grid;gap:12px;margin:28px 0 0;padding:0;list-style:none}
+.ticks li{position:relative;padding-left:34px}
+.ticks li::before{content:"";position:absolute;left:0;top:.28em;width:20px;height:20px;border-radius:50%;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+
+/* squads board replica */
+.board{container-type:inline-size;border-radius:14px;padding:3cqw;background:radial-gradient(ellipse at 50% 30%,var(--glow) 0%,var(--field) 50%,var(--night) 100%);color:var(--chalk);box-shadow:0 30px 60px -24px rgba(10,28,69,.55)}
+.board h3{font-size:4.4cqw;color:#fff}
+.board .cols{display:grid;grid-template-columns:repeat(4,1fr);gap:1.8cqw;margin-top:2.6cqw}
+.board .col{border-radius:1.4cqw;background:rgba(0,0,0,.25);overflow:hidden}
+.board .col h4{margin:0;padding:1.4cqw 1.6cqw;background:var(--c);color:#14171f;font:800 2.6cqw/1 var(--cond)}
+.board .col p{display:flex;justify-content:space-between;gap:1cqw;padding:1cqw 1.6cqw;border-top:1px solid rgba(255,255,255,.08);font:600 2.1cqw/1.2 Barlow,sans-serif}
+.board .col p b{font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+.board .col p.new{background:rgba(255,255,255,.14)}
+.board .col .sum{font:600 1.8cqw/1.2 Barlow,sans-serif;color:rgba(247,244,234,.7);padding:1.2cqw 1.6cqw}
+
+/* captain's phone replica */
+.phones{display:flex;justify-content:center;gap:28px;align-items:flex-end}
+.phone{width:min(300px,78vw);border-radius:38px;padding:12px;background:#0c0e14;box-shadow:0 30px 60px -20px rgba(10,28,69,.5)}
+.phone .in{border-radius:28px;overflow:hidden;background:#fff;color:var(--ink)}
+.phone .hd{padding:26px 20px 18px;background:var(--hawks);color:#fff}
+.phone .hd b{display:block;font:800 30px/1 var(--cond)}
+.phone .hd span{display:block;margin-top:6px;font-weight:600;font-size:15px;opacity:.9}
+.phone .bd{padding:18px 20px 22px}
+.phone .on{font-size:14px;color:var(--mute);font-weight:600}
+.phone .pl{margin-top:2px;font:800 26px/1.05 var(--cond)}
+.phone .cur{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--mist)}
+.phone .cur span{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.phone .cur b{display:block;font:800 34px/1 var(--cond);margin-top:2px}
+.phone .cur em{font-style:normal;font-size:14px;font-weight:600;color:var(--titans)}
+.bidbtn{display:block;width:100%;margin-top:16px;padding:18px 0;border:0;border-radius:16px;background:var(--hawks);color:#fff;font:800 32px/1 var(--cond);text-align:center;animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(25,167,161,.55)}50%{box-shadow:0 0 0 12px rgba(25,167,161,0)}}
+.phone .meta{display:flex;justify-content:space-between;margin-top:14px;font-size:14px;color:var(--mute);font-weight:600}
+.phone.auct{width:min(220px,58vw)}
+.phone.auct .in{background:var(--night);color:var(--chalk);padding:22px 16px 26px;text-align:center}
+.phone.auct .on{color:rgba(247,244,234,.7)}
+.phone.auct .pl{color:#fff;font-size:22px}
+.soldbtn{display:block;margin-top:18px;padding:30px 0;border-radius:18px;background:var(--red);color:#fff;font:800 40px/1 var(--cond);letter-spacing:.03em}
+.phone.auct small{display:block;margin-top:10px;font-size:13px;color:rgba(247,244,234,.7)}
+
+/* live sheet replica */
+.sheet{border-radius:14px;background:#fff;border:1px solid var(--line);overflow:hidden;box-shadow:0 30px 60px -28px rgba(10,28,69,.35)}
+.sheet .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;background:var(--field);color:#fff}
+.sheet .bar b{font:800 24px/1 var(--cond)}
+.sheet .bar span{font-size:14px;font-weight:600;opacity:.85}
+.sheet .blk{padding:10px 18px;background:#fff7d6;border-bottom:1px solid var(--line);font-weight:600;font-size:15px}
+.sheet table{width:100%;border-collapse:collapse;font-size:15px}
+.sheet td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.sheet tr:last-child td{border-bottom:0}
+.sheet .no{width:40px;color:var(--mute);font-variant-numeric:tabular-nums;text-align:right;padding-right:4px}
+.sheet .who{display:flex;align-items:center;gap:10px}
+.sheet .av{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#e7e9ee;color:var(--mute);font:700 14px/1 var(--cond);box-shadow:0 0 0 2px #fff,0 0 0 3px var(--c,var(--line))}
+.sheet .who b{display:block;font-weight:700}
+.sheet .who small{display:block;color:var(--mute);font-size:13px}
+.sheet .st{text-align:right;font-weight:700;white-space:nowrap}
+.sheet tr.sold{background:#eaf7ee}
+.sheet tr.uns{background:#fdecec}
+.sheet tr.uns .st{color:#b3261e}
+.sheet .tm{display:inline-block;margin-right:8px;padding:2px 8px;border-radius:6px;background:var(--c);color:#14171f;font-size:13px}
+
+/* free, with no limits */
+.free{background:var(--night);color:var(--chalk);padding:112px 0}
+.free .big{font:800 clamp(48px,7.4vw,112px)/.92 var(--cond);color:#fff;max-width:11em}
+.free p{margin-top:28px;font-size:20px;max-width:34em;color:rgba(247,244,234,.85)}
+
+/* everything else */
+.also{columns:2;column-gap:56px;margin:44px 0 0;padding:0;list-style:none}
+.also li{break-inside:avoid;padding:14px 0;border-top:1px solid var(--line)}
+.also b{display:block;font:700 22px/1.15 var(--cond)}
+.also span{display:block;margin-top:3px;color:var(--mute);font-size:16px}
+
+/* last call */
+.last{padding:110px 0;background:radial-gradient(ellipse 70% 90% at 30% 100%,var(--glow) 0%,var(--field) 45%,var(--night) 100%);color:var(--chalk)}
+.last h2{color:#fff;max-width:12em}
+.last p{margin-top:18px;font-size:19px;max-width:32em;color:rgba(247,244,234,.85)}
+footer{padding:28px 0;background:#070f26;color:rgba(247,244,234,.7);font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:var(--chalk)}
+
+@media (max-width:980px){
+  .hero .wrap{grid-template-columns:minmax(0,1fr);gap:48px;padding:112px 0 72px}
+  .feature .wrap{grid-template-columns:minmax(0,1fr);gap:44px}
+  .feature.flip .copy{order:0}
+  .steps{grid-template-columns:repeat(2,1fr)}
+  .steps li{padding-bottom:28px}
+}
+@media (max-width:640px){
+  body{font-size:16px}
+  section{padding:72px 0}
+  .free,.last{padding:80px 0}
+  .nav .btn.go[data-out]{display:none}
+  .nav .btn.line{border-color:rgba(247,244,234,.45)}
+  .brand{font-size:20px;gap:8px}
+  .brand svg{width:26px;height:26px}
+  .lede{font-size:18px}
+  .steps{grid-template-columns:minmax(0,1fr)}
+  .steps li{padding:22px 0}
+  .steps li + li{border-top:1px solid var(--line)}
+  .also{columns:1}
+  .phones{gap:14px}
+  .phone{border-radius:30px;padding:9px}
+  .phone .in{border-radius:22px}
+  .phone.auct{display:none}
+  .sheet .hide-s{display:none}
+  .btn{min-height:50px;padding:0 20px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .bidbtn{animation:none}
+  .s-stamp{transition:none}
+}
 </style>
 </head>
 <body>
 
-<div id="app">
-<style>
-.top{background:var(--field);color:var(--chalk);padding:14px clamp(16px,3vw,32px)}
-.top .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-.top h1{font-size:clamp(30px,4vw,42px);font-weight:800}
-.top small{display:block;opacity:.85;font-size:15px}
-.acts{display:flex;gap:8px;flex-wrap:wrap}
-.top button{background:transparent;color:var(--chalk);border-color:rgba(255,255,255,.4)}
-.top button.pri{background:var(--ball);border-color:var(--ball);color:var(--ballInk,#fff)}
-main{max-width:1240px;margin:auto;padding:20px clamp(16px,3vw,32px) 48px;display:grid;gap:18px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
-.card h2{font-size:26px;font-weight:700;margin-bottom:12px}
-label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
-input,select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
-input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
-.tip{background:light-dark(#fff6d6,#3a3214);border:1px solid light-dark(#ecd88a,#6b5a1e);border-radius:12px;padding:12px 16px;font-size:15px}
-.err{color:var(--ball);font-weight:600;margin:10px 0 0}
-.note{color:var(--mute);font-size:14px;margin:8px 0 0}
-.empty{color:var(--mute);font-size:15px;margin:0}
-</style>
-<header class="top"><div class="in">
-  <div class="ttl"><span class="logob sm hide" data-logo><img alt="Tournament logo"></span><div><h1 id="tTitle">Cricket player auction</h1><small id="tSub"></small></div></div>
-  <div class="acts">
-    <button id="homeBtn" class="hide" type="button">← My auctions</button>
-    <button id="openProj" class="pri hide" type="button">Open projector screen</button>
-    <button id="projHere" class="hide" type="button">Projector view in this tab</button>
-    <button id="outBtn" class="hide" type="button">Sign out</button>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="./">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#e0312f"/><path d="M7 7.5c3.6 4.2 3.6 10.8 0 15M23 7.5c-3.6 4.2-3.6 10.8 0 15" fill="none" stroke="#f7f4ea" stroke-width="1.6" stroke-dasharray="2 2"/></svg>
+      Cricket Player Auction
+    </a>
+    <a class="btn line small" href="app.html" data-out>Sign in</a>
+    <a class="btn go small" href="app.html#signup" data-out>Create free account</a>
+    <a class="btn go small" href="app.html" data-in hidden>My auctions</a>
   </div>
-</div></header>
+</header>
 
 <main>
-<input type="file" id="logoFile" accept="image/*,.svg" hidden>
-<div id="updBar" class="tip hide" role="status" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between"><span>A new version of the app is ready. Reload to get it. Your auction is saved.</span><button type="button" id="updBtn" class="go" style="font-size:16px">Reload now</button></div>
-<div id="tip" class="tip hide" role="status"></div>
-
-<section id="loadingView"><p class="note" id="loadingText" style="text-align:center;margin-top:10vh">Loading…</p></section>
-
-<section id="authView" class="hide">
-<style>
-.auth{width:100%;max-width:440px;margin:4vh auto 0}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:16px}
-.seg button{border:0;background:transparent}
-.seg button.on{background:var(--field);color:#fff}
-.auth form{display:grid;gap:12px}
-.auth .go{width:100%}
-.link{background:none;border:0;color:var(--accent);text-decoration:underline;padding:0;font-weight:600}
-.msg{margin:0;font-size:15px}.msg.bad{color:var(--ball);font-weight:600}
-.gbtn{display:flex;justify-content:center;min-height:44px}
-.or{display:flex;align-items:center;gap:10px;margin:16px 0 14px;color:var(--mute);font-size:14px}
-.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
-</style>
-<div class="card auth">
-  <h2 id="authH">Sign in</h2>
-  <p class="note" id="authNote" style="margin:-4px 0 14px">Each account keeps its own auctions.</p>
-  <div id="gWrap" class="hide">
-    <div id="gBtn" class="gbtn"></div>
-    <div class="or"><span>or with email and password</span></div>
-  </div>
-  <div class="seg"><button type="button" id="modeIn" class="on">Sign in</button><button type="button" id="modeUp">Create account</button></div>
-  <form id="authForm">
-    <div><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" required></div>
-    <div><label for="aPass">Password</label><input id="aPass" type="password" autocomplete="current-password" minlength="6" required></div>
-    <div id="codeRow" class="hide"><label for="aCode">Setup code (organiser only)</label><input id="aCode" type="text" autocomplete="off" spellcheck="false"></div>
-    <p class="msg hide" id="authMsg" role="status"></p>
-    <button class="go" id="authBtn" type="submit">Sign in</button>
-  </form>
-  <button class="link" id="forgotBtn" type="button">Forgot password?</button>
-</div>
-</section>
-
-<section id="accessView" class="hide">
-<style>
-#accBody p{margin:0 0 14px}
-#accBody .dec{margin-bottom:14px}
-.aph{font-size:20px;font-weight:700;margin:16px 0 8px}
-</style>
-<div class="card auth" id="accBody"></div>
-</section>
-
-<section id="listView" class="hide">
-<style>
-#listView{display:grid;gap:18px}
-.newf{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
-.newf>div{flex:1 1 240px}
-.alist{display:grid;gap:10px}
-.acard{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
-.acard h3{font-size:24px;font-weight:700}
-.acard .note{margin:2px 0 0}
-.acard .pri{background:var(--field);color:#fff;border-color:var(--field)}
-.restorehint{border-color:var(--ball);border-width:2px}
-.restorehint p{margin:4px 0 0}
-.acard .pri.arm{background:var(--ball);border-color:var(--ball);color:var(--ballInk,#fff)}
-</style>
-<div class="card">
-  <h2>Start a new auction</h2>
-  <form class="newf" id="newForm">
-    <div><label for="newName">Auction name</label><input id="newName" maxlength="60" placeholder="e.g. Premier League 2026"></div>
-    <button class="go" type="submit">Create auction</button>
-  </form>
-  <div id="importBox" class="hide" style="margin-top:14px">
-    <p class="note" id="importNote" style="margin:0 0 8px"></p>
-    <button type="button" id="importBtn">Import it to my account</button>
-  </div>
-</div>
-<div class="card">
-  <h2>My auctions</h2>
-  <div class="alist" id="aList"></div>
-</div>
-<div class="card hide" id="migCard">
-  <h2>Bring over your old auctions</h2>
-  <p class="note" style="margin:-4px 0 12px">The app moved to a new home. If you made auctions in the old version, sign in with the email and password you used there, and they’re copied into this account, saved copies and logos included. Captain links people already have keep working.</p>
-  <div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-    <div><label for="migEmail">Old email</label><input id="migEmail" type="email" autocomplete="off"></div>
-    <div><label for="migPass">Old password</label><input id="migPass" type="password" autocomplete="off"></div>
-  </div>
-  <div class="dec" style="margin-top:12px"><button type="button" class="go" id="migBtn">Bring them over</button><button type="button" id="migHide">Hide this</button></div>
-  <p class="msg" id="migMsg" role="status" style="margin-top:10px"></p>
-</div>
-<div class="card hide" id="approvalCard">
-  <h2>New accounts</h2>
-  <p class="note" style="margin:-4px 0 6px">Only you see this. People who create an account wait here until you approve them. “New password” gives someone who forgot theirs a temporary one.</p>
-  <div class="alist" id="apBody"></div>
-</div>
-<div class="card hide" id="backupCard">
-  <h2>Saved before reset</h2>
-  <p class="note" style="margin:-4px 0 12px">Each reset saves a copy of the auction as it was. Restore puts it back. Copies are deleted after 7 days, except finished auctions, which are kept until you delete them.</p>
-  <div class="alist" id="bList"></div>
-</div>
-</section>
-
-<section id="missingView" class="hide">
-  <div class="card"><h2>Auction not found</h2><p class="note">It may have been deleted, or it belongs to a different account.</p><button type="button" id="missHome" style="margin-top:12px">Go to my auctions</button></div>
-</section>
-
-<section id="setup" class="hide">
-<style>
-.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
-.trows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px;margin-top:16px}
-.trow{display:flex;gap:8px;align-items:center}
-.trow b{font-family:var(--cond);font-size:22px;width:28px;text-align:center;color:var(--mute);flex:none}
-#startBtn{margin-top:18px}
-#setup{display:grid;gap:18px}
-.btnlink{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;color:inherit;text-decoration:none}
-.poolmsg{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-weight:600}
-.poolmsg.good{background:light-dark(#e3f5e8,#143521);border-color:light-dark(#9fd8b2,#2f6b44)}
-.poolmsg.bad{background:light-dark(#fde6e6,#3d1717);border-color:light-dark(#f2a7a7,#7a2b2b);color:light-dark(#8a1c14,#ffb4ab)}
-.sheetrow{display:grid;gap:6px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
-.sheetrow .plabel{font-weight:600}
-.pool{list-style:none;margin:10px 0 0;padding:0;max-height:420px;overflow:auto}
-.pool li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
-.pool li>div{flex:1}
-.pool b{display:block;font-weight:600}
-.pool b em{font-style:normal;font-size:12px;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:1px}
-.pool small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
-.pool small.un{color:var(--ball)}
-.pool .sn{flex:none;width:30px;text-align:right;font:700 14px/1 var(--cond);color:var(--mute)}
-.pool .av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font:700 13px/1 var(--cond)}
-.pool .tag{flex:none;font-size:13px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--c,var(--line));color:#fff}
-.pool .tag:not([style]){background:var(--line);color:var(--ink)}
-.pool .tag.on{background:var(--ball);color:var(--ballInk,#fff)}
-.pool button{flex:none;min-height:38px}
-</style>
-<div class="card acard restorehint hide" id="restoreHint"></div>
-<div class="card">
-  <h2>Tournament and teams</h2>
-  <div class="g2">
-    <div><label for="sName">Tournament name</label><input id="sName" maxlength="60"></div>
-    <div><label for="sTeams">Number of teams (2–24)</label><input id="sTeams" type="number" min="2" max="24" inputmode="numeric"></div>
-    <div><label for="sPurse">Purse per team</label><input id="sPurse" type="number" min="1" step="50" inputmode="numeric"></div>
-    <div><label for="sInc">Bid increment</label><input id="sInc" type="number" min="1" inputmode="numeric"></div>
-    <div><label for="sUnit">Money unit</label><input id="sUnit" maxlength="10"></div>
-  </div>
-  <div style="margin-top:16px"><label>Tournament logo</label><div class="logoctl" data-logoctl></div></div>
-  <div style="margin-top:16px"><label>Theme (also changes the projector screen)</label><div class="themes" data-themes></div></div>
-  <div class="trows" id="teamRows"></div>
-  <p class="note">Team names are examples — type your own. The number of teams is locked once the auction starts.</p>
-  <p class="err hide" id="setupErr"></p>
-  <button class="go" id="startBtn" type="button">Lock teams and start auction</button>
-</div>
-<div id="rulesHostSetup" style="display:contents">
-<div class="card" id="rulesCard">
-  <h2>Squad rules</h2>
-  <p class="note" style="margin:-4px 0 12px">Optional. Leave a box empty to switch that rule off. You can change these during the auction too.</p>
-  <div class="g2">
-    <div><label for="rMin">Minimum players per team</label><input id="rMin" type="number" min="0" inputmode="numeric" placeholder="e.g. 20"></div>
-    <div><label for="rMinPrice">Base price to keep aside per player</label><input id="rMinPrice" type="number" min="0" inputmode="numeric" placeholder="e.g. 1"></div>
-    <div><label for="rMax">Maximum players per team</label><input id="rMax" type="number" min="0" inputmode="numeric" placeholder="e.g. 25"></div>
-  </div>
-  <p class="note" id="rulesNote"></p>
-</div>
-</div>
-<div id="poolHostSetup" style="display:contents">
-<div class="card" id="poolCard">
-  <h2>Players list</h2>
-  <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
-  <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612251306" download="players-template.xlsx">Download blank sheet</a>
-    <button type="button" id="poolUp">Upload players sheet</button>
-    <button type="button" id="poolClear" class="danger hide">Remove list</button>
-    <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
-  </div>
-  <p class="poolmsg hide" id="poolMsg" role="status"></p>
-  <p class="note" style="margin:8px 0 0">Excel (.xlsx) or CSV. From Google Sheets: File → Download → Microsoft Excel (.xlsx). From Numbers: File → Export To → Excel.</p>
-  <p class="note" id="poolInfo"></p>
-  <div class="sheetrow" id="sheetRow">
-    <span class="plabel">Live players sheet</span>
-    <span class="note" style="margin:0">A view-only page for captains: sold rows turn green, unsold rows red, updated as you go.</span>
-    <div id="sheetHostSetup"><div class="prow" id="sheetLink"></div></div>
-  </div>
-  <input id="poolSearch" type="search" placeholder="Search players" aria-label="Search players" class="hide" style="margin-top:10px">
-  <ul class="pool" id="poolList"></ul>
-</div>
-</div>
-<div id="scrHostSetup" style="display:contents">
-<div class="card" id="scrCard">
-  <h2>Public projector links</h2>
-  <p class="note" style="margin:-4px 0 12px">Anyone with one of these links can watch the projector screen live on a TV, laptop or phone, without signing in. They can only watch.</p>
-  <div id="scrBody"></div>
-</div>
-</div>
-<style>
-.scrl{display:grid}
-.scrr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
-.scrr:first-child{padding-top:0}
-.scrr>div:first-child{flex:1 1 220px}
-.scrr b{display:block;font-weight:700;font-size:17px}
-.scrr .note{display:block;margin:0}
-</style>
-</section>
-
-<section id="auction" class="hide">
-<style>
-#auction{display:grid;gap:16px}
-/* tabs: stay at the top while scrolling; on a phone the row scrolls sideways */
-.tabs{position:sticky;top:0;z-index:5;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;background:var(--bg);margin-top:-8px;padding-top:8px;border-bottom:1px solid var(--line)}
-.tabs::-webkit-scrollbar{display:none}
-.tabs button{flex:none;min-height:48px;border:0;border-bottom:3px solid transparent;border-radius:10px 10px 0 0;background:transparent;color:var(--mute);font-size:16px;font-weight:700;padding:0 16px;margin-bottom:-1px}
-.tabs button:hover{color:var(--ink)}
-.tabs button[aria-selected=true]{color:var(--ink);background:var(--card);border-bottom-color:var(--accent)}
-.tpanel{display:grid;gap:18px;align-items:start}
-.tpanel.cols{grid-template-columns:repeat(2,minmax(0,1fr))}
-.tpanel .col{display:grid;gap:18px;align-content:start}
-@media(max-width:900px){.tpanel.cols{grid-template-columns:minmax(0,1fr)}}
-#bidRulesCard .incs,#projCard .pv{margin-top:0;padding-top:0;border-top:0}
-#bidRulesCard .incrow{margin-top:16px}
-#bidRulesCard .cdrow{margin:12px 0 0}
-.blk{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:end}
-@media(max-width:640px){.blk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.blk>div:first-child,.blk button{grid-column:1/-1}}
-.blk .bring{background:var(--field);color:#fff;border-color:var(--field)}
-.pickbox{display:grid;gap:10px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.prow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
-.prow:empty{display:none}
-.prow .plabel{font-size:15px;font-weight:600}
-.prow input{width:96px}
-.notice{background:light-dark(#fff1d6,#3a2c12);border:1px solid light-dark(#f0c36b,#7a5a1e);border-radius:10px;padding:10px 14px;font-weight:600}
-#snMsg.bad{color:var(--ball);font-weight:600}
-.live .lp{display:flex;gap:14px;align-items:center}
-.lph{position:relative;flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.15)}
-.lph::before{content:attr(data-i);position:absolute;inset:0;display:grid;place-items:center;font:800 22px/1 var(--cond)}
-.lph img{position:relative;width:100%;height:100%;object-fit:cover}
-.live .meta.un{color:#ffd2d2}
-img.broken{visibility:hidden}
-.live{margin-top:16px;border-radius:14px;background:var(--field);color:var(--chalk);padding:16px 18px;display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:center}
-.live .pn{font-family:var(--cond);font-size:34px;font-weight:800;line-height:1}
-.live .meta{opacity:.85;font-size:15px}
-.live .amt{font-family:var(--cond);font-size:46px;font-weight:800;line-height:1;text-align:right}
-.live .lw{text-align:right;font-weight:600}
-.live .amt .u{font-size:.45em;opacity:.85;margin-left:4px}.live .amt .u.pre{margin:0 3px 0 0}
-#liveB:empty{display:none}
-.incrow{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
-.incs{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.inr{display:flex;align-items:center;gap:8px;margin-top:6px}
-.inr .lbl{flex:0 0 96px;font-size:15px;color:var(--ink)}
-.inr input{width:110px}
-.inr .plus{font-weight:700;color:var(--mute)}
-.inr .sp{flex:0 0 110px}
-.inr .x{min-width:44px;padding:0;color:var(--mute)}
-.addinc{margin-top:10px}
-@media(max-width:400px){.inr .lbl{flex-basis:72px}.inr input{width:86px}.inr .sp{flex-basis:86px}}
-.incrow label{margin:0}
-.incrow input{width:110px}
-.bids{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:8px;margin-top:12px}
-.bids button{border-left:8px solid var(--c);text-align:left;padding:8px 12px;line-height:1.2}
-.bids button small{display:block;font-weight:500;color:var(--mute);font-size:13px;margin-top:2px}
-.bids button.lead{background:var(--c);color:#fff;border-color:var(--c);opacity:1}
-.bids button.lead small{color:#fff;opacity:.9}
-.dec{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.pv{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
-.pv .seg{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;max-width:420px}
-.tsz{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.tsz button{min-width:56px;font-weight:700}
-.tsz output{min-width:4.2em;text-align:center;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
-.pv #pgSeg{grid-template-columns:repeat(4,minmax(0,1fr));max-width:480px}
-.logoctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.logoctl .logob{width:64px;height:64px}
-.logoctl .nologo{width:64px;height:64px;border:2px dashed var(--line);border-radius:22%;display:grid;place-items:center;color:var(--mute);font-size:12px;text-align:center}
-.logoctl .note{flex-basis:100%;margin:0}
-.pgc{display:flex;gap:10px;align-items:center;margin-top:8px;color:var(--mute);font-size:15px}
-.cdrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:14px}
-.cdrow label{margin:0;color:var(--ink);font-size:15px}
-.cdrow input{width:96px}
-.cdrow span{color:var(--mute);font-size:14px}
-.lk{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
-.lk .tn{flex:1 1 120px;font-weight:600}
-.bidact{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;color:var(--mute)}
-.bidact:empty{display:none}
-.bidact b{display:block;color:var(--ink);margin-bottom:2px}
-.bidact .ok{color:light-dark(#11733a,#6ee7a0)}
-.bidact .no{color:var(--ink)}
-.lk .url{flex-basis:100%;font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pgc input{width:110px}
-.pv #pgSeg button{padding:0 6px}
-.dec .sold{background:var(--ball);color:var(--ballInk,#fff);border-color:var(--ball);font-size:18px;padding:0 30px;min-width:170px;font-variant-numeric:tabular-nums}
-.dec .sold:disabled{opacity:.55}
-.acts1{margin:4px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
-th{font-size:13px;color:var(--mute);font-weight:600}
-.r{text-align:right}
-td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.stopb{min-height:34px;padding:0 10px;font-size:13px;color:var(--ball);border-color:var(--ball);background:transparent}
-.stopb.on{background:var(--ball);color:var(--ballInk,#fff)}
-tr.stopped td{opacity:.75}
-.bids button.stopped{background:repeating-linear-gradient(135deg,transparent 0 8px,light-dark(#f1f2f4,#22262e) 8px 16px)}
-.pform{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:grid;gap:6px}
-.pform input[type=number]{max-width:200px}
-.pform fieldset{border:0;padding:0;margin:8px 0 0;display:grid;gap:4px}
-.pform legend{font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
-.opt{display:flex;align-items:center;gap:10px;min-height:40px;margin:0;color:var(--ink);font-size:16px;font-weight:500;cursor:pointer}
-.opt input{width:20px;height:20px;min-height:0;margin:0}
-.pfteams{display:grid;gap:2px;padding-left:30px}
-.plog{margin-top:12px;font-size:14px}
-.plog:empty{display:none}
-.plog .pl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
-.plog small{color:var(--mute);margin-left:6px}
-.plog button{min-height:36px}
-.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:-1px}
-.log{list-style:none;margin:0;padding:0;max-height:380px;overflow:auto}
-.log li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
-.log li span:last-child{white-space:nowrap;font-weight:600}
-</style>
-<nav class="tabs" id="tabBar" role="tablist" aria-label="Control panel">
-  <button type="button" role="tab" id="tab-bid" data-tab="bid" aria-controls="tp-bid">Bidding</button>
-  <button type="button" role="tab" id="tab-teams" data-tab="teams" aria-controls="tp-teams">Teams &amp; rules</button>
-  <button type="button" role="tab" id="tab-players" data-tab="players" aria-controls="tp-players">Players</button>
-  <button type="button" role="tab" id="tab-proj" data-tab="proj" aria-controls="tp-proj">Projector</button>
-  <button type="button" role="tab" id="tab-links" data-tab="links" aria-controls="tp-links">Links</button>
-</nav>
-
-<!-- Bidding: what's tapped every few seconds -->
-<div class="tpanel" id="tp-bid" role="tabpanel" aria-labelledby="tab-bid">
-  <div class="card">
-    <h2>Player on the block</h2>
-    <div class="pickbox hide" id="pickBox">
-      <div class="prow">
-        <span class="plabel">Pick at random from serial no.</span>
-        <input id="rgFrom" type="number" min="1" inputmode="numeric" placeholder="first" aria-label="Random pick: from serial number">
-        <span>to</span>
-        <input id="rgTo" type="number" min="1" inputmode="numeric" placeholder="last" aria-label="Random pick: to serial number">
-        <button type="button" id="rgAll" class="small">Whole list</button>
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Run your player auction like it’s on TV</h1>
+      <p class="lede">Captains bid from their phones, the projector shows every bid and the SOLD stamp, and the whole ground follows a live players sheet. You run it all from one control panel.</p>
+      <div class="ctas">
+        <a class="btn go" href="app.html#signup" data-out>Create free account</a>
+        <a class="btn line" href="app.html" data-out>Sign in</a>
+        <a class="btn go" href="app.html" data-in hidden>Open my auctions</a>
       </div>
-      <div class="notice hide" id="pickDone" role="status"></div>
-      <div class="prow" id="pickRow"></div>
-      <form class="prow" id="snForm">
-        <span class="plabel">Bring by serial no.</span>
-        <input id="snIn" type="number" min="1" inputmode="numeric" aria-label="Serial number">
-        <button type="submit">Bring</button>
-        <span class="note" id="snMsg" role="status" style="margin:0"></span>
-      </form>
-      <p class="note" style="margin:6px 0 0">Or type a player who isn’t on the list:</p>
+      <ul class="facts">
+        <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="#f7f4ea" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Free to use</li>
+        <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="#f7f4ea" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Any number of teams and players</li>
+        <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="#f7f4ea" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Nothing to install</li>
+      </ul>
     </div>
-    <form class="blk" id="blkForm">
-      <div><label for="pName">Player name</label><input id="pName" maxlength="50" autocomplete="off"></div>
-      <div><label for="pRole">Role</label>
-        <select id="pRole"><option value="">—</option><option>Batter</option><option>Bowler</option><option>All-rounder</option><option>Wicket-keeper</option></select></div>
-      <div><label for="pBase">Base price</label><input id="pBase" type="number" min="0" inputmode="numeric"></div>
-      <button class="bring" id="bringBtn" type="submit">Bring to auction</button>
-    </form>
-    <div class="dec acts1">
-      <button class="sold" id="soldBtn" type="button">SOLD</button>
-      <button id="unsoldBtn" type="button">Unsold</button>
-      <button id="undoBidBtn" type="button">Undo last bid</button>
-      <button id="undoSaleBtn" type="button">Undo last sold/unsold</button>
-      <button id="pullBtn" type="button">Take off the block</button>
-    </div>
-    <div class="live" id="live"><div id="liveP"></div><div id="liveB"></div></div>
-    <p class="note" style="margin:14px 0 0">Tap a team to place its next bid.</p>
-    <div class="bids" id="bids"></div>
-  </div>
-</div>
 
-<!-- Teams & rules -->
-<div class="tpanel cols hide" id="tp-teams" role="tabpanel" aria-labelledby="tab-teams">
-  <div class="col">
-    <div class="card">
-      <h2>Teams</h2>
-      <table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th><th class="r"><span class="vh">Bidding</span></th></tr></thead><tbody id="teamTbl"></tbody></table>
-      <div class="dec"><button type="button" id="addPurseBtn">Add to purse</button></div>
-      <form class="pform hide" id="purseForm">
-        <label for="pfAmt">Amount to add</label>
-        <input id="pfAmt" type="number" step="1" inputmode="numeric" placeholder="e.g. 500">
-        <p class="note" style="margin:4px 0 0">Use a minus amount, like −500, to take some away.</p>
-        <fieldset>
-          <legend>Add it to</legend>
-          <label class="opt"><input type="radio" name="pfWho" value="all" checked> All teams</label>
-          <label class="opt"><input type="radio" name="pfWho" value="some"> Only some teams</label>
-          <div class="pfteams hide" id="pfTeams"></div>
-        </fieldset>
-        <p class="err hide" id="pfErr"></p>
-        <div class="dec"><button type="submit" class="go">Add to purse</button><button type="button" id="pfCancel">Cancel</button></div>
-      </form>
-      <div class="plog" id="purseLog"></div>
-    </div>
-    <div id="rulesHostAuction" style="display:contents"></div>
-  </div>
-  <div class="col">
-    <div class="card" id="bidRulesCard">
-      <h2>Bid rules</h2>
-      <div class="incs">
-        <label>Bid increments</label>
-        <div id="incRows"></div>
-        <div class="inr"><span class="lbl" id="incAbove">Every bid</span><span class="sp"></span><span class="plus">+</span><input id="aInc" type="number" min="1" inputmode="numeric" aria-label="Increment above the last range"></div>
-        <button type="button" id="addInc" class="addinc">Add a price range</button>
-        <p class="note" id="incNote"></p>
-      </div>
-      <div class="incrow" style="margin-top:8px"><label for="swIn">Wait before SOLD</label><input id="swIn" type="number" min="0" max="60" step="0.1" inputmode="decimal"><span class="note" style="margin:0">seconds after the latest bid, so other teams can respond</span></div>
-      <div class="cdrow"><label for="cdIn">Bid cooldown</label><input id="cdIn" type="number" min="0" max="30" step="0.1" inputmode="decimal"><span>seconds before the same team can bid again from its captain’s link</span></div>
-    </div>
-    <div class="card">
-      <h2>Start over</h2>
-      <p class="note" style="margin:0 0 12px">Clears this auction's teams, bids and sales so you can set it up again. A copy is saved first under My auctions → Saved before reset, so a mistaken reset can be undone. Captain links stop working until you restore the copy; the live sheet link and the projector links stay the same.</p>
-      <button class="danger" id="resetBtn" type="button">Reset this auction</button>
-    </div>
-  </div>
-</div>
-
-<!-- Players -->
-<div class="tpanel cols hide" id="tp-players" role="tabpanel" aria-labelledby="tab-players">
-  <div class="col">
-    <div id="poolHostAuction" style="display:contents"></div>
-  </div>
-  <div class="col">
-    <div class="card">
-      <h2>Sold players</h2>
-      <ul class="log" id="soldLog"></ul>
-    </div>
-    <div class="card">
-      <h2>Unsold</h2>
-      <ul class="log" id="unsoldLog"></ul>
-    </div>
-  </div>
-</div>
-
-<!-- Projector -->
-<div class="tpanel cols hide" id="tp-proj" role="tabpanel" aria-labelledby="tab-proj">
-  <div class="col">
-    <div class="card" id="projCard">
-      <h2>Projector screen</h2>
-      <div class="pv">
-        <label>Projector shows</label>
-        <div class="seg" id="pvSeg"><button type="button" data-pv="auto">Auto</button><button type="button" data-pv="squads">Squads</button><button type="button" data-pv="live">Bidding</button></div>
-        <p class="note" id="pvNote"></p>
-        <label class="opt" style="margin-top:8px"><input type="checkbox" id="showBids"> Show the last 10 bids on the projector</label>
-        <label style="margin-top:14px" id="tsLab">Text size in the team boxes</label>
-        <div class="tsz" role="group" aria-labelledby="tsLab"><button type="button" id="tsDown" aria-label="Smaller text in the team boxes">A−</button><output id="tsVal" aria-live="polite">100%</output><button type="button" id="tsUp" aria-label="Bigger text in the team boxes">A+</button><button type="button" id="tsReset">Reset</button></div>
-        <p class="note">Team name, purse left and players, in the boxes along the bottom of the projector. The boxes stay the same size, so the text grows only as far as it fits inside them.</p>
-        <label for="pgSeg" style="margin-top:14px">Switch squads pages every</label>
-        <div class="seg" id="pgSeg"><button type="button" data-sec="5">5 sec</button><button type="button" data-sec="10">10 sec</button><button type="button" data-sec="15">15 sec</button><button type="button" data-sec="custom">Custom</button></div>
-        <div class="pgc hide" id="pgCustom"><input id="pgSec" type="number" min="2" max="600" step="1" inputmode="numeric" aria-label="Seconds per page"><span>seconds per page (2–600)</span></div>
-        <p class="note">Used when there are more than 5 teams, so the squads board needs more than one page.</p>
+    <div class="stage">
+      <div class="screen" role="img" aria-label="Example projector screen: teams bid for a player, the current bid rises, and the player is stamped SOLD">
+        <div class="s-top"><span class="s-logo">RPL</span><b>Riverside Premier League</b><span id="dLot">Player 14</span></div>
+        <div class="s-main">
+          <div class="s-card">
+            <div class="s-face" id="dFace">AK</div>
+            <div>
+              <div class="s-name" id="dName">Aarav Kulkarni</div>
+              <span class="s-role" id="dRole">All-rounder</span>
+              <div class="s-base">Base price <b id="dBase">100</b> pts</div>
+            </div>
+            <div class="s-stamp" id="dStamp">SOLD</div>
+          </div>
+          <div class="s-side">
+            <div class="s-bid"><span>Current bid</span><b><span id="dBid" style="display:inline;font:inherit;color:inherit;margin:0">220</span><small>pts</small></b><em id="dLead"><i style="--c:var(--titans)"></i>Old Town Titans</em></div>
+            <div class="s-recent" id="dRecent"></div>
+          </div>
+        </div>
+        <div class="s-teams" id="dTeams"></div>
       </div>
     </div>
-    <div class="card">
-      <h2>Theme and logo</h2>
-      <p class="note" style="margin:-4px 0 12px">Changes this screen, the projector, the captains’ pages and the live sheet.</p>
-      <div class="themes" data-themes></div>
-      <label style="margin-top:16px">Tournament logo</label>
-      <div class="logoctl" data-logoctl></div>
-    </div>
-  </div>
-  <div class="col">
-    <div id="scrHostAuction" style="display:contents"></div>
   </div>
 </div>
 
-<!-- Links: everything you share -->
-<div class="tpanel cols hide" id="tp-links" role="tabpanel" aria-labelledby="tab-links">
-  <div class="col">
-  <div class="card" id="capCard">
-    <h2>Captain bid links</h2>
-    <p class="note" style="margin:-4px 0 14px">Each captain opens their team's link on a phone and bids with one tap. Keep this screen open during the auction, because it checks and accepts their bids. The links can't be guessed, but anyone who has a team's link can bid for that team.</p>
-    <div id="bidAct" class="bidact" aria-live="polite"></div>
-    <div id="capBody"></div>
+<section class="light" id="how">
+  <div class="wrap">
+    <h2>How an auction runs</h2>
+    <p class="intro">Set it up the evening before. On the day, it takes one person with a laptop and a projector.</p>
+    <ol class="steps">
+      <li><h3>Set up</h3><p>Add your teams, purses and squad rules, and upload the players from our Excel template.</p></li>
+      <li><h3>Send links</h3><p>Each captain gets a bid link for their phone. No app and no account needed.</p></li>
+      <li><h3>Take bids</h3><p>Bring players up at random, by serial number or from the list. Every bid shows on the projector at once.</p></li>
+      <li><h3>Sell</h3><p>Tap SOLD. Purses, squads, the projector and the live sheet all update together.</p></li>
+    </ol>
   </div>
+</section>
+
+<section class="feature">
+  <div class="wrap">
+    <div class="copy">
+      <h2>A projector screen that looks the part</h2>
+      <p class="intro">Put it on the big screen and leave it. It knows what to show.</p>
+      <ul class="ticks">
+        <li>Shows the bidding while a player is on the block, and the squads board in between</li>
+        <li>SOLD or UNSOLD stamped right on the player’s card, with their photo</li>
+        <li>The last 10 bids as plates in each team’s colour</li>
+        <li>20 colour themes, or your own colours, plus your tournament logo</li>
+        <li>Bigger team text, so the back row can read purses and squad counts</li>
+      </ul>
+    </div>
+    <div class="board" role="img" aria-label="Example squads board with four teams, their players and prices">
+      <h3>Squads</h3>
+      <div class="cols">
+        <div class="col" style="--c:var(--royals)"><h4>Riverside Royals</h4><p>Dev Bhatia<b>160</b></p><p>Rohan Iyer<b>120</b></p><p>Manav Shah<b>90</b></p><div class="sum">630 pts left, 3 of 11</div></div>
+        <div class="col" style="--c:var(--hawks)"><h4>Harbour Hawks</h4><p>Ishaan Rao<b>140</b></p><p>Neel Joshi<b>200</b></p><div class="sum">660 pts left, 2 of 11</div></div>
+        <div class="col" style="--c:var(--lions)"><h4>Lakeview Lions</h4><p>Kabir Menon<b>160</b></p><p>Yash Pillai<b>110</b></p><p>Arjun Das<b>80</b></p><div class="sum">650 pts left, 3 of 11</div></div>
+        <div class="col" style="--c:var(--titans)"><h4>Old Town Titans</h4><p class="new">Aarav Kulkarni<b>220</b></p><p>Sahil Gupta<b>130</b></p><div class="sum">650 pts left, 2 of 11</div></div>
+      </div>
+    </div>
   </div>
-  <div class="col">
-  <div class="card" id="auctCard">
-    <h2>Auctioneer’s phone</h2>
-    <p class="note" style="margin:-4px 0 14px">A link for the auctioneer’s own phone with one big button: UNSOLD until the first bid comes in, then SOLD. SOLD follows the same wait-before-SOLD rule as this screen, and a press is ignored if a new bid has just come in. Keep this screen open, because it applies the presses.</p>
-    <div id="auctBody"></div>
+</section>
+
+<section class="feature flip light">
+  <div class="wrap">
+    <div class="copy">
+      <h2>Captains bid from their own phones</h2>
+      <p class="intro">Send each captain a link. They see their purse, their squad and one big button.</p>
+      <ul class="ticks">
+        <li>The button only lights up when their team is allowed to bid</li>
+        <li>Your rules are checked on every bid: purse, maximum bid, squad size</li>
+        <li>A short cooldown stops a nervous captain from bidding twice</li>
+        <li>Give the auctioneer a phone link too: one button that says UNSOLD until the first bid, then SOLD</li>
+      </ul>
+    </div>
+    <div class="phones" aria-hidden="true">
+      <div class="phone">
+        <div class="in">
+          <div class="hd"><b>Harbour Hawks</b><span>Purse left 660 pts</span></div>
+          <div class="bd">
+            <div class="on">On the block</div>
+            <div class="pl">Aarav Kulkarni</div>
+            <div class="cur"><span>Current bid</span><b>200 pts</b><em>Old Town Titans</em></div>
+            <div class="bidbtn">BID 220</div>
+            <div class="meta"><span>Squad 2 of 11</span><span>Max bid 400</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="phone auct">
+        <div class="in">
+          <div class="on">Auctioneer</div>
+          <div class="pl">Aarav Kulkarni, 220</div>
+          <div class="soldbtn">SOLD</div>
+          <small>Unlocks 3 seconds after the last bid</small>
+        </div>
+      </div>
+    </div>
   </div>
-    <div class="card" id="sheetCard">
-      <h2>Live players sheet</h2>
-      <p class="note" style="margin:-4px 0 14px">A view-only page anyone can follow: every player, sold rows green, unsold red, updated as you go. Captains’ pages link to it too.</p>
-      <div id="sheetHostAuction"></div>
+</section>
+
+<section class="feature">
+  <div class="wrap">
+    <div class="copy">
+      <h2>Everyone else follows along</h2>
+      <p class="intro">Players, families and the teams waiting their turn don’t need to crowd around the screen.</p>
+      <ul class="ticks">
+        <li>One live players sheet link for as many people as you like: every player with a photo, sold rows green, unsold red</li>
+        <li>Public projector links put the Auto, Squads or Bidding view on any TV, laptop or phone, with no sign-in</li>
+        <li>Replace any link in a tap, and the old one stops working</li>
+      </ul>
+    </div>
+    <div class="sheet" role="img" aria-label="Example live players sheet: sold players in green with team and price, unsold in red, and the player on the block highlighted">
+      <div class="bar"><b>Riverside Premier League</b><span>Live players sheet</span></div>
+      <div class="blk">On the block: Kabir Menon, bid 140 by Riverside Royals</div>
+      <table>
+        <tr class="sold" style="--c:var(--titans)"><td class="no">12</td><td><div class="who"><span class="av">AK</span><div><b>Aarav Kulkarni</b><small>All-rounder</small></div></div></td><td class="st"><span class="tm hide-s">Titans</span>220</td></tr>
+        <tr class="sold" style="--c:var(--hawks)"><td class="no">13</td><td><div class="who"><span class="av">IR</span><div><b>Ishaan Rao</b><small>Batter</small></div></div></td><td class="st"><span class="tm hide-s">Hawks</span>140</td></tr>
+        <tr class="uns"><td class="no">14</td><td><div class="who"><span class="av">PN</span><div><b>Pranav Nair</b><small>Bowler</small></div></div></td><td class="st">Unsold</td></tr>
+        <tr><td class="no">15</td><td><div class="who"><span class="av">KM</span><div><b>Kabir Menon</b><small>Bowler</small></div></div></td><td class="st">On the block</td></tr>
+        <tr><td class="no">16</td><td><div class="who"><span class="av">VS</span><div><b>Vihaan Sethi</b><small>Wicketkeeper</small></div></div></td><td class="st" style="color:var(--mute);font-weight:600">Waiting</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="free">
+  <div class="wrap">
+    <p class="big">Free. Any number of teams. Any number of players.</p>
+    <p>No ads and no card needed. It runs in the browser on the phones, laptops and TVs you already have.</p>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <h2>Also included</h2>
+    <ul class="also">
+      <li><b>Random pick</b><span>From the whole list, or only between two serial numbers.</span></li>
+      <li><b>Bring a player by serial number</b><span>Or pick from the list, or type in someone who isn’t on it.</span></li>
+      <li><b>Bid increments that grow</b><span>For example 10 at a time up to 200, then 20 at a time. You set the steps.</span></li>
+      <li><b>Purse top-ups</b><span>Add to one team’s purse or everyone’s, mid-auction.</span></li>
+      <li><b>Squad rules</b><span>Minimum and maximum players, and a maximum bid that keeps room for the rest of the squad.</span></li>
+      <li><b>Stop a team</b><span>Pause a team’s bidding, then let them back in.</span></li>
+      <li><b>Wait before SOLD</b><span>A few seconds after each bid before SOLD can be tapped, so late bids still count.</span></li>
+      <li><b>Your money unit</b><span>Points, lakhs, rupees or anything else.</span></li>
+      <li><b>Players from Excel</b><span>Fill in the template, with photos straight from Google Drive.</span></li>
+      <li><b>A safety net</b><span>Starting over saves a copy you can restore for 7 days.</span></li>
+    </ul>
+  </div>
+</section>
+
+<div class="last">
+  <div class="wrap">
+    <h2>Your next auction, on the big screen</h2>
+    <p>Create a free account, set up your teams, and try a practice auction before the real one.</p>
+    <div class="ctas">
+      <a class="btn go" href="app.html#signup" data-out>Create free account</a>
+      <a class="btn line" href="app.html" data-out>Sign in</a>
+      <a class="btn go" href="app.html" data-in hidden>Open my auctions</a>
     </div>
   </div>
 </div>
-</section>
-<p class="note" id="appVer" style="text-align:center;margin:8px 0 0"></p>
 </main>
-</div>
 
-<section id="proj" class="hide" aria-label="Projector display">
-<style>
-#proj{position:fixed;inset:0;z-index:10;background:var(--pbg);color:var(--pink);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;color-scheme:dark}
-.pTop{position:relative;display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:1.4vh 2.6vw;background:var(--pbar)}
-.pTop .logob{width:clamp(64px,12vh,170px);height:clamp(64px,12vh,170px);padding:clamp(5px,.9vh,12px)}
-.pTop .ttl{gap:1.4vw}
-.idle .logob{width:clamp(120px,24vh,300px);height:clamp(120px,24vh,300px);padding:clamp(12px,2.4vh,30px);margin-bottom:3vh;animation:pop .6s ease-out}
-.pTop h2{font-size:clamp(24px,3.6vw,68px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pStat{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);display:flex;gap:2.4vw;white-space:nowrap}
-.pStat b{color:var(--pstrong)}
-.pStat .pg{opacity:.85}
-.stage{position:relative;display:grid;place-items:center;padding:2vh 4vw}
-.pc{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4vw;align-items:center;width:100%;max-width:1700px}
-.lot{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);opacity:.8}
-.role{display:inline-block;background:var(--pink);color:var(--prole);font-weight:700;border-radius:999px;padding:.25em .9em;font-size:clamp(14px,1.6vw,30px);margin-top:1vh;margin-right:.5em;vertical-align:middle}
-.nm{font-family:var(--cond);font-weight:800;font-size:clamp(40px,7.6vw,160px);line-height:.95;margin:.12em 0;overflow-wrap:break-word}
-.base{font-size:clamp(16px,2.1vw,38px);opacity:.9}
-.stage{grid-template-rows:minmax(0,1fr)}
-.pc.withrb{align-self:stretch;height:100%}
-.pc.withrb>*{align-self:center}
-.pc.withrb>.rcol{align-self:stretch;height:100%;justify-content:center}
-.rcol{display:flex;flex-direction:column;gap:2vh;min-height:0}
-.rcol .bidbox{flex:none}
-.withrb .bidbox{padding:2.4vh 2vw}
-.withrb .bidbox .amt{font-size:clamp(44px,7.2vw,150px)}
-.withrb .who{margin-top:1.2vh;font-size:clamp(20px,2.6vw,50px)}
-.rb{overflow:hidden;min-height:0;flex:0 1 auto;max-height:50vh}
-.rb ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.8vh;-webkit-mask-image:linear-gradient(#000 calc(100% - 2.5em),transparent);mask-image:linear-gradient(#000 calc(100% - 2.5em),transparent)}
-/* each bid is a name plate in the team's colour (shade set in plateVars to suit the theme) */
-.rb li{flex:none;display:flex;align-items:center;gap:1vw;padding:.28em .7em;border-radius:.4em;background:var(--pl);color:var(--pli);border:2px solid var(--plb);font-family:var(--cond);font-weight:700;font-size:clamp(13px,1.6vw,30px);line-height:1.15;max-height:2.6em;opacity:calc(1 - var(--age, 0) * .08);overflow:hidden;transition:opacity .5s,font-size .3s}
-.rb li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rb li b{white-space:nowrap}
-.rb li:first-child{font-size:clamp(16px,2.2vw,42px);border-width:3px}
-.rb li.in{animation:bidIn .55s cubic-bezier(.2,.8,.2,1)}
-@keyframes bidIn{from{max-height:0;opacity:0;padding-top:0;padding-bottom:0;transform:translateY(-70%)}to{max-height:2.6em;opacity:1;transform:none}}
-/* SOLD / UNSOLD on the player's card */
-.bidbox .res{display:flex;flex-direction:column;align-items:center;gap:1vh}
-.bidbox .res .stamp{font-size:clamp(52px,7.5vw,160px);margin-bottom:1vh}
-.bidbox .res .lab{margin-top:.4vh}
-.plate{font-family:var(--cond);font-weight:800;font-size:clamp(24px,3.4vw,66px);line-height:1.1;padding:.12em .6em;border-radius:.3em;background:var(--pl);color:var(--pli);border:3px solid var(--plb);max-width:100%;overflow-wrap:break-word;animation:pop .45s .15s ease-out backwards}
-.bidbox .res .amt{animation:pop .45s .3s ease-out backwards}
-.pc.done .bidbox{border-color:var(--ball);border-width:3px;box-shadow:0 0 0 .4vw color-mix(in srgb,var(--ball) 25%,transparent)}
-.pc.uns .bidbox{border-color:var(--pborder);box-shadow:none}
-.pc.sold .pphoto{border-color:var(--c);box-shadow:0 0 0 .45vw var(--c),0 2vh 5vh rgba(0,0,0,.35);transition:box-shadow .4s,border-color .4s}
-.pc.uns .pphoto img{filter:grayscale(1) brightness(.8);transition:filter .6s}
-.pc.done .rb{opacity:.75;transition:opacity .5s}
-.pc.withph{grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr) minmax(0,1fr);gap:3vw}
-.pphoto{position:relative;aspect-ratio:4/5;border-radius:1.4vw;overflow:hidden;background:var(--ppanel);border:3px solid var(--pborder);box-shadow:0 2vh 5vh rgba(0,0,0,.35);animation:pop .5s ease-out}
-.pphoto::before{content:attr(data-i);position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(40px,8vw,160px)/1 var(--cond);opacity:.5}
-.pphoto img{position:relative;width:100%;height:100%;object-fit:cover}
-.pdet{font-size:clamp(16px,2.2vw,42px);opacity:.92;line-height:1.2;margin-top:.2em}
-.pun{display:inline-block;vertical-align:middle;margin-top:1vh;font-size:clamp(14px,1.7vw,32px);font-weight:600;background:var(--pcard);border-left:.25em solid var(--ball);padding:.2em .6em;border-radius:.3em}
-.bidbox{background:var(--ppanel);border:2px solid var(--pborder);border-radius:2vw;padding:3.5vh 2.5vw;text-align:center}
-.bidbox .lab{font-size:clamp(14px,1.7vw,30px);opacity:.85}
-.bidbox .amt{font-family:var(--cond);font-weight:800;font-size:clamp(52px,9.5vw,200px);line-height:1;color:var(--pstrong);animation:pop .35s ease-out}
-.bidbox .unit{font-size:.35em;opacity:.8;margin-left:.15em}
-.bidbox .unit.pre,.pt .tp .unit.pre{margin:0 .1em 0 0}
-.pt .tp .unit{font-size:.5em;opacity:.8;margin-left:.15em}
-.who{margin-top:1.6vh;font-family:var(--cond);font-weight:700;font-size:clamp(22px,3.2vw,60px);line-height:1.1;padding:.15em .6em;border-radius:.3em;display:inline-block;background:var(--c,transparent)}
-.who:not(.wait){color:#fff}
-.who.wait{font-family:Barlow,system-ui,sans-serif;font-weight:500;font-size:clamp(16px,2vw,36px);opacity:.85}
-.idle{text-align:center}
-.idle .big{font-family:var(--cond);font-weight:800;font-size:clamp(44px,6.5vw,140px);line-height:1}
-.idle p{font-size:clamp(16px,2.1vw,38px);opacity:.88;margin:.6em 0 0}
-.flash{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:2vh;background:var(--pflash);text-align:center;animation:fade .3s ease-out}
-.stamp{font-family:var(--cond);font-weight:800;font-size:clamp(70px,15vw,320px);line-height:.9;color:var(--ballInk,#fff);background:var(--ball);padding:.04em .3em .08em;border-radius:.08em;transform:rotate(-5deg);animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
-.stamp.uns{background:#5d6b64}
-.flash .fl1{font-family:var(--cond);font-weight:800;font-size:clamp(34px,5vw,110px);line-height:1}
-.flash .fl2{font-size:clamp(18px,2.6vw,50px)}
-.flash .fl2 b{background:var(--c);color:#fff;padding:.05em .4em;border-radius:.25em}
-.pTeams{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:.8vw;padding:1.6vh 1.6vw 2.2vh;background:var(--pteams)}
-/* every team box keeps the height it has at normal text size; the text-size setting only changes the text inside */
-.pt{background:var(--pcard);border:1px solid var(--pborder);border-top:.7vh solid var(--c);border-radius:.7vw;padding:0 .8vw;text-align:center;transition:background .3s;
-  height:calc(2.7vh + 1px + 1.5 * clamp(13px,1.55vw,32px) + 1.05 * clamp(16px,2.3vw,48px) + 1.5 * clamp(11px,1.05vw,22px));display:flex;flex-direction:column;justify-content:center;overflow:hidden}
-.pt.lead{background:var(--c);color:#fff}
-.pt.stopped{opacity:.45}.pt.lead .tp{color:#fff}
-.pt>*{flex:none}
-.pt .tn{font-family:var(--cond);font-weight:700;font-size:calc(clamp(13px,1.55vw,32px) * var(--ts,1));line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pt .tp{font-family:var(--cond);font-weight:800;font-size:calc(clamp(16px,2.3vw,48px) * var(--ts,1));line-height:1;white-space:nowrap;color:var(--pstrong)}
-.pt .tc{font-size:calc(clamp(11px,1.05vw,22px) * var(--ts,1));line-height:1.15;opacity:.85}
-.pctl{position:absolute;top:1vh;right:1vw;display:flex;gap:8px;opacity:0;transition:opacity .3s;z-index:2}
-#proj.mouse .pctl{opacity:1}
-.pctl button{background:rgba(0,0,0,.55);color:#fff;border-color:rgba(255,255,255,.3)}
-.sq{position:absolute;inset:1.6vh 1.2vw;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));gap:.8vw;font-size:var(--fs,20px)}
-.sq.turn .sqt{animation:cardIn .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms)}
-.sq.out .sqt{animation:cardOut .35s ease-in both;animation-delay:calc(var(--i) * 30ms)}
-@keyframes cardIn{from{opacity:0;transform:translateX(10vw) scale(.96)}to{opacity:1;transform:none}}
-@keyframes cardOut{to{opacity:0;transform:translateX(-8vw) scale(.96)}}
-.dots{display:flex;gap:.45em;align-items:center}
-.dots i{width:.5em;height:.5em;border-radius:50%;background:currentColor;opacity:.3;transition:opacity .3s}
-.dots i.on{opacity:1}
-.sq.norole .sql em{display:none}
-.sqt{background:var(--pcard);border:1px solid var(--pborder);border-top:.5em solid var(--c);border-radius:.6em;padding:.5em .7em;display:flex;flex-direction:column;overflow:hidden}
-.sqt>*{flex:none}
-.sqn{font-family:var(--cond);font-weight:800;font-size:1.45em;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sqm{font-size:.85em;opacity:.85;margin:.1em 0 .35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sqm b{color:var(--pstrong)}
-.sql{list-style:none;margin:0;padding:0;border-top:1px solid var(--pborder);columns:var(--k,1);column-gap:1em}
-.sql li{break-inside:avoid}
-.sql li{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;padding:.12em 0;border-bottom:1px solid var(--pborder);line-height:1.12}
-.sql li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--cond);font-weight:600;font-size:1.08em}
-.sql em{font-style:normal;font-size:.72em;opacity:.7;margin-left:.35em}
-.sql b{font-family:var(--cond);font-weight:700;color:var(--pstrong);white-space:nowrap}
-.sql li.new{background:var(--ball);color:var(--ballInk,#fff);margin:0 -.35em;padding-inline:.35em;border-radius:.3em;border-color:transparent}
-.sql li.new b{color:var(--ballInk,#fff)}
-.sqe{opacity:.6;font-style:italic;padding-top:.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@keyframes pop{from{transform:scale(.8);opacity:.3}to{transform:none;opacity:1}}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-@keyframes stamp{from{transform:rotate(-5deg) scale(2.2);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
-</style>
-<div class="pctl"><button id="fsBtn" type="button">Full screen</button><button id="backBtn" type="button">Back to control panel</button></div>
-<div class="pTop"><div class="ttl"><span class="logob hide" data-logo><img alt=""></span><h2 id="pTitle"></h2></div><div class="pStat" id="pStat"></div></div>
-<div class="stage" id="stage"></div>
-<div class="pTeams" id="pTeams"></div>
-</section>
+<footer>
+  <div class="wrap">
+    <span>Cricket Player Auction</span>
+    <a href="privacy.html">Privacy policy</a>
+    <a href="mailto:gayarivishal@gmail.com">Contact</a>
+  </div>
+</footer>
 
 <script>
-// If the app can't load (no internet, or the login service is blocked), say so instead of loading forever.
-setTimeout(function () {
-  if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
-}, 15000);
+// Signed in on this device already: offer the way back to their auctions instead of sign-up.
+(function () {
+  var signedIn = false;
+  try { signedIn = !!localStorage.getItem('ca_session'); } catch (e) {}
+  if (!signedIn) return;
+  document.querySelectorAll('[data-out]').forEach(function (a) { a.hidden = true; });
+  document.querySelectorAll('[data-in]').forEach(function (a) { a.hidden = false; });
+})();
+
+// The projector replica: bids climb between teams, SOLD is stamped, the next player comes up.
+(function () {
+  var T = [
+    {name:'Riverside Royals', c:'var(--royals)'}, {name:'Harbour Hawks', c:'var(--hawks)'},
+    {name:'Lakeview Lions', c:'var(--lions)'}, {name:'Old Town Titans', c:'var(--titans)'}
+  ];
+  var P = [
+    {name:'Aarav Kulkarni', role:'All-rounder', base:100, bids:[1, 3, 1, 2, 1, 3], to:3},
+    {name:'Ishaan Rao', role:'Batter', base:80, bids:[0, 1, 0, 1], to:1},
+    {name:'Kabir Menon', role:'Bowler', base:60, bids:[2, 0, 2, 0, 2], to:2}
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var teams, recent, lot, lead;
+  function reset() { teams = T.map(function () { return {left:1000, n:0}; }); recent = []; lot = 14; }
+  function drawTeams() {
+    $('dTeams').innerHTML = T.map(function (t, i) {
+      return '<div class="s-team' + (i === lead ? ' lead' : '') + '" style="--c:' + t.c + '"><b>' + t.name + '</b><span>' + teams[i].left + ' left, ' + teams[i].n + '/11</span></div>';
+    }).join('');
+  }
+  function drawRecent() {
+    $('dRecent').innerHTML = recent.slice(0, 4).map(function (r) {
+      return '<div class="s-plate" style="--c:' + T[r.t].c + '"><span>' + T[r.t].name + '</span><span>' + r.amt + '</span></div>';
+    }).join('');
+  }
+  function show(p, bid) {
+    $('dName').textContent = p.name; $('dRole').textContent = p.role; $('dBase').textContent = p.base;
+    $('dFace').textContent = p.name.split(' ').map(function (w) { return w[0]; }).join('');
+    $('dLot').textContent = 'Player ' + lot;
+    $('dBid').textContent = bid;
+    $('dLead').innerHTML = lead == null ? '<i></i>No bids yet' : '<i style="--c:' + T[lead].c + '"></i>' + T[lead].name;
+  }
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  reset();
+  if (reduce) {
+    // a still frame: the first player, just sold
+    var p0 = P[0]; lead = p0.to;
+    recent = [{t:3, amt:220}, {t:1, amt:200}, {t:2, amt:180}, {t:1, amt:160}];
+    teams[3].left = 780; teams[3].n = 1;
+    show(p0, 220); drawRecent(); drawTeams(); $('dStamp').classList.add('on');
+    return;
+  }
+  var steps = [];
+  P.forEach(function (p, pi) {
+    steps.push(function () { lead = null; recent = []; $('dStamp').classList.remove('on'); show(p, p.base); drawRecent(); drawTeams(); return 1400; });
+    var amt = p.base;
+    p.bids.forEach(function (t) {
+      steps.push(function () { amt += 20; lead = t; recent.unshift({t:t, amt:amt}); show(p, amt); drawRecent(); drawTeams(); return 950; });
+    });
+    steps.push(function () { $('dStamp').classList.add('on'); teams[p.to].left -= amt; teams[p.to].n += 1; drawTeams(); lot += 1; return 2600; });
+  });
+  var i = 0;
+  (function tick() {
+    if (i >= steps.length) { i = 0; reset(); }
+    var wait = steps[i++]();
+    setTimeout(tick, document.hidden ? 4000 : wait);
+  })();
+})();
 </script>
-<script type="module" src="app.js?v=202612251306"></script>
 </body>
 </html>

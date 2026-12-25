@@ -1,7 +1,7 @@
 // One-time copy from the old version (Firebase): signs in to the old account, reads its auctions (saved copies
 // included) and their logos, then signs out again. The control panel writes them into the new database.
 // Firebase is only loaded when someone uses "Bring over my auctions".
-import { firebaseConfig } from './shared.js?v=202612251306';
+import { firebaseConfig } from './shared.js?v=202612251537';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.4.0/';
 

@@ -8,6 +8,13 @@ Live site: https://cricket.tournamentauction.workers.dev/ (Cloudflare Workers, d
 - **Control panel:** put a player on the block, tap a team to raise the bid, mark them SOLD or Unsold, and undo a bid or a sale if needed.
 - **Projector screen:** a full-screen view of the current player, the current bid, the leading team, the last 10 bids as team-coloured plates, the SOLD or UNSOLD result on the player's card, and every team's remaining purse. It updates live, on the same computer or on a different one signed in to the same account.
 
+
+## Pages
+
+- `/` (`index.html`): the home page everyone lands on, showing how an auction runs, with sign-up and sign-in. Old app links (`/?a=…`, `/?screen=…`, `/#projector`) still open the app.
+- `/app` (`app.html` + `app.js`): sign-in and the organiser's app (My auctions, setup, control panel, projector).
+- `/privacy` (`privacy.html`): the privacy policy (needed for Google sign-in).
+- `captain.html`, `auctioneer.html`, `sheet.html`: the captains', auctioneer's and live sheet pages.
 ## Where things run (all on Cloudflare)
 
 - **Website files**: served by Cloudflare Workers from this repo (`wrangler.jsonc`, `.assetsignore`); every push to `main` deploys.
