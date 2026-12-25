@@ -21,9 +21,10 @@
     { "tag": "v2", "new_sqlite_classes": ["Store", "Accounts"] }
   ],
   "vars": {
-    // the organiser, who approves accounts; their account can only be created with the setup code,
-    // whose SHA-256 hash is here (the code itself isn't stored anywhere public)
-    "ADMIN_EMAIL": "gayarivishal@gmail.com",
+    // The organiser's email is the ORGANISER_EMAIL secret, set in the Cloudflare dashboard
+    // (Worker -> Settings -> Variables and Secrets), so it isn't in this public file.
+    // Their account can only be created with the setup code, whose SHA-256 hash is here
+    // (the code itself isn't stored anywhere public).
     "ADMIN_CODE_HASH": "228bbebfb9f6979a17c642a621e56836169237dbc6026a16b90ffa6fdbbea36f",
     // "Continue with Google": the site's OAuth client ID from Google Cloud (not a secret). Empty = no Google button.
     // "true": anyone can sign up and create auctions straight away. "false": new accounts wait for the organiser's approval.
