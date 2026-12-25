@@ -26,6 +26,6 @@
     "ADMIN_EMAIL": "gayarivishal@gmail.com",
     "ADMIN_CODE_HASH": "228bbebfb9f6979a17c642a621e56836169237dbc6026a16b90ffa6fdbbea36f",
     // "Continue with Google": the site's OAuth client ID from Google Cloud (not a secret). Empty = no Google button.
-    "GOOGLE_CLIENT_ID": ""
+    "GOOGLE_CLIENT_ID": "411777083211-v9uo1qjrs6psf6qb6dobs7h697ndq9p3.apps.googleusercontent.com"
   }
 }
