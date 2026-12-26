@@ -13,6 +13,7 @@ Live site: https://bidstumps.in/ (Cloudflare Workers, deployed from this repo on
 
 - `/` (`index.html`): the home page everyone lands on, showing how an auction runs, with sign-up and sign-in. Old app links (`/?a=…`, `/?screen=…`, `/#projector`) still open the app.
 - `/app` (`app.html` + `app.js`): sign-in and the organiser's app (My auctions, setup, control panel, projector).
+- `/guide` (`guide.html`): the step-by-step guide to running an auction, with screenshots (`img/guide/`, made from a demo auction on a local copy). Linked from the home page (nav, hero, footer) and the sign-in screen.
 - `/privacy` (`privacy.html`): the privacy policy (needed for Google sign-in).
 - `captain.html`, `auctioneer.html`, `sheet.html`: the captains', auctioneer's and live sheet pages.
 ## Where things run (all on Cloudflare)

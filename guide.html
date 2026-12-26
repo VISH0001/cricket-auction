@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0a1c45">
+<title>How to run a cricket player auction · BidStumps guide</title>
+<meta name="description" content="Step-by-step guide to running a cricket player auction on BidStumps: set up teams, upload players with photos, let captains bid from their phones, show it on a projector and share a live players sheet. Free.">
+<link rel="canonical" href="https://bidstumps.in/guide">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="BidStumps">
+<meta property="og:title" content="How to run a cricket player auction on BidStumps">
+<meta property="og:description" content="Set up teams, upload players with photos, take bids from captains’ phones and put it all on a projector. A step-by-step guide.">
+<meta property="og:url" content="https://bidstumps.in/guide">
+<meta property="og:image" content="https://bidstumps.in/img/guide/proj-bidding.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --night:#0a1c45;--field:#163d8f;--glow:#2459c4;--chalk:#f7f4ea;--red:#e0312f;
+  --paper:#ffffff;--mist:#f4f5f7;--ink:#14171f;--mute:#5b6170;--line:#dde1e7;--accent:#163d8f;
+  --cond:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--cond);margin:0;line-height:1.05;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+p{margin:0 0 14px}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid #ffd34d;outline-offset:3px;border-radius:6px}
+.wrap{width:min(1180px,100% - 40px);margin:0 auto}
+b,strong{font-weight:700}
+
+/* buttons, as on the home page */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:12px;font:700 18px/1 Barlow,system-ui,sans-serif;text-decoration:none;border:2px solid transparent;white-space:nowrap}
+.btn.go{background:var(--red);color:#fff}
+.btn.go:hover{background:#c92826}
+.btn.line{border-color:rgba(247,244,234,.55);color:var(--chalk)}
+.btn.line:hover{border-color:var(--chalk);background:rgba(255,255,255,.06)}
+.btn.small{min-height:42px;padding:0 16px;font-size:16px;border-radius:10px}
+
+/* top: the floodlit field, as on the home page */
+.hero{position:relative;overflow:hidden;color:var(--chalk);background:radial-gradient(ellipse 80% 90% at 75% 30%,var(--glow) 0%,var(--field) 45%,var(--night) 100%)}
+.hero::before{content:"";position:absolute;left:70%;top:-20%;width:200px;height:150%;transform:translateX(-50%) rotate(8deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.05) 12%,rgba(255,255,255,.05) 88%,transparent);pointer-events:none}
+.nav{position:relative;z-index:2}
+.nav .wrap{display:flex;align-items:center;gap:12px;min-height:76px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--chalk);text-decoration:none;font:800 30px/1 var(--cond);margin-right:auto;white-space:nowrap}
+.brand img{flex:none;display:block}
+.nav .btn.line{border-color:transparent}
+.nav .btn.line:hover{border-color:rgba(247,244,234,.4)}
+.intro{position:relative;padding:40px 0 64px}
+.intro h1{font-size:clamp(40px,5.2vw,72px);color:#fff;max-width:13em}
+.lede{margin:20px 0 0;font-size:20px;line-height:1.55;max-width:36em;color:rgba(247,244,234,.88)}
+.facts{display:flex;flex-wrap:wrap;gap:8px 24px;margin:26px 0 0;padding:0;list-style:none;font-weight:600;font-size:16px;color:rgba(247,244,234,.88)}
+.facts li{display:flex;align-items:center;gap:8px}
+.facts li::before{content:"";width:8px;height:8px;border-radius:50%;background:#ffd34d}
+
+/* contents beside the guide on a computer; a fold-out list at the top on a phone */
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:56px;align-items:start;padding:48px 0 72px}
+.toc{position:sticky;top:20px;font-size:15px}
+.toc summary{display:none}
+.toc h2{font:700 20px/1.1 var(--cond);margin:0 0 10px}
+.toc ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+.toc li a{display:block;padding:5px 0 5px 14px;margin-left:-2px;border-left:2px solid transparent;color:var(--mute);text-decoration:none;line-height:1.3}
+.toc li a:hover{color:var(--ink)}
+.toc li a.on{color:var(--accent);border-left-color:var(--accent);font-weight:600}
+.toc .start{margin-top:18px}
+article{max-width:780px}
+article section{padding:8px 0 40px;border-bottom:1px solid var(--line);margin-bottom:40px}
+article section:last-child{border-bottom:0;margin-bottom:0}
+article h2{font-size:clamp(32px,3.4vw,44px);margin:0 0 16px;display:flex;align-items:center;gap:14px}
+article h2 .n{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--field);color:#fff;font:800 24px/1 var(--cond)}
+article h3{font-size:25px;margin:28px 0 10px}
+article ul,article ol{padding-left:24px;margin:0 0 16px}
+article li{margin:0 0 7px}
+article li::marker{color:var(--mute)}
+.ui{font-weight:700;white-space:nowrap}
+kbd{font:600 14px/1 Barlow,sans-serif;background:var(--mist);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 7px}
+.tip{background:#eef3ff;border-left:4px solid var(--field);border-radius:0 12px 12px 0;padding:14px 18px;margin:18px 0}
+.tip.warn{background:#fff4e5;border-left-color:#e08a00}
+.tip p:last-child{margin-bottom:0}
+.lead{font-size:19px;color:#2b303b}
+
+/* screenshots */
+.shot{margin:22px 0 26px}
+.shot a{display:block;border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 18px 40px -24px rgba(10,28,69,.45);background:var(--mist)}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{font-size:15px;color:var(--mute);margin-top:10px;line-height:1.45}
+.phones{display:flex;flex-wrap:wrap;gap:24px;margin:22px 0 26px}
+.phones .shot{margin:0;flex:0 1 270px}
+.shot.phone a{border-radius:26px;border:6px solid #11151e;box-shadow:0 20px 40px -22px rgba(10,28,69,.6)}
+.shot.phone{max-width:300px}
+.shot.mid{max-width:560px}
+
+/* end */
+.cta{background:radial-gradient(ellipse 80% 120% at 80% 0%,var(--glow) 0%,var(--field) 48%,var(--night) 100%);color:var(--chalk);border-radius:18px;padding:32px 30px;margin-top:8px}
+.cta h2{color:#fff;font-size:clamp(30px,3.2vw,42px);margin:0 0 10px;display:block}
+.cta p{color:rgba(247,244,234,.88);margin:0 0 20px;max-width:34em}
+.cta .row{display:flex;flex-wrap:wrap;gap:12px}
+details.faq{border:1px solid var(--line);border-radius:12px;padding:0 18px;margin:0 0 10px;background:#fff}
+details.faq summary{cursor:pointer;font-weight:700;padding:14px 0;list-style-position:outside}
+details.faq[open] summary{border-bottom:1px solid var(--line);margin-bottom:12px}
+details.faq p:last-child,details.faq ul:last-child{margin-bottom:14px}
+footer{padding:28px 0;background:#070f26;color:rgba(247,244,234,.7);font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+footer .wrap > :first-child{margin-right:auto;font:700 18px/1 var(--cond);color:var(--chalk)}
+footer a{color:inherit}
+
+@media (max-width:980px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:24px;padding-top:28px}
+  .toc{position:static;border:1px solid var(--line);border-radius:12px;padding:0 16px;background:var(--mist)}
+  .toc summary{display:block;cursor:pointer;font:700 20px/1 var(--cond);padding:14px 0}
+  .toc h2{display:none}
+  .toc ol{margin-bottom:14px}
+  .toc .start{display:none}
+  article{max-width:none}
+}
+@media (max-width:640px){
+  body{font-size:16.5px}
+  .nav .btn.line{display:none}
+  .brand{font-size:26px}
+  .intro{padding:24px 0 44px}
+  .lede{font-size:18px}
+  article h2{gap:10px}
+  article h2 .n{width:38px;height:38px;font-size:21px}
+  .phones{gap:14px}
+  .phones .shot{flex:1 1 calc(50% - 7px);min-width:0}
+  .shot.phone a{border-width:4px;border-radius:18px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="logo.svg" width="42" height="42" alt="">BidStumps</a>
+      <a class="btn line small" href="app.html" data-out>Sign in</a>
+      <a class="btn go small" href="app.html#signup" data-out>Create free account</a>
+      <a class="btn go small" href="app.html" data-in hidden>My auctions</a>
+    </div>
+  </header>
+  <div class="wrap intro">
+    <h1>How to run a cricket player auction on BidStumps</h1>
+    <p class="lede">Everything from signing in to the last SOLD: set up your teams, upload the players with their photos, let captains bid from their phones, and put the whole auction on a projector while everyone follows a live sheet.</p>
+    <ul class="facts">
+      <li>About 15 minutes to set up</li>
+      <li>Free, with no limit on players</li>
+      <li>Works on any phone or laptop</li>
+    </ul>
+  </div>
+</div>
+
+<main class="wrap layout">
+  <nav class="toc" aria-label="On this page">
+    <details id="tocBox" open>
+      <summary>On this page</summary>
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#before">Before you start</a></li>
+        <li><a href="#signin">1. Sign in</a></li>
+        <li><a href="#create">2. Create the auction</a></li>
+        <li><a href="#players">3. Add players and photos</a></li>
+        <li><a href="#panel">4. The control panel</a></li>
+        <li><a href="#bidding">5. Run the bidding</a></li>
+        <li><a href="#captains">Captains bid from phones</a></li>
+        <li><a href="#auctioneer">The auctioneer’s phone</a></li>
+        <li><a href="#projector">Put it on the projector</a></li>
+        <li><a href="#sheet">Share the live players sheet</a></li>
+        <li><a href="#purse">Purses and squad rules</a></li>
+        <li><a href="#mistakes">Fix a mistake</a></li>
+        <li><a href="#checklist">Auction-day checklist</a></li>
+        <li><a href="#faq">Questions and fixes</a></li>
+      </ol>
+    </details>
+    <a class="btn go small start" href="app.html#signup" data-out>Start an auction</a>
+  </nav>
+
+  <article>
+
+  <section id="before">
+    <h2>Before you start</h2>
+    <p class="lead">You can start with just a laptop and a list of names. Everything else is optional and can be added later.</p>
+    <ul>
+      <li><b>A laptop</b> to run the auction from. This is your control panel. A phone works too, but a bigger screen is easier.</li>
+      <li><b>Your players list</b> in Excel, Google Sheets or CSV. Only the name is required. You can also add a line of details, a role, dates they can’t play and a photo link. BidStumps gives you a blank sheet to fill in.</li>
+      <li><b>Player photos</b> (optional), usually in a Google Drive folder, for example the uploads from a Google Form.</li>
+      <li><b>Team names</b>, and team colours and logos if you have them, plus your tournament logo.</li>
+      <li><b>A projector or TV</b> (optional), so the room can watch the bidding.</li>
+      <li><b>Captains’ phones</b> (optional), so captains can bid from their seats, and the auctioneer’s phone for a big SOLD button.</li>
+      <li><b>Internet</b> on every device. Everything updates live through it.</li>
+    </ul>
+  </section>
+
+  <section id="signin">
+    <h2><span class="n">1</span>Sign in</h2>
+    <p>Open <a href="./">bidstumps.in</a> and tap <span class="ui">Create free account</span> (or <span class="ui">Sign in</span>; they’re the same screen). There’s no password to remember:</p>
+    <ol>
+      <li>Type your email and tap <span class="ui">Email me a sign-in code</span>.</li>
+      <li>Open the email from BidStumps and type the 6-digit code. You’re signed in as soon as the sixth digit goes in.</li>
+    </ol>
+    <p>Or tap <span class="ui">Continue with Google</span> to use your Google account instead.</p>
+    <div class="phones">
+      <figure class="shot phone"><a href="img/guide/signin-code.webp"><img src="img/guide/signin-code.webp" width="600" height="1298" alt="Sign-in screen asking for the 6-digit code that was emailed" loading="lazy"></a><figcaption>Type the code from the email. A new code can be sent after 3 minutes.</figcaption></figure>
+    </div>
+    <div class="tip"><p><b>Didn’t get the email?</b> Check your spam folder. A code works for 10 minutes. Use the same email on any device to see the same auctions.</p></div>
+  </section>
+
+  <section id="create">
+    <h2><span class="n">2</span>Create the auction</h2>
+    <p>On <b>My auctions</b>, type a name for the auction (for example <i>Riverside Premier League 2027</i>) and tap <span class="ui">Create auction</span>. The setup screen opens:</p>
+    <ul>
+      <li><b>Tournament name</b>: shown on the projector, captains’ phones and the live sheet.</li>
+      <li><b>Number of teams</b>: 2 to 24.</li>
+      <li><b>Purse per team</b>: the money each team starts with. You can change it later, even during the auction.</li>
+      <li><b>Bid increment</b>: how much each new bid adds, for example 20. You can make it grow with the price later (see <a href="#bidding">price ranges</a>).</li>
+      <li><b>Money unit</b>: whatever you count in, such as pts, ₹ or lakh.</li>
+      <li><b>Tournament logo</b>: shows on every screen.</li>
+      <li><b>Teams</b>: type each team’s name, pick its colour, and tap <span class="ui">+ Logo</span> to add its logo.</li>
+    </ul>
+    <figure class="shot"><a href="img/guide/setup.webp"><img src="img/guide/setup.webp" width="1400" height="623" alt="Setup screen with the tournament name, four teams, purse, increment, logos and team colours" loading="lazy"></a><figcaption>Tournament and teams, with logos and colours.</figcaption></figure>
+    <p>When it looks right, tap <span class="ui">Lock teams and open the control panel</span>. The number of teams is fixed from here, but names, colours, logos and the purse can still be changed.</p>
+  </section>
+
+  <section id="players">
+    <h2><span class="n">3</span>Add your players and photos</h2>
+    <p>Open the <span class="ui">Players</span> tab and tap <span class="ui">Download blank sheet</span>. Fill in one player per row:</p>
+    <ul>
+      <li><b>S.No</b>: already filled in. Use it to bring a player up by number, or to pick at random from a range such as 1 to 40.</li>
+      <li><b>Name</b> (the only required column), as it should appear on the projector.</li>
+      <li><b>Details</b>: one line under the name, such as playing style, batch or department.</li>
+      <li><b>Role</b>: Batter, Bowler, All-rounder or Wicket-keeper, or type your own.</li>
+      <li><b>Unavailability</b>: dates or matches the player can’t make. Captains see it while they bid.</li>
+      <li><b>Photo</b>: the player’s Google Drive link, or any link to an image.</li>
+    </ul>
+    <p>Save it as Excel (.xlsx) or CSV. From Google Sheets use <span class="ui">File → Download → Microsoft Excel</span>; from Numbers use <span class="ui">File → Export To → Excel</span>. Then tap <span class="ui">Upload players sheet</span>. BidStumps tells you how many players it found and how many have photos.</p>
+    <figure class="shot mid"><a href="img/guide/players.webp"><img src="img/guide/players.webp" width="1000" height="1313" alt="Players tab after uploading: 24 players loaded, 16 with photos, and the list with Bring buttons" loading="lazy"></a><figcaption>The players list after uploading.</figcaption></figure>
+    <div class="tip"><p><b>Base prices aren’t in the sheet.</b> You set each player’s base price when you bring them up on the Bidding tab, so you can decide on the day.</p></div>
+
+    <h3>Make the photos show</h3>
+    <p>Drive photos only show if anyone with the link can view them. Share the whole folder once and every photo in it works:</p>
+    <ol>
+      <li>Open <a href="https://drive.google.com" rel="noopener">drive.google.com</a> and find the folder with the photos. If players sent photos through a Google Form, open the form, go to <span class="ui">Responses</span> and tap the photo question’s folder link.</li>
+      <li>Right-click the folder (on a phone, tap <span class="ui">⋮</span>) and choose <span class="ui">Share</span>.</li>
+      <li>Under <b>General access</b>, change <b>Restricted</b> to <b>Anyone with the link</b>, keep it as <b>Viewer</b>, and tap <span class="ui">Done</span>.</li>
+      <li>Put each photo’s link in the sheet’s Photo column. In a sheet made from Google Form responses, the links are already there: copy that column across.</li>
+    </ol>
+    <figure class="shot mid"><a href="img/guide/drivehelp.webp"><img src="img/guide/drivehelp.webp" width="900" height="882" alt="The same photo sharing steps, shown in the app under the players list" loading="lazy"></a><figcaption>The same steps are in the app, under the upload button.</figcaption></figure>
+    <p>Players without a photo, or whose photo can’t be opened, show their initials instead. If you fix the sharing later, the photos appear the next time a page loads; you don’t need to upload the sheet again.</p>
+    <p>Spotted a mistake in the list? Fix the sheet and upload it again. Players keep their sold or unsold status, matched by name.</p>
+  </section>
+
+  <section id="panel">
+    <h2><span class="n">4</span>Find your way around the control panel</h2>
+    <p>The control panel is where you run everything. At the top are the auction’s name and three buttons: <span class="ui">My auctions</span>, <span class="ui">Open projector screen</span> and <span class="ui">Projector view in this tab</span>. Below them are five tabs:</p>
+    <ul>
+      <li><b>Bidding</b>: bring a player up, take bids, and SOLD, Unsold or Undo.</li>
+      <li><b>Teams &amp; rules</b>: purses, stopping a team, team names and logos, squad rules, bid rules and Start over.</li>
+      <li><b>Players</b>: the players list, who’s sold and who’s unsold.</li>
+      <li><b>Projector</b>: what the projector shows, text size, theme, logo and the public projector links.</li>
+      <li><b>Links</b>: captain bid links, the auctioneer’s phone and the live players sheet.</li>
+    </ul>
+    <figure class="shot"><a href="img/guide/links.webp"><img src="img/guide/links.webp" width="1500" height="1008" alt="Control panel on the Links tab, with captain bid links, the auctioneer's link and the live sheet link" loading="lazy"></a><figcaption>The Links tab: everything you share is here.</figcaption></figure>
+    <div class="tip warn"><p><b>Keep the control panel open during the auction.</b> It accepts the captains’ bids and the auctioneer’s button presses. Everything is saved online as you go, so if the laptop restarts, sign in again and carry on from <b>My auctions</b>.</p></div>
+  </section>
+
+  <section id="bidding">
+    <h2><span class="n">5</span>Run the bidding</h2>
+    <h3>Bring a player up</h3>
+    <p>On the <span class="ui">Bidding</span> tab, first type the <b>Base price</b> (the opening bid). Then choose a player in any of these ways:</p>
+    <ul>
+      <li><span class="ui">Random player</span> picks someone who hasn’t been up yet. To pick from part of the list, fill in <b>Pick at random from serial no.</b> (for example 1 to 20).</li>
+      <li><span class="ui">Random unsold player</span> brings back someone who went unsold, for a second round.</li>
+      <li><b>Bring by serial no.</b>: type the number and tap <span class="ui">Bring</span>.</li>
+      <li>Type a player who isn’t on the list, with a role and base price, and tap <span class="ui">Bring to auction</span>.</li>
+      <li>Or tap <span class="ui">Bring</span> next to any player on the <span class="ui">Players</span> tab.</li>
+    </ul>
+    <h3>Take bids</h3>
+    <p>Tap a team to place its next bid. Each team’s button shows what its next bid will be (and its maximum bid, if you use squad rules), and the leading team is highlighted. Captains can bid from their own phones at the same time (<a href="#captains">see below</a>).</p>
+    <figure class="shot"><a href="img/guide/bidding.webp"><img src="img/guide/bidding.webp" width="1500" height="1008" alt="Bidding tab with a player on the block, a current bid of 200 points by Old Town Titans, and a button for each team" loading="lazy"></a><figcaption>A player on the block, with a button for each team’s next bid.</figcaption></figure>
+    <h3>Finish the player</h3>
+    <ul>
+      <li><span class="ui">SOLD</span> sells the player to the leading team at the current bid. After each bid it counts down for a few seconds (“SOLD in 2.4 s”; 3 seconds unless you change it), so other teams have time to respond.</li>
+      <li><span class="ui">Unsold</span> is for when nobody bids. Unsold players can come back later with <span class="ui">Random unsold player</span>.</li>
+      <li><span class="ui">Undo last bid</span> takes back the most recent bid.</li>
+      <li><span class="ui">Undo last sold/unsold</span> puts the last player back on the block, with their bids.</li>
+      <li><span class="ui">Take off the block</span> sends the player back to the list without a result.</li>
+    </ul>
+    <h3>Bid rules</h3>
+    <p>On <span class="ui">Teams &amp; rules</span>, the <b>Bid rules</b> card lets you fine-tune the bidding:</p>
+    <ul>
+      <li><b>Bid increments</b>: tap <span class="ui">Add a price range</span> to make bids go up in bigger steps as the price rises, for example +20 up to 200, then +50.</li>
+      <li><b>Wait before SOLD</b>: how many seconds after the latest bid SOLD becomes available.</li>
+      <li><b>Bid cooldown</b>: how long a captain must wait before bidding again from their phone (1 second unless you change it), so a double tap doesn’t bid twice.</li>
+    </ul>
+    <figure class="shot mid"><a href="img/guide/bidrules.webp"><img src="img/guide/bidrules.webp" width="1000" height="691" alt="Bid rules card with bid increments, wait before SOLD and bid cooldown" loading="lazy"></a></figure>
+  </section>
+
+  <section id="captains">
+    <h2>Captains bid from their phones</h2>
+    <p>On the <span class="ui">Links</span> tab, tap <span class="ui">Create captain links</span>. Each team gets its own link: tap <span class="ui">Copy</span> or <span class="ui">Share</span> to send it to that team’s captain (on WhatsApp, for example), or tap <span class="ui">Copy all links</span> to send them all at once.</p>
+    <p>The captain opens the link on their phone. They don’t need to sign in. They see:</p>
+    <ul>
+      <li>the player on the block, with photo, details and any dates they can’t play;</li>
+      <li>the current bid and who’s leading;</li>
+      <li>a big <b>BID</b> button showing exactly what their next bid will be;</li>
+      <li>their purse left (and maximum bid, with squad rules), their squad, and every team’s purse.</li>
+    </ul>
+    <p>They get a message when a bid is accepted and when they buy a player (Android phones also buzz). The button explains when they can’t bid, for example while they’re already leading, when their squad is full, or when a bid would go over their maximum.</p>
+    <div class="phones">
+      <figure class="shot phone"><a href="img/guide/captain.webp"><img src="img/guide/captain.webp" width="600" height="1298" alt="Captain's phone showing the player on the block, current bid and a big BID button for 220 points" loading="lazy"></a><figcaption>A captain’s phone, ready to bid 220.</figcaption></figure>
+      <figure class="shot phone"><a href="img/guide/auctioneer.webp"><img src="img/guide/auctioneer.webp" width="600" height="1298" alt="Auctioneer's phone with a big red SOLD button" loading="lazy"></a><figcaption>The auctioneer’s phone: one big button, ready a moment after each bid.</figcaption></figure>
+    </div>
+    <div class="tip"><p><b>Treat each link like a key.</b> Links can’t be guessed, but anyone who has a team’s link can bid for that team. If one gets passed around, tap <span class="ui">New link</span> next to that team; the old link stops working.</p></div>
+  </section>
+
+  <section id="auctioneer">
+    <h2>The auctioneer’s phone</h2>
+    <p>If someone else is calling the auction, give them the auctioneer’s link (<span class="ui">Links</span> tab → <span class="ui">Create auctioneer link</span>). It shows the player and the current bid, with one big button: <b>UNSOLD</b> until the first bid comes in, then <b>SOLD</b>.</p>
+    <p>SOLD follows the same wait-before-SOLD rule as the control panel, and a press is ignored if a new bid has just come in, so nobody is sold too early.</p>
+  </section>
+
+  <section id="projector">
+    <h2>Put it on the projector</h2>
+    <p>There are two ways to get the auction onto a big screen:</p>
+    <ul>
+      <li><b>From the control panel laptop:</b> tap <span class="ui">Open projector screen</span>. A new window opens: drag it onto the projector and click <span class="ui">Full screen</span> (or press <kbd>F11</kbd>). <span class="ui">Projector view in this tab</span> does the same in the current tab.</li>
+      <li><b>From any other device:</b> on the <span class="ui">Projector</span> tab, tap <span class="ui">Create public projector links</span>. Open one on the laptop or TV connected to the projector. Nobody needs to sign in, and the links can only watch.</li>
+    </ul>
+    <figure class="shot"><a href="img/guide/proj-bidding.webp"><img src="img/guide/proj-bidding.webp" width="1500" height="844" alt="Projector screen with the player's photo, name and role, the current bid with the leading team, the last bids and every team's purse" loading="lazy"></a><figcaption>Bidding on the projector: player, current bid, the latest bids and every team’s purse along the bottom.</figcaption></figure>
+    <figure class="shot"><a href="img/guide/proj-sold.webp"><img src="img/guide/proj-sold.webp" width="1500" height="844" alt="Projector showing SOLD to Old Town Titans for 200 points" loading="lazy"></a><figcaption>SOLD stays on the player’s card for a few seconds.</figcaption></figure>
+    <figure class="shot"><a href="img/guide/proj-squads.webp"><img src="img/guide/proj-squads.webp" width="1500" height="844" alt="Projector squads board with each team's players and prices" loading="lazy"></a><figcaption>The squads board, between players. The newest buy is highlighted.</figcaption></figure>
+    <h3>The three public links</h3>
+    <ul>
+      <li><b>Auto</b>: the squads board between players, and the bidding view while a player is on the block.</li>
+      <li><b>Squads</b>: always the squads board.</li>
+      <li><b>Bidding</b>: always the bidding view.</li>
+    </ul>
+    <p>Send them to anyone who can’t be in the room. On a phone the screen rearranges itself: held upright, everything stacks into one column (and the squads become one list to scroll); held sideways, it fits the short screen.</p>
+    <div class="phones">
+      <figure class="shot phone"><a href="img/guide/proj-phone.webp"><img src="img/guide/proj-phone.webp" width="600" height="1298" alt="Projector link on a phone held upright: player, current bid, last three bids and teams in two columns" loading="lazy"></a><figcaption>A projector link on a phone.</figcaption></figure>
+    </div>
+    <h3>Make it yours</h3>
+    <p>On the <span class="ui">Projector</span> tab you can also choose:</p>
+    <ul>
+      <li><b>Projector shows</b>: Auto, Squads or Bidding, for the projector screen you opened from the control panel.</li>
+      <li><b>Show the last 10 bids</b> on the projector, or hide them.</li>
+      <li><b>Text size in the team boxes</b> (A− / A+), for big rooms.</li>
+      <li><b>Switch squads pages every</b> 5, 10 or 15 seconds, or your own time. Used when there are more than 5 teams.</li>
+      <li><b>Theme and logo</b>: nearly 20 colour themes, or your own colours. The theme changes the control panel, projector, captains’ phones and live sheet together.</li>
+    </ul>
+    <figure class="shot"><a href="img/guide/projtab.webp"><img src="img/guide/projtab.webp" width="1500" height="1008" alt="Projector tab with display options, themes and public projector links" loading="lazy"></a></figure>
+  </section>
+
+  <section id="sheet">
+    <h2>Share the live players sheet</h2>
+    <p>The live sheet is a page anyone can follow, updated as you go. Make it on the <span class="ui">Links</span> tab with <span class="ui">Create live sheet link</span>, then <span class="ui">Copy</span> or <span class="ui">Share</span> it in your tournament group. Captains’ pages link to it too.</p>
+    <ul>
+      <li>At the top, the player on the block with the <b>trail of bids</b> (who bid what, newest last), or the last result between players.</li>
+      <li>Every player: green rows are sold, red unsold, yellow on the block. Filter by Yet to come, Sold or Unsold, by team, or search.</li>
+      <li><span class="ui">Squads</span> shows a card for each team: purse left, spent, players bought and the squad with photos and prices (plus slots left and maximum bid, with squad rules).</li>
+      <li>Tap any photo to see it large and sharp.</li>
+    </ul>
+    <figure class="shot"><a href="img/guide/sheet.webp"><img src="img/guide/sheet.webp" width="1500" height="1008" alt="Live players sheet on a computer with the player on the block, the trail of bids and the players table" loading="lazy"></a><figcaption>The live sheet on a computer.</figcaption></figure>
+    <div class="phones">
+      <figure class="shot phone"><a href="img/guide/sheet-squads.webp"><img src="img/guide/sheet-squads.webp" width="600" height="1298" alt="Live sheet on a phone showing a team's card with purse left, spent, players and squad" loading="lazy"></a><figcaption>Squads on a phone.</figcaption></figure>
+      <figure class="shot phone"><a href="img/guide/photo.webp"><img src="img/guide/photo.webp" width="600" height="1298" alt="A player's photo opened full screen on the live sheet" loading="lazy"></a><figcaption>Tap a photo to see it large.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="purse">
+    <h2>Purses and squad rules</h2>
+    <p>The <b>Teams</b> card on <span class="ui">Teams &amp; rules</span> shows each team’s players, spending, purse left and maximum bid.</p>
+    <ul>
+      <li><span class="ui">Stop</span> stops a team from bidding (for example when it has all the players it wants); <span class="ui">Allow</span> lets it bid again.</li>
+      <li><b>Purse per team → Change</b> sets a new purse for every team, even mid-auction. Before it’s applied, you see each team’s purse left before and after. It won’t let a team end up with less than it has already spent, or unable to pay a bid it’s leading.</li>
+      <li><span class="ui">Add to purse</span> adds money to all teams or just some (use a minus amount to take some away).</li>
+      <li>Every change is listed under <b>Purse changes</b>, with <span class="ui">Undo</span>.</li>
+    </ul>
+    <figure class="shot mid"><a href="img/guide/purse.webp"><img src="img/guide/purse.webp" width="1000" height="1268" alt="Teams card asking to confirm a change of every team's purse from 1,000 to 1,200 points, with each team's purse left before and after" loading="lazy"></a><figcaption>Changing the purse per team: confirm after checking each team’s new purse left.</figcaption></figure>
+    <h3>Squad rules</h3>
+    <p>Optional, and you can change them during the auction:</p>
+    <ul>
+      <li><b>Minimum players per team</b> and <b>base price to keep aside per player</b>: each team keeps that much aside for every player it still needs, so nobody spends everything on one star. With a 1,000 purse, a minimum of 7 and 20 kept aside, a team can bid at most 880 for its first player.</li>
+      <li><b>Maximum players per team</b>: a team that reaches it can’t bid any more.</li>
+    </ul>
+    <p>The maximum bid updates by itself for every team, on the control panel, the projector, captains’ phones and the live sheet.</p>
+    <figure class="shot mid"><a href="img/guide/squadrules.webp"><img src="img/guide/squadrules.webp" width="1000" height="606" alt="Squad rules card with minimum players 7, 20 kept aside per player and maximum players 10" loading="lazy"></a></figure>
+  </section>
+
+  <section id="mistakes">
+    <h2>Fix a mistake</h2>
+    <ul>
+      <li><b>Wrong bid?</b> <span class="ui">Undo last bid</span>.</li>
+      <li><b>Sold to the wrong team, or at the wrong price?</b> <span class="ui">Undo last sold/unsold</span> puts the player back on the block with their bids. Then sell again.</li>
+      <li><b>Brought up the wrong player?</b> <span class="ui">Take off the block</span>.</li>
+      <li><b>Typo in a team name?</b> Fix it under <span class="ui">Teams &amp; rules → Team names, colours and logos</span>. Every screen updates straight away.</li>
+      <li><b>Mistake in the players list?</b> Fix the sheet and upload it again. Sold and unsold players keep their status.</li>
+      <li><b>Want to start again?</b> <span class="ui">Teams &amp; rules → Start over → Reset this auction</span> clears the teams, bids and sales. A copy is saved first under <b>My auctions → Saved before reset</b>, and the setup screen offers to restore it, so a mistaken reset can be undone. Copies are kept for 7 days (finished auctions until you delete them). Captain links stop until you restore the copy; the live sheet and projector links stay the same.</li>
+    </ul>
+  </section>
+
+  <section id="checklist">
+    <h2>Auction-day checklist</h2>
+    <h3>The day before</h3>
+    <ul>
+      <li>Players list uploaded, and photos checked on the live sheet.</li>
+      <li>Teams, logos, purse, increments and squad rules set.</li>
+      <li>Captain links sent, and each captain has opened theirs once.</li>
+      <li>Projector link or projector window tested on the actual screen.</li>
+      <li>Live sheet link shared in your tournament group.</li>
+    </ul>
+    <h3>On the day</h3>
+    <ul>
+      <li>Laptop plugged in, with the control panel open on the <span class="ui">Bidding</span> tab.</li>
+      <li>Projector screen open and in full screen.</li>
+      <li>Do one test bid and tap <span class="ui">Undo last bid</span>, so everyone sees it working.</li>
+      <li>Keep the control panel open until the last player is sold.</li>
+    </ul>
+  </section>
+
+  <section id="faq">
+    <h2>Questions and fixes</h2>
+    <details class="faq"><summary>Photos aren’t showing</summary>
+      <p>The Drive folder (or each photo) must be shared as <b>Anyone with the link</b> (see <a href="#players">Make the photos show</a>), and each player’s Photo cell must hold the photo’s own link. Once sharing is fixed, photos appear when the page is reloaded, without uploading the sheet again.</p></details>
+    <details class="faq"><summary>A captain’s BID button doesn’t work</summary>
+      <ul><li>Make sure the control panel is open: it accepts the bids.</li><li>The captain may already be leading, have a full squad, be over their maximum bid, or their team may be stopped. The button says which.</li><li>Check they’re on the internet, and reload the page.</li></ul></details>
+    <details class="faq"><summary>Is it really free?</summary>
+      <p>Yes. Make as many auctions as you like, with up to 24 teams each and as many players as you need.</p></details>
+    <details class="faq"><summary>Can I run it from my phone?</summary>
+      <p>Yes, the control panel works on a phone. A laptop is easier, and it can also drive the projector.</p></details>
+    <details class="faq"><summary>Can I continue on another device?</summary>
+      <p>Yes. Sign in with the same email on the other device and open the auction from <b>My auctions</b>. Everything is saved online as you go.</p></details>
+    <details class="faq"><summary>Do viewers or captains need an account?</summary>
+      <p>No. Captain links, the auctioneer’s link, projector links and the live sheet all open without signing in. Only the organiser signs in.</p></details>
+    <details class="faq"><summary>How do I delete an auction?</summary>
+      <p>On <b>My auctions</b>, tap <span class="ui">Delete</span> next to it, then tap again to confirm. Its links stop working.</p></details>
+
+    <div class="cta">
+      <h2>Ready for your auction?</h2>
+      <p>Create a free account and have your teams set up in a few minutes.</p>
+      <div class="row"><a class="btn go" href="app.html#signup" data-out>Create free account</a><a class="btn go" href="app.html" data-in hidden>Go to my auctions</a><a class="btn line" href="./">Back to home</a></div>
+    </div>
+  </section>
+
+  </article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>BidStumps</span>
+    <a href="./">Home</a>
+    <a href="guide.html">Guide</a>
+    <a href="privacy.html">Privacy policy</a>
+  </div>
+</footer>
+
+<script>
+// Signed in on this device already: offer the way back to their auctions instead of sign-up.
+(function () {
+  var signedIn = false;
+  try { signedIn = !!localStorage.getItem('ca_session'); } catch (e) {}
+  if (signedIn) {
+    document.querySelectorAll('[data-out]').forEach(function (el) { el.hidden = true; });
+    document.querySelectorAll('[data-in]').forEach(function (el) { el.hidden = false; });
+  }
+  // contents: open on a computer, folded on a phone; the section in view is marked
+  var box = document.getElementById('tocBox');
+  if (window.matchMedia('(max-width:980px)').matches) box.open = false;
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc li a'));
+  // on a phone, fold the list first, then go to the section (so the jump lands in the right place)
+  links.forEach(function (a) { a.addEventListener('click', function (e) {
+    if (!window.matchMedia('(max-width:980px)').matches) return;
+    var t = document.querySelector(a.getAttribute('href')); if (!t) return;
+    e.preventDefault(); box.open = false;
+    requestAnimationFrame(function () { t.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); history.replaceState(null, '', a.getAttribute('href')); });
+  }); });
+  if (!('IntersectionObserver' in window)) return;
+  var seen = {};
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { seen[e.target.id] = e.isIntersecting; });
+    var first = links.find(function (a) { return seen[a.getAttribute('href').slice(1)]; });
+    if (first) links.forEach(function (a) { a.classList.toggle('on', a === first); });
+  }, {rootMargin:'-15% 0px -70% 0px'});
+  document.querySelectorAll('article section[id]').forEach(function (s) { io.observe(s); });
+})();
+</script>
+</body>
+</html>

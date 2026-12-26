@@ -168,7 +168,7 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
       <div class="coderow"><button type="button" class="link" id="resendBtn" disabled>Send a new code</button><button type="button" class="link" id="otherEmail">Use a different email</button></div>
     </form>
     <p class="msg hide" id="authMsg" role="status" style="margin-top:12px"></p>
-    <p class="note" style="margin:16px 0 0;font-size:14px;display:flex;gap:18px"><a href="./" style="color:var(--mute)">Home</a><a href="privacy.html" style="color:var(--mute)">Privacy policy</a></p>
+    <p class="note" style="margin:16px 0 0;font-size:14px;display:flex;gap:18px"><a href="./" style="color:var(--mute)">Home</a><a href="guide.html" style="color:var(--mute)">How it works</a><a href="privacy.html" style="color:var(--mute)">Privacy policy</a></p>
   </div>
 </div>
 </section>
@@ -614,7 +614,7 @@ tr.stopped td{opacity:.75}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612261945" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612262011" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -935,6 +935,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612261945"></script>
+<script type="module" src="app.js?v=202612262011"></script>
 </body>
 </html>

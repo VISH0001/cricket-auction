@@ -9,7 +9,7 @@
     "directory": ".",
     "binding": "ASSETS",
     // pages go through worker.js first, so old addresses can forward to SITE_HOST; images, scripts etc. are served straight
-    "run_worker_first": ["/", "/index.html", "/app", "/app.html", "/privacy", "/privacy.html", "/captain", "/captain.html",
+    "run_worker_first": ["/", "/index.html", "/app", "/app.html", "/privacy", "/privacy.html", "/guide", "/guide.html", "/captain", "/captain.html",
       "/auctioneer", "/auctioneer.html", "/sheet", "/sheet.html", "/robots.txt", "/sitemap.xml", "/api/*"]
   },
   "durable_objects": {

@@ -7,7 +7,7 @@
 // (&t=1 jumps to the auction's transfer form).
 // Transfer hands an auction to an email: it moves into that account, which can then do everything with it; the
 // organiser keeps managing it (Shared by you on My auctions) until they take it back, step away, or the owner removes them.
-import { adminUsers, adminAuctions, adminSaveAuction, adminTransfer, adminTakeBack, adminLeave } from './cloud-auth.js?v=202612261945';
+import { adminUsers, adminAuctions, adminSaveAuction, adminTransfer, adminTakeBack, adminLeave } from './cloud-auth.js?v=202612262011';
 
 const ROLES = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper'];
 
