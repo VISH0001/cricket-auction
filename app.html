@@ -459,6 +459,14 @@ td small.ex{display:block;font-size:12px;color:var(--mute);font-weight:500}
 tr.stopped td{opacity:.75}
 .bids button.stopped{background:repeating-linear-gradient(135deg,transparent 0 8px,light-dark(#f1f2f4,#22262e) 8px 16px)}
 .pform{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:grid;gap:6px}
+.pbase{margin-top:14px;display:grid;gap:10px}
+.pbrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.pbrow span{color:var(--mute);font-weight:600}
+.pbrow b{font-family:var(--cond);font-size:24px;font-weight:800;margin-right:auto}
+.pbconf{border:2px solid var(--accent);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.pbconf h3{font-size:18px;margin:0 0 6px}
+.pbconf ul{margin:0 0 10px;padding-left:20px}
+.pbconf li{margin:2px 0}
 .pform input[type=number]{max-width:200px}
 .pform fieldset{border:0;padding:0;margin:8px 0 0;display:grid;gap:4px}
 .pform legend{font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
@@ -531,6 +539,17 @@ tr.stopped td{opacity:.75}
     <div class="card">
       <h2>Teams</h2>
       <table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th><th class="r"><span class="vh">Bidding</span></th></tr></thead><tbody id="teamTbl"></tbody></table>
+      <div class="pbase" id="pbBox">
+        <div class="pbrow"><span>Purse per team</span><b id="pbNow"></b><button type="button" id="pbEdit">Change</button></div>
+        <form class="pform hide" id="pbForm" novalidate>
+          <label for="pbAmt">New purse per team</label>
+          <input id="pbAmt" type="number" min="1" step="50" inputmode="numeric">
+          <p class="note" style="margin:4px 0 0">Every team’s purse starts from this amount. What they’ve spent, and any changes made with Add to purse, still count.</p>
+          <p class="err hide" id="pbErr"></p>
+          <div class="dec"><button type="submit" class="go">Change purse</button><button type="button" id="pbCancel">Cancel</button></div>
+        </form>
+        <div class="pbconf hide" id="pbConf" role="alertdialog" aria-labelledby="pbConfH"></div>
+      </div>
       <div class="dec"><button type="button" id="addPurseBtn">Add to purse</button></div>
       <form class="pform hide" id="purseForm">
         <label for="pfAmt">Amount to add</label>
@@ -595,7 +614,7 @@ tr.stopped td{opacity:.75}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612261803" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612261933" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -808,6 +827,98 @@ tr.stopped td{opacity:.75}
 .sql li.new{background:var(--ball);color:var(--ballInk,#fff);margin:0 -.35em;padding-inline:.35em;border-radius:.3em;border-color:transparent}
 .sql li.new b{color:var(--ballInk,#fff)}
 .sqe{opacity:.6;font-style:italic;padding-top:.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ---------- phones (the projector links people open on their own phone) ----------
+   .port: a phone held upright. Slim title bar; the player, the bid, the last 3 bids and the teams stacked in one
+   column (the page scrolls if it runs long); the squads board is one list to scroll instead of rotating pages.
+   .land: a phone held sideways. Slim title bar and everything sized to the short screen; the team strip scrolls
+   sideways when there are many teams. A laptop or projector gets neither. */
+#proj.port{grid-template-rows:auto minmax(max-content,1fr) auto;overflow-y:auto;overscroll-behavior:contain}
+#proj.port .pTop,#proj.land .pTop{gap:12px;padding:8px 14px;position:sticky;top:0;z-index:3}
+#proj.port .pTop .logob,#proj.land .pTop .logob{width:40px;height:40px;padding:4px;border-radius:9px}
+#proj.port .pTop .ttl,#proj.land .pTop .ttl{gap:10px;min-width:0}
+#proj.port .pTop h2,#proj.land .pTop h2{font-size:21px}
+#proj.port .pStat,#proj.land .pStat{font-size:13px;gap:10px}
+#proj.port .stage{padding:14px;align-items:start}
+#proj.port .pc,#proj.port .pc.withph{grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+#proj.port .pc.withph{grid-template-columns:84px minmax(0,1fr)}
+#proj.port .pc.withrb,#proj.port .pc.withrb>.rcol{height:auto}
+#proj.port .rcol{grid-column:1/-1;gap:10px}
+#proj.port .pphoto{border-radius:12px;align-self:start}
+#proj.port .pphoto::before{font-size:30px}
+#proj.port .lot{font-size:14px}
+#proj.port .pdet{font-size:16px}
+#proj.port .role{font-size:13px;margin-top:6px}
+#proj.port .pun{font-size:13px;margin-top:6px}
+#proj.port .base{font-size:16px;margin-top:6px!important}
+#proj.port .bidbox,#proj.port .withrb .bidbox{border-radius:14px;padding:14px}
+#proj.port .bidbox .lab{font-size:14px}
+#proj.port .bidbox .amt,#proj.port .withrb .bidbox .amt{font-size:60px}
+#proj.port .who,#proj.port .withrb .who{font-size:22px;margin-top:8px;max-width:100%}
+#proj.port .who.wait{font-size:16px}
+#proj.port .rb{max-height:none}
+#proj.port .rb ol{gap:6px;-webkit-mask-image:none;mask-image:none}
+#proj.port .rb li{font-size:16px;gap:8px}
+#proj.port .rb li:first-child{font-size:18px}
+#proj.port .rb li:nth-child(n+4){display:none}
+#proj.port .bidbox .res{gap:6px}
+#proj.port .bidbox .res .stamp{font-size:54px;margin-bottom:4px}
+#proj.port .plate{font-size:26px;overflow-wrap:normal}
+#proj.port .pc.done .bidbox{box-shadow:0 0 0 4px color-mix(in srgb,var(--ball) 25%,transparent)}
+#proj.port .pc.sold .pphoto{box-shadow:0 0 0 3px var(--c)}
+#proj.port .idle .logob,#proj.land .idle .logob{width:96px;height:96px;padding:10px;margin-bottom:14px}
+#proj.port .idle .big,#proj.land .idle .big{font-size:34px}
+#proj.port .idle p,#proj.land .idle p{font-size:16px}
+#proj.port .flash .stamp{font-size:64px}
+#proj.port .flash .fl1{font-size:30px}
+#proj.port .flash .fl2{font-size:18px;padding:0 14px}
+#proj.port .pTeams{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 14px 16px}
+#proj.port .pt,#proj.land .pt{height:auto;border-radius:10px;border-top-width:5px;padding:7px 10px 8px}
+#proj.port .pt .tn{font-size:calc(16px * var(--ts,1));white-space:normal;overflow-wrap:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#proj.port .pt .tp{font-size:calc(24px * var(--ts,1));margin-top:2px}
+#proj.port .pt .tc{font-size:calc(13px * var(--ts,1));margin-top:2px}
+/* squads, phone upright: every team, one under the other */
+#proj.port .sq.flow{position:static;width:100%;align-self:start;grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:10px;font-size:17px}
+#proj.port .sq.flow .sqt{overflow:visible;border-radius:12px;border-top-width:6px;padding:10px 12px}
+#proj.port .sq.flow .sqn{white-space:normal;font-size:1.4em}
+#proj.port .sq.flow .sqm{white-space:normal}
+#proj.port .sq.flow .sql{columns:1}
+#proj.land .stage{padding:8px 16px}
+#proj.land .pc{gap:20px}
+#proj.land .pc.withph{grid-template-columns:auto minmax(0,1.3fr) minmax(0,1fr);gap:18px}
+#proj.land .pphoto{height:min(220px,calc(100svh - 160px));width:auto;border-radius:12px;align-self:center}
+#proj.land .pphoto::before{font-size:34px}
+#proj.land .lot{font-size:13px}
+#proj.land .pdet{font-size:15px}
+#proj.land .role{font-size:12px;margin-top:4px}
+#proj.land .pun{font-size:12px;margin-top:4px}
+#proj.land .base{font-size:14px;margin-top:4px!important}
+#proj.land .rcol{gap:6px}
+#proj.land .bidbox,#proj.land .withrb .bidbox{border-radius:12px;padding:8px 12px}
+#proj.land .bidbox .lab{font-size:13px}
+#proj.land .bidbox .amt,#proj.land .withrb .bidbox .amt{font-size:46px}
+#proj.land .who,#proj.land .withrb .who{font-size:18px;margin-top:4px;max-width:100%}
+#proj.land .who.wait{font-size:14px}
+#proj.land .rb{max-height:none}
+#proj.land .rb ol{gap:4px;-webkit-mask-image:none;mask-image:none}
+#proj.land .rb li{font-size:14px;gap:6px}
+#proj.land .rb li:first-child{font-size:15px;border-width:2px}
+#proj.land .rb li:nth-child(n+3){display:none}
+#proj.land .bidbox .res{gap:2px}
+#proj.land .bidbox .res .stamp{font-size:40px;margin-bottom:2px}
+#proj.land .bidbox .res .lab{margin-top:0}
+#proj.land .plate{font-size:20px;border-width:2px;overflow-wrap:normal}
+#proj.land .pc.done .bidbox{box-shadow:0 0 0 3px color-mix(in srgb,var(--ball) 25%,transparent)}
+#proj.land .pc.sold .pphoto{box-shadow:0 0 0 3px var(--c)}
+#proj.land .flash .stamp{font-size:54px}
+#proj.land .flash .fl1{font-size:26px}
+#proj.land .flash .fl2{font-size:16px}
+#proj.land .pTeams{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(124px,1fr);gap:6px;padding:6px 10px 8px;overflow-x:auto;scrollbar-width:none}
+#proj.land .pTeams::-webkit-scrollbar{display:none}
+#proj.land .pt{padding:4px 8px 5px;border-top-width:4px}
+#proj.land .pt .tn{font-size:calc(14px * var(--ts,1))}
+#proj.land .pt .tp{font-size:calc(19px * var(--ts,1))}
+#proj.land .pt .tc{font-size:calc(11px * var(--ts,1))}
+#proj.land .sq{inset:8px 12px}
 @keyframes pop{from{transform:scale(.8);opacity:.3}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes stamp{from{transform:rotate(-5deg) scale(2.2);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
@@ -824,6 +935,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612261803"></script>
+<script type="module" src="app.js?v=202612261933"></script>
 </body>
 </html>

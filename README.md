@@ -70,6 +70,8 @@ Resetting an auction first saves a copy of it under My auctions → Saved before
 
 ## Control panel tabs
 
+**Purse per team during the auction:** **Teams & rules → Teams → Purse per team → Change** sets a new purse for every team. Before it's applied, a confirmation lists each team's purse left before and after. It refuses an amount that would leave a team below what it has already spent, or unable to pay a bid it's leading. Spending and **Add to purse** changes still count on top; the change appears in **Purse changes** with **Undo**, and the projector, captains' pages and live sheet update straight away.
+
 During the auction the control panel has five tabs, grouped by what they affect: **Bidding** (player on the block, random pick and serial no., team bid buttons, SOLD / Unsold / Undo / Take off the block), **Teams & rules** (purses and top-ups, stop a team, squad rules, bid increments, wait before SOLD, bid cooldown, Start over), **Players** (players list, sold, unsold), **Projector** (what the projector window shows, last 10 bids, team-box text size, squads page timer, theme and logo, public projector links) and **Links** (captain bid links, auctioneer's phone, live sheet link). The tab bar stays at the top while scrolling, the last tab used is remembered on each device, starting the auction opens Bidding, and bringing a player up from the Players tab jumps to Bidding.
 
 ## Team logos
@@ -79,6 +81,8 @@ In setup, each team row has **+ Logo**. Logos are shrunk to at most 160px and ke
 ## Public projector links
 
 The **Public projector links** card (Projector tab) gives three view-only links that anyone can open on a TV, laptop or phone without signing in: **Auto** (squads board between players, bidding while a player is on the block), **Squads** (always the squads board, with no SOLD card) and **Bidding** (always the bidding view). Each link always shows its own view, whatever **Projector shows** is set to. All three read one copy, `live/<screenId>`, which holds only what the projector shows and is written by the control panel whenever that changes. **New links** replaces all three (the old ones say they aren't active); reset keeps them, and deleting the auction switches them off.
+
+**On a phone** the projector (public links and the signed-in projector view alike) changes layout. Held upright: a slim title bar, then the player, the current bid, the last 3 bids and the teams in two columns, one under the other (the page scrolls if it runs long), and the squads board is every team in one list to scroll instead of rotating pages. Held sideways: a slim title bar and everything sized to the short screen, with the team strip scrolling sideways when there are many teams. Turning the phone switches straight away. Laptops, TVs and projectors keep the full layout.
 
 ## Running an auction with a projector
 

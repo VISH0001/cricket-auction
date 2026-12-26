@@ -2,19 +2,19 @@
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, adminTakeBack, adminLeave, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612261803';
+} from './cloud-auth.js?v=202612261933';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612261803';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612261803';
-import { createAdminView } from './admin.js?v=202612261803';
-import { readPlayersFile } from './players.js?v=202612261803';
+} from './cloud-db.js?v=202612261933';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612261933';
+import { createAdminView } from './admin.js?v=202612261933';
+import { readPlayersFile } from './players.js?v=202612261933';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '26 Dec, 6:03 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '26 Dec, 7:33 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -1342,7 +1342,43 @@ function dropAuction(a) {
 
 /* ---------- adding to purses ---------- */
 let pfOpen = false;
+// Purse per team, changeable during the auction: every team's purse starts from it, so spending and the
+// Add to purse changes still count. Logged with the purse changes (amt 0, so nothing else adds it twice).
+let pbOpen = false, pbPending = null;
+function renderPurseBase() {
+  $('pbNow').textContent = money(S.purse);
+  show('pbEdit', !pbOpen && pbPending === null); show('pbForm', pbOpen && pbPending === null); show('pbConf', pbPending !== null);
+  if (pbPending === null) return setHTML($('pbConf'), '');
+  const v = pbPending, d = v - S.purse;
+  setHTML($('pbConf'), `<h3 id="pbConfH">Change every team’s purse from ${esc(money(S.purse))} to ${esc(money(v))}?</h3>
+    <p class="note" style="margin:0 0 6px">Purse left ${d > 0 ? 'goes up' : 'goes down'} by ${esc(money(Math.abs(d)))} for every team:</p>
+    <ul>${S.teams.map(t => `<li><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}: ${esc(money(left(t.id)))} → <b>${esc(money(left(t.id) + d))}</b></li>`).join('')}</ul>
+    <p class="note" style="margin:0 0 10px">The projector, captains’ pages and the live sheet show it straight away.</p>
+    <div class="dec"><button type="button" class="go" data-pb="yes">Yes, change it</button><button type="button" data-pb="no">Cancel</button></div>`);
+}
+function pbError(text) { $('pbErr').textContent = text; show('pbErr', !!text); }
+// Who couldn't pay if every purse started from v: a purse left below 0, or below the bid they're leading now.
+function purseShort(v, adds = S.purseAdds) {
+  const c = S.current;
+  return S.teams.filter(t => {
+    const l = v + added(t.id, adds) - spent(t.id);
+    return l < 0 || (c && c.lead === t.id && l < c.bid);
+  });
+}
+function askPurseBase(e) {
+  e.preventDefault();
+  const v = Math.round(Number($('pbAmt').value));
+  if (!Number.isFinite(v) || v < 1) return pbError('Type the new purse per team, like 12000.');
+  if (v === S.purse) return pbError(`It’s already ${money(v)}.`);
+  const short = purseShort(v);
+  const why = t => { const sp = spent(t.id), lead = S.current && S.current.lead === t.id;
+    return `${t.name} ${sp ? `has already spent ${money(sp)}` : ''}${sp && lead ? ' and ' : ''}${lead ? `is leading the bidding at ${money(S.current.bid)}` : ''}`; };
+  if (short.length) return pbError(`Too low: ${short.map(why).join('; ')}.`);
+  pbError(''); pbPending = v; render();
+  const y = $('pbConf').querySelector('[data-pb=yes]'); if (y) y.focus();
+}
 function renderPurseAdds() {
+  renderPurseBase();
   show('purseForm', pfOpen); show('addPurseBtn', !pfOpen);
   if (pfOpen) {
     const box = $('pfTeams'), h = S.teams.map(t => `<label class="opt"><input type="checkbox" value="${esc(t.id)}"><span class="dot" style="--c:${esc(t.color)}"></span>${esc(t.name)}</label>`).join('');
@@ -1351,6 +1387,7 @@ function renderPurseAdds() {
   }
   const adds = (S.purseAdds || []).slice().reverse();
   setHTML($('purseLog'), adds.length ? '<b>Purse changes</b>' + adds.map((x, i) => {
+    if (x.kind === 'base') return `<div class="pl"><span>Purse per team ${esc(money(x.from))} → ${esc(money(x.to))} <small>${new Date(x.t).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'})}</small></span><button type="button" data-undo="${esc(x.id)}">Undo</button></div>`;
     const who = x.all ? 'all teams' : x.teams.map(id => team(id)?.name || '?').join(', ');
     return `<div class="pl"><span>${x.amt > 0 ? '+' : '−'}${esc(money(Math.abs(x.amt)))} to ${esc(who)} <small>${new Date(x.t).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit'})}</small></span><button type="button" data-undo="${esc(x.id)}">Undo</button></div>`;
   }).join('') : '');
@@ -1508,11 +1545,13 @@ function renderRecent(list) {
 // The player's name on the projector: as big as fits its column, breaking only between words.
 function fitName() {
   const nm = $('stage').querySelector('.nm'); if (!nm) return;
-  const key = nm.textContent + '|' + nm.clientWidth;
+  const pm = phoneMode(), key = nm.textContent + '|' + nm.clientWidth + '|' + innerHeight + '|' + pm;
   if (nm._fit === key) return;
   nm._fit = key;
   const widest = Math.max(1, ...nm.textContent.split(/\s+/).map(w => textEm(w, 800)));
-  const fs = Math.max(28, Math.min(160, innerWidth * (nm.closest('.withph') ? 0.066 : 0.076), (nm.clientWidth - 4) / (widest * 1.03)));
+  // phones: upright, up to 46px; sideways, kept short enough that the card fits the low screen
+  const cap = pm === 'port' ? Math.min(46, innerWidth * 0.11) : pm === 'land' ? Math.min(innerWidth * 0.066, innerHeight * 0.12) : innerWidth * (nm.closest('.withph') ? 0.066 : 0.076);
+  const fs = Math.max(pm ? 24 : 28, Math.min(160, cap, (nm.clientWidth - 4) / (widest * 1.03)));
   nm.style.fontSize = fs.toFixed(1) + 'px';
 }
 
@@ -1570,7 +1609,11 @@ function fitSquads(plan) {
   sq.style.setProperty('--fs', lo.toFixed(1) + 'px');
 }
 
+// A phone held upright ('port') or sideways ('land') gets its own layout; a laptop or projector gets ''.
+const phoneMode = () => innerWidth <= 820 && innerHeight > innerWidth ? 'port' : innerHeight <= 520 && innerWidth > innerHeight ? 'land' : '';
 function renderProj() {
+  const pm = phoneMode();
+  $('proj').classList.toggle('port', pm === 'port'); $('proj').classList.toggle('land', pm === 'land');
   // the public Squads link shows only the squads board: no SOLD card or stamp (it still jumps to the buying team)
   const sqOnly = !!PUB && PUB.view === 'squads';
   const n = S.teams.length, flashing = flashOn(S.flash) && !sqOnly, c = S.current, f = S.flash;
@@ -1582,7 +1625,11 @@ function renderProj() {
   $('pTitle').textContent = S.name || 'BidStumps';
 
   let h, plan = null, pageNote = '', pages = 1, bidHTML = '';
-  if (!live) {
+  if (!live && pm === 'port') {
+    // phone upright: every team in one list to scroll, no pages
+    turning = false; shownPage = 0;
+    h = squadsHTML(S.teams, true).replace('class="sq', 'class="sq flow');
+  } else if (!live) {
     plan = squadPlan();
     const g = plan.groups; pages = g.length;
     if (shownPage >= pages) shownPage = 0;
@@ -2116,10 +2163,31 @@ $('purseForm').addEventListener('submit', addToPurse);
 $('purseForm').addEventListener('change', e => { if (e.target.name === 'pfWho') render(); });
 $('purseLog').addEventListener('click', e => {
   const b = e.target.closest('button[data-undo]'); if (!b) return;
-  const adds = (S.purseAdds || []).filter(x => x.id !== b.dataset.undo);
+  const x = (S.purseAdds || []).find(y => y.id === b.dataset.undo); if (!x) return;
+  const adds = (S.purseAdds || []).filter(y => y !== x);
+  if (x.kind === 'base') { // put the purse per team back to what it was
+    const short = purseShort(x.from, adds);
+    if (short.length) { tip(`Can’t undo: ${short.map(t => t.name).join(', ')} couldn’t pay for what they’ve bought or bid.`); return; }
+    S.purse = x.from; S.purseAdds = adds; commit();
+    return tip(`Purse per team is back to ${money(x.from)}.`);
+  }
   const short = S.teams.filter(t => S.purse + added(t.id, adds) - spent(t.id) < 0);
   if (short.length) { tip(`Can’t undo: ${short.map(t => t.name).join(', ')} has already spent that money.`); return; }
   S.purseAdds = adds; commit();
+});
+$('pbEdit').addEventListener('click', () => { pbOpen = true; pbError(''); $('pbAmt').value = S.purse; render(); $('pbAmt').focus(); $('pbAmt').select(); });
+$('pbCancel').addEventListener('click', () => { pbOpen = false; pbError(''); render(); });
+$('pbForm').addEventListener('submit', askPurseBase);
+$('pbConf').addEventListener('click', e => {
+  const b = e.target.closest('button[data-pb]'); if (!b || pbPending === null) return;
+  if (b.dataset.pb === 'no') { pbPending = null; render(); $('pbAmt').focus(); return; }
+  const v = pbPending, from = S.purse;
+  pbPending = null; pbOpen = false;
+  if (purseShort(v).length) { pbOpen = true; render(); return pbError('Something changed meanwhile: that purse is now too low. Check the amount and try again.'); }
+  S.purseAdds = (S.purseAdds || []).concat([{id:randToken().slice(0, 8), kind:'base', from, to:v, all:true, teams:[], amt:0, t:Date.now()}]);
+  S.purse = v;
+  commit();
+  tip(`Purse per team is now ${money(v)}. Every team’s purse left changed by ${money(Math.abs(v - from))}.`);
 });
 $('pickRow').addEventListener('click', e => { const b = e.target.closest('button[data-pick]'); if (b && !b.disabled) pickRandom(b.dataset.pick); });
 $('poolList').addEventListener('click', e => {
