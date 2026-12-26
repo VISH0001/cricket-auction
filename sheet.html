@@ -92,16 +92,34 @@ main{max-width:1240px;margin:auto;padding:14px clamp(10px,3vw,32px) 40px;display
 .lot-bid .wait{display:block;margin-top:4px;color:var(--mute);font-size:14px}
 .lot-bid b.bump{animation:bump .6s ease-out}
 @keyframes bump{0%{color:var(--accent);transform:scale(1.08)}100%{color:inherit;transform:none}}
-.trail{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px;border-top:1px dashed var(--line);padding-top:9px}
-.trail .lab{flex:none;font-size:13px;font-weight:700;color:var(--mute);margin-right:2px}
-.tl{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;font-size:14px;font-weight:600;background:#fff;white-space:nowrap}
-.tl i{width:18px;height:18px;border-radius:50%;background:var(--tc);flex:none}
-.tl img{width:20px;height:20px;object-fit:contain;flex:none}
-.tl b{font-family:var(--cond);font-size:17px}
-.tl.base{padding-left:10px;color:var(--mute);font-weight:600}
-.tl.now{border-color:var(--tc);box-shadow:inset 0 0 0 1px var(--tc);background:color-mix(in srgb,var(--tc) 10%,#fff)}
-.trail .ar{flex:none;color:#a3a9b5;font-size:14px}
-@media(max-width:760px){.lot{padding:10px 12px 8px}.lot-main{flex-wrap:wrap;gap:10px 12px}.lot .av{width:52px;height:52px}.lot-who{flex:1 1 calc(100% - 64px)}
+/* bids: plates in each team's colour, newest first; beside the player on a computer, under them on a phone */
+.lot.hasbids{grid-template-columns:minmax(0,1fr) minmax(250px,330px);align-items:start;column-gap:18px}
+.bids{display:grid;gap:6px;align-content:start}
+.bids .bh{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--mute)}
+.bids ol{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.bp{display:flex;align-items:center;gap:8px;min-height:38px;padding:5px 12px 5px 8px;border-radius:10px;background:var(--pb);color:var(--pi);border:1px solid color-mix(in srgb,var(--tc) 45%,transparent);font-size:15px;font-weight:600}
+.bp i{width:18px;height:18px;border-radius:50%;background:var(--tc);flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.bp img{width:24px;height:24px;object-fit:contain;flex:none;background:#fff;border-radius:50%;padding:2px}
+.bp .tn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bp b{flex:none;font:800 19px/1 var(--cond);font-variant-numeric:tabular-nums}
+.bp em{flex:none;font-style:normal;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--pi);color:var(--pb)}
+.bp.top{min-height:46px;font-size:16px;box-shadow:0 0 0 2px var(--tc)}
+.bp.top b{font-size:23px}
+.bids .base{margin:2px 0 0;padding:0 8px;font-size:13px;color:var(--mute)}
+.bids .more{justify-self:start;min-height:36px;border:0;background:none;padding:0 8px;color:var(--accent);font:700 14px Barlow,system-ui,sans-serif;cursor:pointer}
+/* a player's bids, when tapped */
+[data-h]{cursor:pointer}
+tr[data-h]:hover td{background:color-mix(in srgb,var(--field) 5%,transparent)}
+[data-h]:focus-visible{outline:3px solid #1f5fd1;outline-offset:-3px}
+#hist{width:min(460px,calc(100% - 24px));max-height:calc(100dvh - 40px);overflow:auto;border:0;border-radius:16px;padding:18px 18px 16px;box-shadow:0 30px 80px rgba(0,0,0,.4);color:var(--ink)}
+#hist::backdrop{background:rgba(8,12,24,.55)}
+#hist .hd{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px}
+#hist .hd>div{flex:1;min-width:0}
+#hist small{display:block;font-size:14px;font-weight:700;color:var(--mute)}
+#hist h2{font-size:26px;font-weight:800;line-height:1.1}
+#hist .hx{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px;cursor:pointer}
+#hist .hnote{margin:0;color:var(--mute)}
+@media(max-width:760px){.lot.hasbids{grid-template-columns:minmax(0,1fr)}.lot .bids{border-top:1px dashed var(--line);padding-top:9px}.lot{padding:10px 12px 8px}.lot-main{flex-wrap:wrap;gap:10px 12px}.lot .av{width:52px;height:52px}.lot-who{flex:1 1 calc(100% - 64px)}
   .lot-bid{flex:1 1 100%;text-align:left;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}.lot-bid small{display:inline}.lot-bid .tm,.lot-bid .wait{margin-top:0}}
 /* Players | Squads switch */
 .views{display:inline-flex;background:#e7e9ee;border-radius:12px;padding:4px;gap:4px;justify-self:start}
@@ -206,10 +224,14 @@ td.pr{font-family:var(--cond);font-size:18px;font-weight:700;text-align:right;wh
 </main>
 </div>
 
+<dialog id="hist" aria-labelledby="histH">
+  <div class="hd"><div><small id="histSub"></small><h2 id="histH"></h2></div><button type="button" class="hx" id="histX" aria-label="Close">✕</button></div>
+  <div id="histBody"></div>
+</dialog>
 <div class="pv hide" id="pv" role="dialog" aria-modal="true" aria-label="Player photo">
   <img id="pvImg" alt="" referrerpolicy="no-referrer">
   <button type="button" class="pvx" id="pvX" aria-label="Close the photo">✕</button>
 </div>
-<script type="module" src="sheet.js?v=202612262320"></script>
+<script type="module" src="sheet.js?v=202612262342"></script>
 </body>
 </html>

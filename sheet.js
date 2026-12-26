@@ -1,6 +1,6 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
-import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612262320';
-import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, photoUrls, watchPhotos, initials, teamLogoUrls, squadSort} from './shared.js?v=202612262320';
+import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612262342';
+import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, photoUrls, watchPhotos, initials, teamLogoUrls, squadSort, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612262342';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -45,9 +45,10 @@ function rows() {
     return Object.assign({st, team:s ? s.team : null, price:s ? s.price : null}, p);
   }).sort((a, b) => a.sn - b.sn);
   // players typed in by hand (not on the uploaded list)
-  for (const x of sold) if (!x.pid) out.push({sn:null, name:x.name, role:x.role, st:'sold', team:x.team, price:x.price});
-  for (const x of uns) if (!x.pid) out.push({sn:null, name:x.name, role:x.role, st:'uns'});
-  if (c && !c.pid) out.push({sn:null, name:c.name, role:c.role, details:c.details, photo:c.photo || '', st:'block'});
+  for (const x of sold) if (!x.pid) out.push({sn:null, name:x.name, role:x.role, st:'sold', team:x.team, price:x.price, hk:'s:' + (x.t || 0)});
+  for (const x of uns) if (!x.pid) out.push({sn:null, name:x.name, role:x.role, st:'uns', hk:'u:' + (x.t || 0)});
+  if (c && !c.pid) out.push({sn:null, name:c.name, role:c.role, details:c.details, photo:c.photo || '', st:'block', hk:'c:'});
+  for (const r of out) if (!r.hk) r.hk = 'p:' + r.id;
   return out;
 }
 
@@ -69,11 +70,7 @@ function render() {
   // on the block now (or, between players, the last result), with the trail of bids
   const pick = pid => (pid && (P || []).find(p => p.id === pid)) || null;
   const bigFace = (name, photo) => `<span class="av" data-i="${esc(initials(name))}"${zoomable(name, photo)}>${photo ? photoTag(photo, 'ph', '', 200).replace('<img ', '<img decoding="async" ') : ''}</span>`;
-  const chip = (tid, amt, now) => {
-    const t = team(tid) || {name:'?', color:'#888'};
-    return `<span class="tl${now ? ' now' : ''}" style="--tc:${esc(t.color)}">${tlUrls[tid] ? `<img src="${tlUrls[tid]}" alt="">` : '<i></i>'}${esc(t.name)} <b>${esc(money(amt))}</b></span>`;
-  };
-  const trailHTML = (base, trail) => trail && trail.length ? `<div class="trail" id="sTrail" aria-label="Bids so far"><span class="lab">Bids</span><span class="tl base">Base ${esc(money(base))}</span>${trail.map(([tid, amt], i) => `<span class="ar" aria-hidden="true">›</span>${chip(tid, amt, i === trail.length - 1)}`).join('')}</div>` : '';
+  const trailHTML = (base, trail, label, key) => trail && trail.length ? bidsHTML(base, trail, label, key) : '';
   const c = L.current, last = !c && L.phase === 'auction' ? L.last : null;
   let lotCls = '', lot = '';
   if (c) {
@@ -81,20 +78,19 @@ function render() {
     lot = `<div class="lot-main">${bigFace(c.name, c.photo || (pp && pp.photo) || '')}
       <div class="lot-who"><small>On the block${c.sn ? ` · No. ${esc(c.sn)}` : ''}</small><h2>${esc(c.name)}</h2><p>${[c.role, c.details || (pp && pp.details)].filter(Boolean).map(esc).join(' · ')}</p></div>
       <div class="lot-bid">${lt ? `<small>Current bid</small><b id="sBid">${esc(money(c.bid))}</b><span class="tm" style="--tc:${esc(lt.color)}">${tdot(lt)}${esc(lt.name)}</span>`
-        : `<small>Base price</small><b>${esc(money(c.base))}</b><span class="wait">Waiting for the first bid</span>`}</div></div>${trailHTML(c.base, c.trail)}`;
+        : `<small>Base price</small><b>${esc(money(c.base))}</b><span class="wait">Waiting for the first bid</span>`}</div></div>${trailHTML(c.base, c.trail, 'Leading', 'c|' + c.name)}`;
   } else if (last) {
     const pp = pick(last.pid), lt = last.team && team(last.team), sold = last.kind === 'sold';
     lotCls = sold ? ' sold' : ' uns';
     lot = `<div class="lot-main">${bigFace(last.name, pp && pp.photo || '')}
       <div class="lot-who"><small>${sold ? 'Sold' : 'Unsold'}${pp && pp.sn ? ` · No. ${esc(pp.sn)}` : ''}</small><h2>${esc(last.name)}</h2><p>${[last.role, pp && pp.details].filter(Boolean).map(esc).join(' · ')}</p></div>
       <div class="lot-bid">${sold ? `<small>Sold for</small><b>${esc(money(last.price))}</b>${lt ? `<span class="tm" style="--tc:${esc(lt.color)}">${tdot(lt)}${esc(lt.name)}</span>` : ''}`
-        : `<small>Base price</small><b>${esc(money(last.base || 0))}</b><span class="wait">No bids</span>`}</div></div>${sold ? trailHTML(last.base || 0, last.trail) : ''}`;
+        : `<small>Base price</small><b>${esc(money(last.base || 0))}</b><span class="wait">No bids</span>`}</div></div>${sold ? trailHTML(last.base || 0, last.trail, 'Sold', 'l|' + last.name + '|' + (last.t || 0)) : ''}`;
   }
   const blk = $('sBlock'), before = blk._h;
-  blk.className = 'lot' + lotCls + (lot ? '' : ' hide');
+  blk.className = 'lot' + lotCls + (lot ? '' : ' hide') + (lot.includes('class="bids') ? ' hasbids' : '');
   setHTML(blk, lot);
   if (blk._h !== before) {
-    const tr = $('sTrail'); if (tr) tr.scrollLeft = tr.scrollWidth; // newest bid in view
     const key = c && c.lead ? `${c.name}|${c.bid}` : '';
     if (key && key !== lastBidKey && $('sBid')) { const b = $('sBid'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
     lastBidKey = key;
@@ -106,7 +102,7 @@ function render() {
   $('playersView').classList.toggle('hide', view !== 'players');
   $('teamsSec').classList.toggle('hide', view !== 'players');
   $('squadsView').classList.toggle('hide', view !== 'squads');
-  $('sNote').textContent = view === 'squads' ? 'This page updates by itself as players are sold. Squads list each team’s players, most expensive first.' : 'This page updates by itself as players are sold. Green rows are sold, red rows are unsold, yellow is on the block now.';
+  $('sNote').textContent = view === 'squads' ? `This page updates by itself as players are sold. Squads list each team’s players ${L.squadOrder === 'bought' ? 'in the order they were bought' : 'most expensive first'}. Tap a player to see their bids.` : 'This page updates by itself as players are sold. Green rows are sold, red rows are unsold, yellow is on the block now. Tap a player to see their bids.';
 
   const all = rows();
   const count = k => all.filter(r => r.st === k).length;
@@ -128,7 +124,7 @@ function render() {
     const t = r.team && team(r.team);
     const status = {sold:'Sold', uns:'Unsold', block:'On the block', left:'Yet to come'}[r.st];
     const tm = t ? `<span class="tm" style="--tc:${esc(t.color)}">${tdot(t)}${esc(t.name)}</span>` : '';
-    return `<tr class="${r.st}"${t ? ` style="--tc:${esc(t.color)}"` : ''}>
+    return `<tr class="${r.st}" data-h="${esc(r.hk)}" tabindex="0"${t ? ` style="--tc:${esc(t.color)}"` : ''}>
       <td class="no">${r.sn ?? '–'}</td>
       <td class="nm"><div class="pw">${face(r)}<div><b>${esc(r.name)}</b><span class="m">${r.role ? `<span class="rl" style="margin:0">${esc(r.role)}</span>` : ''}</span>
         ${r.details ? `<span class="sub m">${esc(r.details)}</span>` : ''}${r.unavail ? `<span class="sub un m">${esc(unText(r.unavail))}</span>` : ''}</div></div></td>
@@ -150,6 +146,7 @@ function render() {
     return `<tr><td><span class="tm" style="--tc:${esc(t.color)}">${tdot(t)}${esc(t.name)}</span>${note}</td><td class="r">${mine.length}</td><td class="r">${esc(money(spent))}</td><td class="r"><b>${esc(money((L.purse || 0) + (t.extra || 0) - spent))}</b></td>${ruled ? `<td class="r">${esc(money(Math.max(0, lim.maxBid)))}</td>` : ''}</tr>`;
   }).join(''));
   if (view === 'squads') renderSquads(team, tdot, money, pick);
+  renderHist(); // a player's bids, if open, stay up to date
   $('sUpd').textContent = `Live · updated ${new Date(lastAt).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', second:'2-digit'})}`;
 }
 
@@ -169,11 +166,96 @@ function renderSquads(team, tdot, money, pick) {
       <div class="sq-n"><div><span>Purse left</span><b>${esc(money(left))}</b></div><div><span>Spent</span><b>${esc(money(spent))}</b></div><div><span>Players</span><b>${mine.length}${maxP ? `<small style="font-size:15px;color:var(--mute)">/${maxP}</small>` : ''}</b></div></div>
       ${mine.length ? `<ol>${mine.map(x => {
         const pp = pick(x.pid), photo = pp && pp.photo;
-        return `<li><span class="av" data-i="${esc(initials(x.name))}"${zoomable(x.name, photo)}>${photo ? photoTag(photo, 'ph', '', 120).replace('<img ', '<img loading="lazy" decoding="async" ') : ''}</span><span class="nm">${esc(x.name)}${x.role || (pp && pp.role) ? `<small>${esc(x.role || pp.role)}</small>` : ''}</span><span class="pr">${esc(money(x.price))}</span></li>`;
+        return `<li data-h="${esc(x.pid ? 'p:' + x.pid : 's:' + (x.t || 0))}" tabindex="0"><span class="av" data-i="${esc(initials(x.name))}"${zoomable(x.name, photo)}>${photo ? photoTag(photo, 'ph', '', 120).replace('<img ', '<img loading="lazy" decoding="async" ') : ''}</span><span class="nm">${esc(x.name)}${x.role || (pp && pp.role) ? `<small>${esc(x.role || pp.role)}</small>` : ''}</span><span class="pr">${esc(money(x.price))}</span></li>`;
       }).join('')}</ol>` : '<p class="none">No players bought yet.</p>'}
     </article>`;
   }).join('') || '<p class="empty">No teams yet.</p>');
 }
+// ---------- bids, as plates in each team's colour ----------
+// Newest first. The first plate is labelled (Leading / Sold); the base price closes the list. A long bidding war
+// shows its latest BIDS_SHOWN bids and a button for the rest (open until the next player, per card).
+const BIDS_SHOWN = 5;
+const bidsOpen = new Set();
+function plate(tid, amt, label, top) {
+  const t = ((L && L.teams) || []).find(x => x.id === tid) || {name:'?', color:'#888888'};
+  const {bg, ink} = tintOn('#ffffff', t.color, cleanTint(L.bidTint ?? DEFAULT_TINT));
+  const logo = tlUrls[tid] ? `<img src="${tlUrls[tid]}" alt="">` : '<i></i>';
+  return `<li class="bp${top ? ' top' : ''}" style="--tc:${esc(t.color)};--pb:${bg};--pi:${ink}">${logo}<span class="tn">${esc(t.name)}</span>${label ? `<em>${esc(label)}</em>` : ''}<b>${esc(withUnit(amt, L.unit))}</b></li>`;
+}
+function bidsHTML(base, trail, label, key, all) {
+  const list = trail.slice().reverse(), open = all || bidsOpen.has(key), shown = open ? list : list.slice(0, BIDS_SHOWN);
+  return `<div class="bids"><div class="bh"><span>Bids</span><span>${list.length} bid${list.length === 1 ? '' : 's'}</span></div>
+    <ol>${shown.map(([tid, amt], i) => plate(tid, amt, i === 0 ? label : '', i === 0)).join('')}</ol>
+    ${list.length > BIDS_SHOWN && !all ? `<button type="button" class="more" data-bids="${esc(key)}">${open ? 'Show fewer' : `Show all ${list.length} bids`}</button>` : ''}
+    <p class="base">Base price ${esc(withUnit(base || 0, L.unit))}</p></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button[data-bids]'); if (!b) return;
+  const k = b.dataset.bids; bidsOpen.has(k) ? bidsOpen.delete(k) : bidsOpen.add(k); render();
+});
+
+// ---------- a player's bids, on tap ----------
+// Tap a player (anywhere but their photo) in the list or a squad: their bidding war, winning bid at the top.
+let histKey = null, histPushed = false, histFrom = null;
+function histHTML(key) {
+  const all = rows(), r = all.find(x => x.hk === key); if (!r) return null;
+  const sold = Array.isArray(L.sold) ? L.sold : [], uns = Array.isArray(L.unsold) ? L.unsold : [], c = L.current;
+  const t = r.team && (L.teams || []).find(x => x.id === r.team), money = n => withUnit(n, L.unit);
+  let sub = '', body = '';
+  if (r.st === 'sold') {
+    const x = key.startsWith('p:') ? sold.find(y => y.pid === r.id) : sold.find(y => !y.pid && 's:' + (y.t || 0) === key);
+    sub = `Sold to ${t ? t.name : '?'} for ${money(r.price)}`;
+    body = x && x.trail && x.trail.length ? bidsHTML(x.base, x.trail, 'Sold', key, true)
+      : `<div class="bids"><ol>${plate(r.team, r.price, 'Sold', true)}</ol><p class="base">The earlier bids for this player weren’t recorded.</p></div>`;
+  } else if (r.st === 'block') {
+    sub = 'On the block now';
+    body = c && c.trail && c.trail.length ? bidsHTML(c.base, c.trail, 'Leading', key, true) : `<p class="hnote">Waiting for the first bid. Base price ${esc(money(c ? c.base : 0))}.</p>`;
+  } else if (r.st === 'uns') {
+    const x = key.startsWith('p:') ? uns.find(y => y.pid === r.id) : uns.find(y => !y.pid && 'u:' + (y.t || 0) === key);
+    sub = 'Unsold';
+    body = `<p class="hnote">Nobody bid${x && x.base != null ? ` at the base price of ${esc(money(x.base))}` : ''}.${x ? ' They may come up again later.' : ''}</p>`;
+  } else {
+    sub = 'Yet to come';
+    body = '<p class="hnote">Not up for auction yet. Their bids will show here once they are.</p>';
+  }
+  return {title:(r.sn ? `No. ${r.sn} · ` : '') + r.name, sub, body};
+}
+function renderHist() {
+  if (!histKey) return;
+  const h = histHTML(histKey);
+  if (!h) return closeHist();
+  $('histH').textContent = h.title; $('histSub').textContent = h.sub;
+  setHTML($('histBody'), h.body);
+}
+function openHist(key, from) {
+  histKey = key; histFrom = from || null;
+  renderHist();
+  if (!histKey) return;
+  if (!$('hist').open) $('hist').showModal();
+  if (!histPushed) { try { history.pushState({hist:1}, ''); histPushed = true; } catch (e) {} }
+}
+function closeHist(fromBack) {
+  if (!histKey && !$('hist').open) return;
+  histKey = null;
+  if ($('hist').open) $('hist').close();
+  if (histPushed) { histPushed = false; if (!fromBack) history.back(); }
+  if (histFrom && histFrom.isConnected) histFrom.focus({preventScroll:true});
+  histFrom = null;
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest) return;
+  if (e.target.closest('.av[data-photo]')) return; // the photo opens the photo
+  const row = e.target.closest('[data-h]'); if (!row || !L) return;
+  openHist(row.dataset.h, row);
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-h]')) { e.preventDefault(); openHist(e.target.dataset.h, e.target); }
+});
+$('histX').addEventListener('click', () => closeHist());
+$('hist').addEventListener('click', e => { if (e.target === $('hist')) closeHist(); }); // a tap outside the box
+$('hist').addEventListener('cancel', e => { e.preventDefault(); closeHist(); }); // Esc
+addEventListener('popstate', () => { if (histKey) closeHist(true); });
+
 // ---------- a photo, large ----------
 // Tap (or Enter on) a player's photo: it opens full screen with nothing else. The small photo shows straight
 // away, then a sharp copy sized for this screen replaces it. Close with ✕, a tap outside it, Esc or Back.

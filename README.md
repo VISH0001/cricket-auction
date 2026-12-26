@@ -38,6 +38,14 @@ Players tab → **Download Excel** / **Download PDF** (`export.js`, loaded on fi
 
 **Squad order** (Projector tab → Order of players in each squad): most expensive first (default) or order bought, used by the projector squads board, the live sheet's Squads view, captains' pages and the exports (`squadSort` in `shared.js`).
 
+## Team colours, bids on the live sheet, cooldown
+
+**Team colours** (Projector tab): two sliders, 0–100% (default 30%). *Squads board on the projector* tints each team's card with its colour (`S.sqTint`); *Bids on the live players sheet* fills each bid plate (`S.bidTint`). The text on a tinted card or plate is dark or white, whichever contrasts more (`tintOn` in `shared.js`). The live sheet's Squads view isn't tinted.
+
+**Bids on the live sheet**: the on-the-block card lists bids top to bottom, newest first (5, then **Show all N bids**), beside the player on a computer and under them on a phone. **Tap a player** (a row or a squad entry, anywhere but the photo) for a box with their bids, winning bid at the top and the base price at the bottom (live for the player on the block). The sheet's copy of the auction carries each sale's bids (`trail`) and base price for this.
+
+**Bid cooldown** is for everyone: after any accepted bid, no captain's bid is accepted until it has passed (checked on the control panel against the last bid's time), and every captain's button waits with "New bid just in". The control panel's own team buttons aren't held back.
+
 ## Live players sheet
 
 In the **Players list** card, **Create live sheet link** gives a view-only page (`sheet.html#<liveId>`) laid out like a spreadsheet: every player from the uploaded sheet, green when sold (with team and price), red when unsold, yellow while on the block. It has counts and filters (yet to come, sold, unsold, by team), search, and each team's spend and purse, and it updates as the auction goes. Captains' bid pages link to it too.

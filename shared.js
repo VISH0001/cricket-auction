@@ -22,7 +22,7 @@ export const THEMES = [
   {id:'paper',    name:'Paper (light)', field:'#7c2d12', field2:'#431407', glow:'#ffffff', accent:'#c2410c', light:true}
 ];
 const HEX = /^#[0-9a-f]{6}$/i;
-function mix(hex, to, t) {
+export function mix(hex, to, t) {
   const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
   return '#' + [16, 8, 0].map(s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t).toString(16).padStart(2, '0')).join('');
 }
@@ -42,6 +42,18 @@ export function inkOn(hex) {
   const L = .2126 * lin((n >> 16) & 255) + .7152 * lin((n >> 8) & 255) + .0722 * lin(n & 255);
   return L > .4 ? '#14171f' : '#fff';
 }
+
+// A team-coloured background: base mixed with the team's colour at pct (0–100), and the text colour that reads on it.
+export const DEFAULT_TINT = 30;
+export function tintOn(base, color, pct) {
+  const c = HEX.test(color || '') ? color : '#888888', b = HEX.test(base || '') ? base : '#ffffff';
+  const bg = mix(b, c, Math.max(0, Math.min(100, pct)) / 100);
+  // dark or white text, whichever contrasts more with the background
+  const n = parseInt(bg.slice(1), 16), lin = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
+  const L = .2126 * lin((n >> 16) & 255) + .7152 * lin((n >> 8) & 255) + .0722 * lin(n & 255);
+  return {bg, ink:1.05 / (L + .05) >= (L + .05) / .0586 ? '#fff' : '#14171f'};
+}
+export const cleanTint = v => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : DEFAULT_TINT; };
 
 export const ROLE_SHORT = {'Batter':'BAT', 'Bowler':'BOWL', 'All-rounder':'AR', 'Wicket-keeper':'WK'};
 // The order of players in a squad, chosen on the control panel (Projector tab): 'price' = most expensive first

@@ -7,7 +7,7 @@
 // (vendor/pdf-4.2.1.js), loaded only when a PDF is asked for, with a small copy of the Poppins font so names
 // with accents and the ₹ sign come out right.
 
-import { withUnit } from './shared.js?v=202612262320';
+import { withUnit } from './shared.js?v=202612262342';
 const when = d => d.toLocaleString('en-IN', {day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit'}).replace(/\b(am|pm)\b/gi, s => s.toLowerCase());
 const orderText = o => o === 'bought' ? 'in the order they were bought' : 'most expensive first';
 // a file name made of letters, digits, spaces, dots, dashes and underscores only

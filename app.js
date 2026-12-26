@@ -2,19 +2,19 @@
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, adminTakeBack, adminLeave, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612262320';
+} from './cloud-auth.js?v=202612262342';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612262320';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort} from './shared.js?v=202612262320';
-import { createAdminView } from './admin.js?v=202612262320';
-import { readPlayersFile } from './players.js?v=202612262320';
+} from './cloud-db.js?v=202612262342';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612262342';
+import { createAdminView } from './admin.js?v=202612262342';
+import { readPlayersFile } from './players.js?v=202612262342';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '26 Dec, 11:20 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '26 Dec, 11:42 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -333,7 +333,10 @@ const sheetIdOf = st => st.sheetId || st.liveId || null;
 function boardData(st) {
   const L = liveData(st), c = st.current;
   return {v:1, owner:L.owner, sheetHash:st.sheetHash || null, logoId:L.logoId, name:L.name, theme:L.theme, themeCustom:L.themeCustom, unit:L.unit, purse:L.purse, phase:L.phase,
-    rules:L.rules, teams:L.teams, sold:L.sold, unsold:L.unsold, squadOrder:L.squadOrder,
+    rules:L.rules, teams:L.teams, squadOrder:L.squadOrder, bidTint:cleanTint(st.bidTint ?? DEFAULT_TINT),
+    // the live sheet shows each player's bids when tapped, so it gets the bids and base price of every sale
+    sold:st.sold.map((x, i) => Object.assign({}, L.sold[i], {base:x.base ?? null, trail:x.trail || []})),
+    unsold:st.unsold.map((x, i) => Object.assign({}, L.unsold[i], {base:x.base ?? null})),
     current:c ? {pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', base:c.base} : null};
 }
 // What the Cloudflare room sends to the live sheet: the board plus the current bid (updates there are free).
@@ -474,7 +477,7 @@ function screenData(st) {
     v:1, kind:'screen', owner:ownerUid(), logoId:st.logoId || null, tlId:st.tlId || null, name:st.name || '', phase:st.phase, theme:st.theme || '', themeCustom:st.themeCustom || null,
     unit:st.unit || '', purse:st.purse, purseAdds:(st.purseAdds || []).map(x => ({all:!!x.all, teams:x.teams || [], amt:x.amt})),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color})), stopped:st.stopped || {}, rules:st.rules || null,
-    showBids:st.showBids !== false, pageSec:st.pageSec ?? null, teamScale:st.teamScale ?? null, squadOrder:st.squadOrder === 'bought' ? 'bought' : 'price',
+    showBids:st.showBids !== false, pageSec:st.pageSec ?? null, teamScale:st.teamScale ?? null, squadOrder:st.squadOrder === 'bought' ? 'bought' : 'price', sqTint:cleanTint(st.sqTint ?? DEFAULT_TINT),
     sold:st.sold.map(x => ({name:x.name, role:x.role || '', price:x.price, team:x.team, t:x.t || 0})),
     unsold:st.unsold.map(x => ({name:x.name})),
     current:c ? {k:c.k || '', sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', unavail:c.unavail || '', photo:c.photo || '', base:c.base,
@@ -540,7 +543,6 @@ async function closeRoom(sid, key) {
   try { await fetch(`${location.origin}/api/sheet/${encodeURIComponent(sid)}/push`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key, closed:true})}); } catch (e) {}
 }
 let bidUnsub = null, bidLive = null, bidSynced = false;
-const lastBidAt = {};
 let bidLog = []; // the last few bids from captains and what happened to them (shown on the links card)
 const tsMs = t => typeof t === 'number' ? t : t && t.toMillis ? t.toMillis() : Date.now();
 function syncBidListener() {
@@ -583,9 +585,10 @@ function handleBid(d) {
   if (c.lead === r.team) return reject('already the highest bidder');
   if (amt !== nextBid()) return reject('another team bid first');
   const why = bidBlock(r.team, amt); if (why) return reject(why.toLowerCase());
+  // cooldown for everyone: after any bid, no captain can bid until it has passed (this screen's own clock on both
+  // sides; a little slack for the time the bid took to arrive)
   const cd = cleanCooldown(S.cooldown ?? DEFAULT_COOLDOWN) * 1000;
-  if (lastBidAt[r.team] && at - lastBidAt[r.team] < cd - 150) return reject('too soon (cooldown)'); // both times are the server's clock
-  lastBidAt[r.team] = at;
+  if (c.lead && c.bidAt && Date.now() - c.bidAt < cd - 250) return reject('too soon after the last bid (cooldown)');
   c.hist = c.hist || [];
   c.hist.push({lead:c.lead, bid:c.bid, bidAt:c.bidAt ?? null});
   c.lead = r.team; c.bid = amt; c.bidAt = Date.now();
@@ -926,6 +929,11 @@ function renderAuction() {
   $('undoSaleBtn').title = ld ? `Puts ${ld.x.name} (${ld.k === 'sold' ? 'sold' : 'unsold'}) back on the block` : '';
   const pv = S.pview || 'auto';
   document.querySelectorAll('#pvSeg button').forEach(b => b.classList.toggle('on', b.dataset.pv === pv));
+  for (const [id, k] of [['sqTint', 'sqTint'], ['bidTint', 'bidTint']]) {
+    const v = cleanTint(S[k] ?? DEFAULT_TINT), el = $(id);
+    if (document.activeElement !== el) el.value = v;
+    $(id + 'Val').textContent = v ? v + '%' : 'Off';
+  }
   const so = S.squadOrder === 'bought' ? 'bought' : 'price';
   document.querySelectorAll('#soSeg button').forEach(b => { b.classList.toggle('on', b.dataset.so === so); b.setAttribute('aria-pressed', b.dataset.so === so); });
   $('soNote').textContent = (so === 'bought' ? 'Each team’s first buy at the top, then the next, whatever the price.' : 'Each team’s most expensive player at the top, then the next most expensive.') + ' Used on the projector’s squads board, the live sheet’s Squads view, captains’ pages and the Excel and PDF files.';
@@ -1334,7 +1342,7 @@ async function runExport(kind) {
   expBusy = true; $('expXlsx').disabled = $('expPdf').disabled = true;
   $('expMsg').textContent = kind === 'pdf' ? 'Making the PDF…' : 'Making the Excel file…';
   try {
-    const m = await import('./export.js?v=202612262320');
+    const m = await import('./export.js?v=202612262342');
     const model = exportModel();
     const blob = kind === 'pdf' ? await m.buildPdf(model) : m.buildXlsx(model);
     const name = m.fileName(model.title, kind === 'pdf' ? 'pdf' : 'xlsx');
@@ -1709,11 +1717,15 @@ const projLive = () => S.phase === 'auction' && (projView() === 'live' || (projV
 
 function squadsHTML(teams, roles) {
   const lastT = S.sold.length ? S.sold[S.sold.length - 1].t : null;
+  // each card tinted with its team's colour, as strongly as the Projector tab says (0 = plain cards)
+  const pct = cleanTint(S.sqTint ?? DEFAULT_TINT), th = themeFor(S.theme, S.themeCustom);
+  const base = th.light ? '#ffffff' : mix(th.field, '#ffffff', .07);
+  const tint = t => { if (!pct) return ''; const {bg, ink} = tintOn(base, t.color, pct); return `;--sqbg:${bg};--sqink:${ink};--sqline:${ink === '#fff' ? 'rgba(255,255,255,.22)' : 'rgba(20,23,31,.16)'}`; };
   return `<div class="sq${roles ? '' : ' norole'}" id="sq">${teams.map((t, i) => {
     const mine = squadSort(S.sold.filter(x => x.team === t.id), S.squadOrder);
     const rows = mine.length ? mine.map(x => `<li class="${x.t === lastT ? 'new' : ''}"><span>${esc(x.name)}${x.role ? `<em>${esc(ROLE_SHORT[x.role] || x.role)}</em>` : ''}</span><b>${esc(fmt(x.price))}</b></li>`).join('')
       : '<li class="sqe">No players yet</li>';
-    return `<div class="sqt" style="--c:${esc(t.color)};--i:${i}"><div class="sqn">${tlg(t.id)}${esc(t.name)}</div><div class="sqm">${mine.length} player${mine.length === 1 ? '' : 's'} · <b>${esc(money(left(t.id)))}</b> left</div><ol class="sql">${rows}</ol></div>`;
+    return `<div class="sqt${pct ? ' tint' : ''}" style="--c:${esc(t.color)};--i:${i}${tint(t)}"><div class="sqn">${tlg(t.id)}${esc(t.name)}</div><div class="sqm">${mine.length} player${mine.length === 1 ? '' : 's'} · <b>${esc(money(left(t.id)))}</b> left</div><ol class="sql">${rows}</ol></div>`;
   }).join('')}</div>`;
 }
 
@@ -2556,6 +2568,10 @@ const setTeamScale = v => { S.teamScale = Math.min(TS_MAX, Math.max(TS_MIN, Math
 $('tsDown').addEventListener('click', () => setTeamScale(teamScale() - .1));
 $('tsUp').addEventListener('click', () => setTeamScale(teamScale() + .1));
 $('tsReset').addEventListener('click', () => setTeamScale(1));
+for (const id of ['sqTint', 'bidTint']) {
+  $(id).addEventListener('input', e => { if (!S) return; S[id] = cleanTint(e.target.value); $(id + 'Val').textContent = S[id] ? S[id] + '%' : 'Off'; commit(true); });
+  $(id).addEventListener('change', () => { if (S) commit(); });
+}
 $('soSeg').addEventListener('click', e => {
   const b = e.target.closest('button[data-so]'); if (!b || !S) return;
   S.squadOrder = b.dataset.so; commit();

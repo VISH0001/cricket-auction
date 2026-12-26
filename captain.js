@@ -1,6 +1,6 @@
 // Captain's bid page: opened from a team's secret link (captain.html#<token>). No sign-in needed.
-import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612262320';
-import { themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible, teamLogoUrls, tlogo, squadSort} from './shared.js?v=202612262320';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612262342';
+import { themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible, teamLogoUrls, tlogo, squadSort} from './shared.js?v=202612262342';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -8,7 +8,7 @@ const token = decodeURIComponent(location.hash.slice(1)).trim();
 
 let L = null;            // the auction as the captains see it (live/<liveId>)
 let liveId = null, myTeam = null;
-let coolUntil = 0, coolTimer = null;
+let coolUntil = 0, coolTimer = null, seenBid = null; // seenBid: the last bid seen, so a new one starts the cooldown
 let pending = null;      // the bid we sent and are waiting to see accepted
 let flashKey = null, flashAt = 0, lastExtra = null;
 
@@ -75,6 +75,17 @@ function setPart(id, h) { const el = $(id); if (el._h !== h) { el.innerHTML = h;
 function setBlock(player, cur = '') { setPart('cPlayer', player); setPart('cCur', cur); }
 function render() {
   if (!L) return;
+  // the cooldown is for everyone: any new bid (this team's or another's) holds every captain's button for a moment
+  const cb = L.current, bk = cb && cb.lead ? `${cb.k}|${cb.bid}|${cb.lead}` : '';
+  if (bk !== seenBid) {
+    if (bk && seenBid !== null) {
+      const ms = coolMs(), mine = pending && cb.lead === myTeam && cb.bid === pending.amt;
+      coolUntil = Math.max(coolUntil, Date.now() + ms);
+      if (!mine) startRing(ms);
+      clearTimeout(coolTimer); coolTimer = setTimeout(render, Math.max(0, coolUntil - Date.now()) + 20);
+    }
+    seenBid = bk;
+  }
   const me = team(myTeam);
   if (!me) return showMsg('This team is no longer part of the auction. Ask the auctioneer for a new link.');
   $('msg').classList.add('hide'); $('bidScreen').classList.remove('hide'); $('squad').classList.remove('hide');
@@ -122,7 +133,7 @@ function render() {
   else if (myLimits().full) { status = `Your squad is full (${L.rules.maxPlayers} player${L.rules.maxPlayers === 1 ? '' : 's'})`; }
   else if (left(myTeam) < nb) { amt = money(nb); status = `Not enough purse to bid ${money(nb)}`; }
   else if (nb > myLimits().maxBid) { const m = myLimits(); amt = money(nb); status = `Your max bid is ${money(Math.max(0, m.maxBid))}: keep ${money(m.reserve)} for ${m.need} more player${m.need === 1 ? '' : 's'}`; }
-  else if (now < coolUntil) { cls = 'cool'; amt = money(nb); status = pending ? 'Bid sent…' : 'Wait a moment…'; }
+  else if (now < coolUntil) { cls = 'cool'; amt = money(nb); status = pending ? 'Bid sent…' : 'New bid just in: wait a moment…'; }
   else { cls = 'live'; amt = money(nb); status = `Tap to bid ${money(nb)}`; }
   btn.className = 'bid ' + cls;
   btn.setAttribute('aria-disabled', String(cls !== 'live'));

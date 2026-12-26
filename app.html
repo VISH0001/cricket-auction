@@ -276,6 +276,9 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 #pDlg h2{font-size:28px;font-weight:800;margin-bottom:4px}
 #pDlg .pfg{display:grid;gap:4px}
 #pDlg .pfg label,#pDlg .pfsale label{margin-top:8px}
+.tintrow{display:flex;align-items:center;gap:12px}
+.tintrow input{flex:1;accent-color:var(--accent)}
+.tintrow output{flex:none;min-width:44px;text-align:right;font-weight:700}
 #pDlg .pfmore{display:grid;gap:4px}
 #pDlg .pesn{display:grid;gap:4px}
 #pDlg #peSn{max-width:140px}
@@ -622,7 +625,7 @@ tr.stopped td{opacity:.75}
         <p class="note" id="incNote"></p>
       </div>
       <div class="incrow" style="margin-top:8px"><label for="swIn">Wait before SOLD</label><input id="swIn" type="number" min="0" max="60" step="0.1" inputmode="decimal"><span class="note" style="margin:0">seconds after the latest bid, so other teams can respond</span></div>
-      <div class="cdrow"><label for="cdIn">Bid cooldown</label><input id="cdIn" type="number" min="0" max="30" step="0.1" inputmode="decimal"><span>seconds before the same team can bid again from its captain’s link</span></div>
+      <div class="cdrow"><label for="cdIn">Bid cooldown</label><input id="cdIn" type="number" min="0" max="30" step="0.1" inputmode="decimal"><span>seconds after any bid before captains can bid again from their phones, so bids don’t pile up</span></div>
     </div>
     <div class="card">
       <h2>Start over</h2>
@@ -640,7 +643,7 @@ tr.stopped td{opacity:.75}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px" id="poolLead">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612262320" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612262342" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolMore" class="hide">Add players from a sheet</button>
     <button type="button" id="poolAdd">Add a player</button>
@@ -715,6 +718,14 @@ tr.stopped td{opacity:.75}
         <div class="seg" id="soSeg" role="group" aria-labelledby="soLab"><button type="button" data-so="price">Most expensive first</button><button type="button" data-so="bought">Order bought</button></div>
         <p class="note" id="soNote"></p>
       </div>
+    </div>
+    <div class="card" id="tintCard">
+      <h2>Team colours</h2>
+      <p class="note" style="margin:-4px 0 12px">How strongly each team’s colour fills its card or bid. Off keeps them plain; 100% is the team’s full colour. The text switches between dark and light so it stays readable.</p>
+      <label for="sqTint">Squads board on the projector</label>
+      <div class="tintrow"><input type="range" id="sqTint" min="0" max="100" step="5"><output id="sqTintVal" for="sqTint"></output></div>
+      <label for="bidTint" style="margin-top:12px">Bids on the live players sheet</label>
+      <div class="tintrow"><input type="range" id="bidTint" min="0" max="100" step="5"><output id="bidTintVal" for="bidTint"></output></div>
     </div>
     <div class="card">
       <h2>Theme and logo</h2>
@@ -868,6 +879,10 @@ tr.stopped td{opacity:.75}
 .sql b{font-family:var(--cond);font-weight:700;color:var(--pstrong);white-space:nowrap}
 .sql li.new{background:var(--ball);color:var(--ballInk,#fff);margin:0 -.35em;padding-inline:.35em;border-radius:.3em;border-color:transparent}
 .sql li.new b{color:var(--ballInk,#fff)}
+.sqt.tint{background:var(--sqbg);color:var(--sqink);border-color:var(--sqline)}
+.sqt.tint .sqm b,.sqt.tint .sql b{color:var(--sqink)}
+.sqt.tint .sql,.sqt.tint .sql li{border-color:var(--sqline)}
+.sqt.tint .sql li.new,.sqt.tint .sql li.new b{color:var(--ballInk,#fff)}
 .sqe{opacity:.6;font-style:italic;padding-top:.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* ---------- phones (the projector links people open on their own phone) ----------
    .port: a phone held upright. Slim title bar; the player, the bid, the last 3 bids and the teams stacked in one
@@ -977,7 +992,7 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612262320"></script>
+<script type="module" src="app.js?v=202612262342"></script>
 <dialog id="pDlg" aria-labelledby="pDlgH">
   <form id="pForm" novalidate>
     <h2 id="pDlgH">Edit player</h2>
