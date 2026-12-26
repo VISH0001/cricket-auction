@@ -173,6 +173,7 @@ footer a{color:inherit}
         <li><a href="#auctioneer">The auctioneer’s phone</a></li>
         <li><a href="#projector">Put it on the projector</a></li>
         <li><a href="#sheet">Share the live players sheet</a></li>
+        <li><a href="#export">Export the final squads</a></li>
         <li><a href="#purse">Purses and squad rules</a></li>
         <li><a href="#mistakes">Fix a mistake</a></li>
         <li><a href="#checklist">Auction-day checklist</a></li>
@@ -253,7 +254,15 @@ footer a{color:inherit}
     </ol>
     <figure class="shot mid"><a href="img/guide/drivehelp.webp"><img src="img/guide/drivehelp.webp" width="900" height="882" alt="The same photo sharing steps, shown in the app under the players list" loading="lazy"></a><figcaption>The same steps are in the app, under the upload button.</figcaption></figure>
     <p>Players without a photo, or whose photo can’t be opened, show their initials instead. If you fix the sharing later, the photos appear the next time a page loads; you don’t need to upload the sheet again.</p>
-    <p>Spotted a mistake in the list? Fix the sheet and upload it again. Players keep their sold or unsold status, matched by name.</p>
+    <h3>Change the list as you go</h3>
+    <ul>
+      <li><span class="ui">Add players from a sheet</span> adds another sheet’s players to the end of the list, as often as you like. With 200 players, 10 more become no. 201 to 210.</li>
+      <li><span class="ui">Add a player</span> adds one player by hand.</li>
+      <li><span class="ui">Edit</span> next to any player changes their name, details, role, unavailability, photo link or <b>player number</b>. Move no. 201 to 55 and the old no. 55 becomes 56, 56 becomes 57, and so on.</li>
+      <li><b>Remove from the auction</b> (in Edit) takes a player out of the auction, the live sheet and the exports. They’re listed under <b>Removed from the auction</b>, with <span class="ui">Put back</span>.</li>
+      <li><span class="ui">Replace with a new sheet</span> swaps the whole list. Players with the same name or number keep their sold or unsold status.</li>
+    </ul>
+    <p>Every change shows straight away on the projector, captains’ phones and the live sheet.</p>
   </section>
 
   <section id="panel">
@@ -262,7 +271,7 @@ footer a{color:inherit}
     <ul>
       <li><b>Bidding</b>: bring a player up, take bids, and SOLD, Unsold or Undo.</li>
       <li><b>Teams &amp; rules</b>: purses, stopping a team, team names and logos, squad rules, bid rules and Start over.</li>
-      <li><b>Players</b>: the players list, who’s sold and who’s unsold.</li>
+      <li><b>Players</b>: the players list (add, edit and remove players), who’s sold and who’s unsold, and the Excel and PDF exports.</li>
       <li><b>Projector</b>: what the projector shows, text size, theme, logo and the public projector links.</li>
       <li><b>Links</b>: captain bid links, the auctioneer’s phone and the live players sheet.</li>
     </ul>
@@ -353,6 +362,7 @@ footer a{color:inherit}
       <li><b>Show the last 10 bids</b> on the projector, or hide them.</li>
       <li><b>Text size in the team boxes</b> (A− / A+), for big rooms.</li>
       <li><b>Switch squads pages every</b> 5, 10 or 15 seconds, or your own time. Used when there are more than 5 teams.</li>
+      <li><b>Order of players in each squad</b>: most expensive first, or in the order they were bought. Used on the projector, the live sheet, captains’ phones and the exported files.</li>
       <li><b>Theme and logo</b>: nearly 20 colour themes, or your own colours. The theme changes the control panel, projector, captains’ phones and live sheet together.</li>
     </ul>
     <figure class="shot"><a href="img/guide/projtab.webp"><img src="img/guide/projtab.webp" width="1500" height="1008" alt="Projector tab with display options, themes and public projector links" loading="lazy"></a></figure>
@@ -372,6 +382,16 @@ footer a{color:inherit}
       <figure class="shot phone"><a href="img/guide/sheet-squads.webp"><img src="img/guide/sheet-squads.webp" width="600" height="1298" alt="Live sheet on a phone showing a team's card with purse left, spent, players and squad" loading="lazy"></a><figcaption>Squads on a phone.</figcaption></figure>
       <figure class="shot phone"><a href="img/guide/photo.webp"><img src="img/guide/photo.webp" width="600" height="1298" alt="A player's photo opened full screen on the live sheet" loading="lazy"></a><figcaption>Tap a photo to see it large.</figcaption></figure>
     </div>
+  </section>
+
+  <section id="export">
+    <h2>Export the final squads</h2>
+    <p>On the <span class="ui">Players</span> tab, <b>Export for captains</b> has two buttons: <span class="ui">Download Excel</span> and <span class="ui">Download PDF</span>. Both files have:</p>
+    <ul>
+      <li><b>The squads first</b>: each team’s players and what they went for, with every team’s players, spending and purse left.</li>
+      <li><b>Then every player</b>: number, name, role, details, unavailability, and whether they were sold (to which team, for how much), unsold or still to come.</li>
+    </ul>
+    <p>They use the details as they are now, including anything you changed during the auction, and leave out removed players. Share the file with the captains on WhatsApp, for example.</p>
   </section>
 
   <section id="purse">
@@ -398,10 +418,11 @@ footer a{color:inherit}
     <h2>Fix a mistake</h2>
     <ul>
       <li><b>Wrong bid?</b> <span class="ui">Undo last bid</span>.</li>
+      <li><b>Noticed a wrong sale later?</b> On the <span class="ui">Players</span> tab, tap <span class="ui">Edit</span> next to the player: change the team or price under <b>Sale</b>, or <span class="ui">Cancel this sale</span> to put them back on the list. The purses update by themselves.</li>
       <li><b>Sold to the wrong team, or at the wrong price?</b> <span class="ui">Undo last sold/unsold</span> puts the player back on the block with their bids. Then sell again.</li>
       <li><b>Brought up the wrong player?</b> <span class="ui">Take off the block</span>.</li>
       <li><b>Typo in a team name?</b> Fix it under <span class="ui">Teams &amp; rules → Team names, colours and logos</span>. Every screen updates straight away.</li>
-      <li><b>Mistake in the players list?</b> Fix the sheet and upload it again. Sold and unsold players keep their status.</li>
+      <li><b>Mistake in a player’s details?</b> <span class="ui">Edit</span> next to them on the <span class="ui">Players</span> tab.</li>
       <li><b>Want to start again?</b> <span class="ui">Teams &amp; rules → Start over → Reset this auction</span> clears the teams, bids and sales. A copy is saved first under <b>My auctions → Saved before reset</b>, and the setup screen offers to restore it, so a mistaken reset can be undone. Copies are kept for 7 days (finished auctions until you delete them). Captain links stop until you restore the copy; the live sheet and projector links stay the same.</li>
     </ul>
   </section>

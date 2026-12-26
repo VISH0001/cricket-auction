@@ -1,6 +1,6 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
-import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612262011';
-import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, photoUrls, watchPhotos, initials, teamLogoUrls } from './shared.js?v=202612262011';
+import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612262320';
+import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, photoUrls, watchPhotos, initials, teamLogoUrls, squadSort} from './shared.js?v=202612262320';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -158,7 +158,7 @@ function renderSquads(team, tdot, money, pick) {
   const sold = Array.isArray(L.sold) ? L.sold : [];
   const r = L.rules || {}, maxP = r.maxPlayers > 0 ? r.maxPlayers : 0, ruled = r.minPlayers > 0 && r.minPrice > 0;
   setHTML($('squadsView'), (L.teams || []).map(t => {
-    const mine = sold.filter(x => x.team === t.id).sort((a, b) => (b.price || 0) - (a.price || 0));
+    const mine = squadSort(sold.filter(x => x.team === t.id), L.squadOrder);
     const spent = mine.reduce((a, x) => a + (x.price || 0), 0), left = (L.purse || 0) + (t.extra || 0) - spent;
     const lim = squadLimits(L.rules, left, mine.length);
     const notes = [maxP ? `${Math.max(0, maxP - mine.length)} slot${maxP - mine.length === 1 ? '' : 's'} left` : '', ruled && !lim.full ? `max bid ${money(Math.max(0, lim.maxBid))}` : ''].filter(Boolean).join(' · ');

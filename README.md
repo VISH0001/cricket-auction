@@ -28,6 +28,16 @@ Download the blank sheet (`players-template.xlsx`, also linked from the app), fi
 
 Photos must be shared in Drive as “Anyone with the link”. They show on the projector, the captains' pages, the control panel and (small, before each name) the live players sheet; if a photo can't load, the player's initials show instead. `players.js` reads the sheet in the browser, with no extra library.
 
+## Changing the players list during the auction
+
+On the Players tab: **Add players from a sheet** appends another sheet's players, numbered after the last (any number of times; the sheet's own S.No is ignored). **Replace with a new sheet** swaps the list; players keep their ids, and so their sales and unsold status, matched by name and number, then name, then number (a player renamed in the app whose old name is still in the sheet). Removed players stay out. **Add a player** and **Edit** use one dialog (`#pDlg`): name, role, details, unavailability, photo link and **player number** (moving no. 201 to 55 shifts 55–200 down one; moving down shifts the other way; the list is kept sorted by number). For a sold player, **Sale** changes the team or price (checked against the new team's purse and squad size) or cancels the sale. **Remove from the auction** (not for sold players or the one on the block) moves a player to `S.removed`, listed under the list with **Put back**. Edits are copied to the name and role kept with sales and unsold entries and to the player on the block, so every page shows them. Players typed in at the auction (not on the list) can be edited from the Sold or Unsold card: name, role and the sale.
+
+## Export for captains (Excel and PDF)
+
+Players tab → **Download Excel** / **Download PDF** (`export.js`, loaded on first use). Squads first (team totals, then each team's players and prices, in the chosen squad order), then every player with their current details, status, team and price; removed players are left out. The .xlsx is written in the browser (a zip of XML files, no library); the PDF uses jsPDF and jspdf-autotable, bundled into `vendor/pdf-4.2.1.js`, with a Latin subset of Poppins (`vendor/*.ttf`, so accents and ₹ print) — licences in `vendor/LICENSES.txt`. Empty columns (no roles, say) are left out of the PDF.
+
+**Squad order** (Projector tab → Order of players in each squad): most expensive first (default) or order bought, used by the projector squads board, the live sheet's Squads view, captains' pages and the exports (`squadSort` in `shared.js`).
+
 ## Live players sheet
 
 In the **Players list** card, **Create live sheet link** gives a view-only page (`sheet.html#<liveId>`) laid out like a spreadsheet: every player from the uploaded sheet, green when sold (with team and price), red when unsold, yellow while on the block. It has counts and filters (yet to come, sold, unsold, by team), search, and each team's spend and purse, and it updates as the auction goes. Captains' bid pages link to it too.

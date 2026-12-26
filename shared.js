@@ -44,6 +44,15 @@ export function inkOn(hex) {
 }
 
 export const ROLE_SHORT = {'Batter':'BAT', 'Bowler':'BOWL', 'All-rounder':'AR', 'Wicket-keeper':'WK'};
+// The order of players in a squad, chosen on the control panel (Projector tab): 'price' = most expensive first
+// (the default), 'bought' = in the order they were bought. Takes a team's sold entries, which are kept in the
+// order they were sold; ties in price stay in the order bought.
+export const SQUAD_ORDERS = ['price', 'bought'];
+export function squadSort(list, order) {
+  const l = (list || []).map((x, i) => [x, i]);
+  if (order !== 'bought') l.sort((a, b) => (b[0].price || 0) - (a[0].price || 0) || a[1] - b[1]);
+  return l.map(([x]) => x);
+}
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const fmt = n => Number(n || 0).toLocaleString('en-IN');

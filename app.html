@@ -271,6 +271,26 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px;background:var(--c)}
 .editbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;background:light-dark(#fff6d6,#3a3214);border:1px solid light-dark(#ecd88a,#6b5a1e);border-radius:12px;padding:12px 16px}
 .editbar p{margin:0;font-size:15px}
+#pDlg{max-width:560px;width:calc(100% - 32px);max-height:calc(100dvh - 32px);overflow:auto;border:0;border-radius:16px;padding:22px;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+#pDlg::backdrop{background:rgba(5,10,25,.55)}
+#pDlg h2{font-size:28px;font-weight:800;margin-bottom:4px}
+#pDlg .pfg{display:grid;gap:4px}
+#pDlg .pfg label,#pDlg .pfsale label{margin-top:8px}
+#pDlg .pfmore{display:grid;gap:4px}
+#pDlg .pesn{display:grid;gap:4px}
+#pDlg #peSn{max-width:140px}
+#pDlg .pfsale{border:1px solid var(--line);border-radius:12px;padding:6px 14px 14px;margin:16px 0 0}
+#pDlg .pfsale legend{font-weight:700;padding:0 6px}
+#pDlg .pfrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+#pDlg .pfrow select,#pDlg .pfrow input{width:100%}
+#pDlg .err{margin:12px 0 0}
+#pDlg .pfacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;align-items:center}
+#pDlg .pfacts .sp{flex:1}
+.pool .ed{min-height:34px;padding:0 12px;font-size:14px}
+.removed{margin:12px 0 0;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg)}
+.removed summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.removed .pool{max-height:260px;margin-top:0}
+.log li .ed{min-height:30px;padding:0 10px;font-size:13px;margin-left:8px}
 #admConfirm{max-width:560px;width:calc(100% - 32px);border:0;border-radius:16px;padding:22px;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.45)}
 #admConfirm::backdrop{background:rgba(5,10,25,.55)}
 #admConfirm h2{font-size:28px;font-weight:800;margin-bottom:8px}
@@ -334,6 +354,12 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .pool .tag:not([style]){background:var(--line);color:var(--ink)}
 .pool .tag.on{background:var(--ball);color:var(--ballInk,#fff)}
 .pool button{flex:none;min-height:38px}
+/* phones: the player's name and details get the full row; the tag and buttons go on a line underneath */
+@media (max-width:560px){
+  .pool li{flex-wrap:wrap;row-gap:6px}
+  .pool li>div{flex:1 1 calc(100% - 84px);min-width:0}
+  .pool li>div+*{margin-left:auto}
+}
 </style>
 <div class="card acard restorehint hide" id="restoreHint"></div>
 <div class="card">
@@ -612,10 +638,12 @@ tr.stopped td{opacity:.75}
     <div id="poolHostAuction" style="display:contents">
 <div class="card" id="poolCard">
   <h2>Players list</h2>
-  <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
+  <p class="note" style="margin:-4px 0 12px" id="poolLead">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612262011" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612262320" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
+    <button type="button" id="poolMore" class="hide">Add players from a sheet</button>
+    <button type="button" id="poolAdd">Add a player</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
   </div>
@@ -640,10 +668,21 @@ tr.stopped td{opacity:.75}
   <p class="note" id="poolInfo"></p>
   <input id="poolSearch" type="search" placeholder="Search players" aria-label="Search players" class="hide" style="margin-top:10px">
   <ul class="pool" id="poolList"></ul>
+  <details class="removed hide" id="removedBox">
+    <summary id="removedSum">Removed from the auction</summary>
+    <p class="note" style="margin:0 0 6px">Not in the auction, the live sheet or the exports. Put a player back to include them again.</p>
+    <ul class="pool" id="removedList"></ul>
+  </details>
 </div>
     </div>
   </div>
   <div class="col">
+    <div class="card" id="exportCard">
+      <h2>Export for captains</h2>
+      <p class="note" style="margin:-4px 0 12px">Squads first (who went to which team, for how much) with each team’s totals, then every player’s details as they are now, including your changes. Removed players are left out.</p>
+      <div class="dec" style="margin:0"><button type="button" class="go" id="expXlsx">Download Excel</button><button type="button" class="go" id="expPdf">Download PDF</button></div>
+      <p class="note" id="expMsg" role="status" style="margin:10px 0 0"></p>
+    </div>
     <div class="card">
       <h2>Sold players</h2>
       <ul class="log" id="soldLog"></ul>
@@ -672,6 +711,9 @@ tr.stopped td{opacity:.75}
         <div class="seg" id="pgSeg"><button type="button" data-sec="5">5 sec</button><button type="button" data-sec="10">10 sec</button><button type="button" data-sec="15">15 sec</button><button type="button" data-sec="custom">Custom</button></div>
         <div class="pgc hide" id="pgCustom"><input id="pgSec" type="number" min="2" max="600" step="1" inputmode="numeric" aria-label="Seconds per page"><span>seconds per page (2–600)</span></div>
         <p class="note">Used when there are more than 5 teams, so the squads board needs more than one page.</p>
+        <label style="margin-top:14px" id="soLab">Order of players in each squad</label>
+        <div class="seg" id="soSeg" role="group" aria-labelledby="soLab"><button type="button" data-so="price">Most expensive first</button><button type="button" data-so="bought">Order bought</button></div>
+        <p class="note" id="soNote"></p>
       </div>
     </div>
     <div class="card">
@@ -935,6 +977,32 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612262011"></script>
+<script type="module" src="app.js?v=202612262320"></script>
+<dialog id="pDlg" aria-labelledby="pDlgH">
+  <form id="pForm" novalidate>
+    <h2 id="pDlgH">Edit player</h2>
+    <p class="note" id="pDlgSub" style="margin:0 0 12px"></p>
+    <div class="pfg">
+      <div class="pesn" id="peSnBox"><label for="peSn">Player number</label><input id="peSn" type="number" min="1" step="1" inputmode="numeric"><p class="note" id="peSnNote" style="margin:2px 0 0"></p></div>
+      <label for="peName">Name</label><input id="peName" maxlength="80" autocomplete="off">
+      <label for="peRole">Role</label><input id="peRole" list="roleList" maxlength="40" autocomplete="off" placeholder="Batter, Bowler, All-rounder, Wicket-keeper">
+      <div class="pfmore" id="peMore">
+        <label for="peDetails">Details</label><input id="peDetails" maxlength="160" autocomplete="off" placeholder="e.g. Right-hand bat, medium pace">
+        <label for="peUnavail">Unavailability</label><input id="peUnavail" maxlength="160" autocomplete="off" placeholder="e.g. Not available 12 to 14 Jan">
+        <label for="pePhoto">Photo link</label><input id="pePhoto" type="url" maxlength="600" autocomplete="off" placeholder="Google Drive link or https://…">
+      </div>
+    </div>
+    <fieldset class="pfsale hide" id="peSale">
+      <legend>Sale</legend>
+      <div class="pfrow"><div><label for="peTeam">Team</label><select id="peTeam"></select></div><div><label for="pePrice" id="pePriceLab">Price</label><input id="pePrice" type="number" min="0" step="1" inputmode="numeric"></div></div>
+      <p class="note" id="peSaleNote" style="margin:6px 0 0"></p>
+      <button type="button" class="danger" id="peCancelSale" style="margin-top:10px">Cancel this sale</button>
+    </fieldset>
+    <p class="err hide" id="peErr" role="alert"></p>
+    <div class="acts pfacts"><button type="button" class="danger" id="peRemove">Remove from the auction</button><span class="sp"></span><button type="button" id="peClose">Cancel</button><button type="submit" class="go" id="peSave">Save changes</button></div>
+    <p class="note" id="peRemoveNote" style="margin:8px 0 0"></p>
+  </form>
+</dialog>
+<datalist id="roleList"><option value="Batter"><option value="Bowler"><option value="All-rounder"><option value="Wicket-keeper"></datalist>
 </body>
 </html>
