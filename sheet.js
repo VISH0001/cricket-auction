@@ -1,6 +1,6 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
-import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612260418';
-import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, watchPhotos, initials, teamLogoUrls } from './shared.js?v=202612260418';
+import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612261038';
+import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, watchPhotos, initials, teamLogoUrls } from './shared.js?v=202612261038';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -9,6 +9,10 @@ if ($('promoLink') && location.hostname.includes('.')) $('promoLink').textConten
 const id = decodeURIComponent(location.hash.slice(1)).trim();
 let L = null, P = null, lastAt = 0;
 let filter = 'all', teamF = '', query = '';
+// Players (the full list) or Squads (a card per team); remembered on this device
+let view = 'players';
+try { if (localStorage.getItem('ca.sheetView') === 'squads') view = 'squads'; } catch (e) {}
+let lastBidKey = '';
 
 function showMsg(t) { $('msgText').textContent = t; $('msg').classList.remove('hide'); $('page').classList.add('hide'); }
 function setHTML(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } }
@@ -62,10 +66,47 @@ function render() {
   const money = n => withUnit(n, L.unit);
   $('thPrice').textContent = L.unit ? `Price (${L.unit})` : 'Price';
 
-  // on the block now
-  const c = L.current, lt = c && c.lead && team(c.lead);
-  setHTML($('sBlock'), c ? `On the block now: <b>${esc(c.name)}</b>${c.sn ? ` (no. ${esc(c.sn)})` : ''} · ${lt ? `highest bid <b>${esc(money(c.bid))}</b> by ${esc(lt.name)}` : `base price ${esc(money(c.base))}`}` : '');
-  $('sBlock').classList.toggle('hide', !c);
+  // on the block now (or, between players, the last result), with the trail of bids
+  const pick = pid => (pid && (P || []).find(p => p.id === pid)) || null;
+  const bigFace = (name, photo) => `<span class="av" data-i="${esc(initials(name))}">${photo ? photoTag(photo, 'ph', '', 200).replace('<img ', '<img decoding="async" ') : ''}</span>`;
+  const chip = (tid, amt, now) => {
+    const t = team(tid) || {name:'?', color:'#888'};
+    return `<span class="tl${now ? ' now' : ''}" style="--tc:${esc(t.color)}">${tlUrls[tid] ? `<img src="${tlUrls[tid]}" alt="">` : '<i></i>'}${esc(t.name)} <b>${esc(money(amt))}</b></span>`;
+  };
+  const trailHTML = (base, trail) => trail && trail.length ? `<div class="trail" id="sTrail" aria-label="Bids so far"><span class="lab">Bids</span><span class="tl base">Base ${esc(money(base))}</span>${trail.map(([tid, amt], i) => `<span class="ar" aria-hidden="true">›</span>${chip(tid, amt, i === trail.length - 1)}`).join('')}</div>` : '';
+  const c = L.current, last = !c && L.phase === 'auction' ? L.last : null;
+  let lotCls = '', lot = '';
+  if (c) {
+    const pp = pick(c.pid), lt = c.lead && team(c.lead);
+    lot = `<div class="lot-main">${bigFace(c.name, c.photo || (pp && pp.photo) || '')}
+      <div class="lot-who"><small>On the block${c.sn ? ` · No. ${esc(c.sn)}` : ''}</small><h2>${esc(c.name)}</h2><p>${[c.role, c.details || (pp && pp.details)].filter(Boolean).map(esc).join(' · ')}</p></div>
+      <div class="lot-bid">${lt ? `<small>Current bid</small><b id="sBid">${esc(money(c.bid))}</b><span class="tm" style="--tc:${esc(lt.color)}">${tdot(lt)}${esc(lt.name)}</span>`
+        : `<small>Base price</small><b>${esc(money(c.base))}</b><span class="wait">Waiting for the first bid</span>`}</div></div>${trailHTML(c.base, c.trail)}`;
+  } else if (last) {
+    const pp = pick(last.pid), lt = last.team && team(last.team), sold = last.kind === 'sold';
+    lotCls = sold ? ' sold' : ' uns';
+    lot = `<div class="lot-main">${bigFace(last.name, pp && pp.photo || '')}
+      <div class="lot-who"><small>${sold ? 'Sold' : 'Unsold'}${pp && pp.sn ? ` · No. ${esc(pp.sn)}` : ''}</small><h2>${esc(last.name)}</h2><p>${[last.role, pp && pp.details].filter(Boolean).map(esc).join(' · ')}</p></div>
+      <div class="lot-bid">${sold ? `<small>Sold for</small><b>${esc(money(last.price))}</b>${lt ? `<span class="tm" style="--tc:${esc(lt.color)}">${tdot(lt)}${esc(lt.name)}</span>` : ''}`
+        : `<small>Base price</small><b>${esc(money(last.base || 0))}</b><span class="wait">No bids</span>`}</div></div>${sold ? trailHTML(last.base || 0, last.trail) : ''}`;
+  }
+  const blk = $('sBlock'), before = blk._h;
+  blk.className = 'lot' + lotCls + (lot ? '' : ' hide');
+  setHTML(blk, lot);
+  if (blk._h !== before) {
+    const tr = $('sTrail'); if (tr) tr.scrollLeft = tr.scrollWidth; // newest bid in view
+    const key = c && c.lead ? `${c.name}|${c.bid}` : '';
+    if (key && key !== lastBidKey && $('sBid')) { const b = $('sBid'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    lastBidKey = key;
+  }
+
+  // Players | Squads
+  $('vPlayers').setAttribute('aria-selected', String(view === 'players'));
+  $('vSquads').setAttribute('aria-selected', String(view === 'squads'));
+  $('playersView').classList.toggle('hide', view !== 'players');
+  $('teamsSec').classList.toggle('hide', view !== 'players');
+  $('squadsView').classList.toggle('hide', view !== 'squads');
+  $('sNote').textContent = view === 'squads' ? 'This page updates by itself as players are sold. Squads list each team’s players, most expensive first.' : 'This page updates by itself as players are sold. Green rows are sold, red rows are unsold, yellow is on the block now.';
 
   const all = rows();
   const count = k => all.filter(r => r.st === k).length;
@@ -108,9 +149,33 @@ function render() {
     const note = t.stopped ? ' <small style="color:var(--unsInk)">· bidding stopped</small>' : lim.full ? ' <small style="color:var(--mute)">· squad full</small>' : '';
     return `<tr><td><span class="tm" style="--tc:${esc(t.color)}">${tdot(t)}${esc(t.name)}</span>${note}</td><td class="r">${mine.length}</td><td class="r">${esc(money(spent))}</td><td class="r"><b>${esc(money((L.purse || 0) + (t.extra || 0) - spent))}</b></td>${ruled ? `<td class="r">${esc(money(Math.max(0, lim.maxBid)))}</td>` : ''}</tr>`;
   }).join(''));
+  if (view === 'squads') renderSquads(team, tdot, money, pick);
   $('sUpd').textContent = `Live · updated ${new Date(lastAt).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', second:'2-digit'})}`;
 }
 
+// Squads: a card per team with purse left, spent, players bought (out of the maximum) and the squad itself
+function renderSquads(team, tdot, money, pick) {
+  const sold = Array.isArray(L.sold) ? L.sold : [];
+  const r = L.rules || {}, maxP = r.maxPlayers > 0 ? r.maxPlayers : 0, ruled = r.minPlayers > 0 && r.minPrice > 0;
+  setHTML($('squadsView'), (L.teams || []).map(t => {
+    const mine = sold.filter(x => x.team === t.id).sort((a, b) => (b.price || 0) - (a.price || 0));
+    const spent = mine.reduce((a, x) => a + (x.price || 0), 0), left = (L.purse || 0) + (t.extra || 0) - spent;
+    const lim = squadLimits(L.rules, left, mine.length);
+    const notes = [maxP ? `${Math.max(0, maxP - mine.length)} slot${maxP - mine.length === 1 ? '' : 's'} left` : '', ruled && !lim.full ? `max bid ${money(Math.max(0, lim.maxBid))}` : ''].filter(Boolean).join(' · ');
+    const warn = t.stopped ? 'Bidding stopped' : lim.full ? 'Squad full' : '';
+    const logo = tlUrls[t.id] ? `<span class="lg img"><img src="${tlUrls[t.id]}" alt=""></span>` : `<span class="lg">${esc(initials(t.name))}</span>`;
+    return `<article class="sq" style="--tc:${esc(t.color)}">
+      <div class="sq-h">${logo}<div><h3>${esc(t.name)}</h3>${warn ? `<small class="warn">${warn}${notes ? ' · ' + esc(notes) : ''}</small>` : notes ? `<small>${esc(notes)}</small>` : ''}</div></div>
+      <div class="sq-n"><div><span>Purse left</span><b>${esc(money(left))}</b></div><div><span>Spent</span><b>${esc(money(spent))}</b></div><div><span>Players</span><b>${mine.length}${maxP ? `<small style="font-size:15px;color:var(--mute)">/${maxP}</small>` : ''}</b></div></div>
+      ${mine.length ? `<ol>${mine.map(x => {
+        const pp = pick(x.pid), photo = pp && pp.photo;
+        return `<li><span class="av" data-i="${esc(initials(x.name))}">${photo ? photoTag(photo, 'ph', '', 120).replace('<img ', '<img loading="lazy" decoding="async" ') : ''}</span><span class="nm">${esc(x.name)}${x.role || (pp && pp.role) ? `<small>${esc(x.role || pp.role)}</small>` : ''}</span><span class="pr">${esc(money(x.price))}</span></li>`;
+      }).join('')}</ol>` : '<p class="none">No players bought yet.</p>'}
+    </article>`;
+  }).join('') || '<p class="empty">No teams yet.</p>');
+}
+$('vPlayers').addEventListener('click', () => { view = 'players'; try { localStorage.setItem('ca.sheetView', view); } catch (e) {} render(); });
+$('vSquads').addEventListener('click', () => { view = 'squads'; try { localStorage.setItem('ca.sheetView', view); } catch (e) {} render(); });
 $('sChips').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) { filter = b.dataset.f; render(); } });
 $('sTeam').addEventListener('change', e => { teamF = e.target.value; render(); });
 $('sSearch').addEventListener('input', e => { query = e.target.value; render(); });

@@ -73,7 +73,44 @@ main{max-width:1240px;margin:auto;padding:14px clamp(10px,3vw,32px) 40px;display
   <p style="margin:0"><b>Organizing a Cricket tournament?</b> Host a player auction for free at <a id="promoLink" href="/" target="_blank" rel="noopener">bidstumps.in</a></p>
 </div></aside>
 <main>
-  <div class="onblock hide" id="sBlock"></div>
+<style>
+/* the player on the block (or the last result), with the trail of bids: compact, so the list stays in view */
+.lot{background:#fff;border:1px solid var(--line);border-left:6px solid var(--lc,#e0a800);border-radius:12px;padding:12px 16px 10px;display:grid;gap:10px}
+.lot.sold{--lc:var(--soldInk)}.lot.uns{--lc:var(--unsInk)}
+.lot-main{display:flex;align-items:center;gap:14px}
+.lot .av{width:64px;height:64px;box-shadow:0 0 0 2px #fff,0 0 0 3px var(--lc,#e0a800)}
+.lot .av::before{font-size:22px}
+.lot-who{flex:1 1 auto}
+.lot-who small{display:block;font-size:13px;font-weight:700;color:var(--blockInk)}
+.lot.sold .lot-who small{color:var(--soldInk)}.lot.uns .lot-who small{color:var(--unsInk)}
+.lot-who h2{font-size:clamp(24px,3vw,30px);font-weight:800}
+.lot-who p{margin:2px 0 0;color:var(--mute);font-size:14px;line-height:1.3}
+.lot-bid{flex:none;text-align:right}
+.lot-bid small{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.lot-bid b{display:block;font:800 clamp(28px,3.4vw,38px)/1 var(--cond);font-variant-numeric:tabular-nums}
+.lot-bid .tm{display:inline-flex;align-items:center;margin-top:4px;font-size:15px}
+.lot-bid .wait{display:block;margin-top:4px;color:var(--mute);font-size:14px}
+.lot-bid b.bump{animation:bump .6s ease-out}
+@keyframes bump{0%{color:var(--accent);transform:scale(1.08)}100%{color:inherit;transform:none}}
+.trail{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px;border-top:1px dashed var(--line);padding-top:9px}
+.trail .lab{flex:none;font-size:13px;font-weight:700;color:var(--mute);margin-right:2px}
+.tl{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px;font-size:14px;font-weight:600;background:#fff;white-space:nowrap}
+.tl i{width:18px;height:18px;border-radius:50%;background:var(--tc);flex:none}
+.tl img{width:20px;height:20px;object-fit:contain;flex:none}
+.tl b{font-family:var(--cond);font-size:17px}
+.tl.base{padding-left:10px;color:var(--mute);font-weight:600}
+.tl.now{border-color:var(--tc);box-shadow:inset 0 0 0 1px var(--tc);background:color-mix(in srgb,var(--tc) 10%,#fff)}
+.trail .ar{flex:none;color:#a3a9b5;font-size:14px}
+@media(max-width:760px){.lot{padding:10px 12px 8px}.lot-main{flex-wrap:wrap;gap:10px 12px}.lot .av{width:52px;height:52px}.lot-who{flex:1 1 calc(100% - 64px)}
+  .lot-bid{flex:1 1 100%;text-align:left;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}.lot-bid small{display:inline}.lot-bid .tm,.lot-bid .wait{margin-top:0}}
+/* Players | Squads switch */
+.views{display:inline-flex;background:#e7e9ee;border-radius:12px;padding:4px;gap:4px;justify-self:start}
+.views button{min-height:40px;border:0;border-radius:9px;background:none;padding:0 18px;font-weight:700;cursor:pointer;color:var(--mute)}
+.views button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+</style>
+  <div class="lot hide" id="sBlock" aria-live="polite"></div>
+  <div class="views" role="tablist" aria-label="View"><button type="button" role="tab" id="vPlayers" data-v="players">Players</button><button type="button" role="tab" id="vSquads" data-v="squads">Squads</button></div>
+  <div id="playersView" style="display:grid;gap:14px">
   <div class="chips" id="sChips"></div>
   <div class="tools">
     <input id="sSearch" type="search" placeholder="Search name, role or serial no." aria-label="Search players">
@@ -119,14 +156,42 @@ td.pr{font-family:var(--cond);font-size:18px;font-weight:700;text-align:right;wh
 .teams table td,.teams table th{padding:8px 10px}
 .teams td.r,.teams th.r{text-align:right}
 </style>
-  <section class="teams">
+  </div>
+<style>
+/* Squads: a card per team with its money, slots and the players it has bought */
+.squads{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-items:start}
+.sq{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sq-h{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:6px solid var(--tc);background:color-mix(in srgb,var(--tc) 8%,#fff)}
+.sq-h .lg{flex:none;width:44px;height:44px;border-radius:50%;background:var(--tc);display:grid;place-items:center;color:#fff;font:800 18px/1 var(--cond);overflow:hidden}
+.sq-h .lg.img{background:#fff;border:1px solid var(--line)}
+.sq-h .lg img{width:100%;height:100%;object-fit:contain;padding:3px}
+.sq-h h3{margin:0;font:800 24px/1.05 var(--cond)}
+.sq-h small{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.sq-h small.warn{color:var(--unsInk)}
+.sq-n{display:grid;grid-template-columns:repeat(var(--cols,3),1fr);border-bottom:1px solid var(--line)}
+.sq-n div{padding:8px 12px;border-right:1px solid var(--line)}
+.sq-n div:last-child{border-right:0}
+.sq-n span{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.sq-n b{font:800 21px/1.1 var(--cond);font-variant-numeric:tabular-nums}
+.sq ol{list-style:none;margin:0;padding:4px 0}
+.sq li{display:flex;align-items:center;gap:10px;padding:6px 14px}
+.sq li+li{border-top:1px solid #eef0f4}
+.sq li .av{width:34px;height:34px;box-shadow:0 0 0 2px #fff,0 0 0 3px var(--tc)}
+.sq li .av::before{font-size:13px}
+.sq li .nm{flex:1 1 auto;font-weight:600;line-height:1.25}
+.sq li .nm small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+.sq li .pr{flex:none;font:800 18px/1 var(--cond);font-variant-numeric:tabular-nums}
+.sq .none{padding:14px;color:var(--mute);text-align:center;font-size:14px}
+</style>
+  <div class="squads hide" id="squadsView"></div>
+  <section class="teams" id="teamsSec">
     <h2>Teams</h2>
     <div class="tbl"><table><thead><tr><th>Team</th><th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th><th class="r hide" id="thMax">Max bid</th></tr></thead><tbody id="sTeams"></tbody></table></div>
   </section>
-  <p style="color:var(--mute);font-size:13px;margin:0">This page updates by itself as players are sold. Green rows are sold, red rows are unsold, yellow is on the block now.</p>
+  <p style="color:var(--mute);font-size:13px;margin:0" id="sNote">This page updates by itself as players are sold. Green rows are sold, red rows are unsold, yellow is on the block now.</p>
 </main>
 </div>
 
-<script type="module" src="sheet.js?v=202612260418"></script>
+<script type="module" src="sheet.js?v=202612261038"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 // its live connection, so the owner sees nothing. Edits happen only after "Edit details", and are saved only when
 // the organiser confirms the list of changes; the server refuses the save if the auction changed meanwhile.
 // Addresses: ?admin (all accounts) · ?admin&u=<account> (their auctions) · ?admin&u=<account>&x=<auction>
-import { adminUsers, adminAuctions, adminSaveAuction } from './cloud-auth.js?v=202612260418';
+import { adminUsers, adminAuctions, adminSaveAuction } from './cloud-auth.js?v=202612261038';
 
 const ROLES = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper'];
 

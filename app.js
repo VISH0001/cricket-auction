@@ -2,19 +2,19 @@
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612260418';
+} from './cloud-auth.js?v=202612261038';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612260418';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612260418';
-import { createAdminView } from './admin.js?v=202612260418';
-import { readPlayersFile } from './players.js?v=202612260418';
+} from './cloud-db.js?v=202612261038';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612261038';
+import { createAdminView } from './admin.js?v=202612261038';
+import { readPlayersFile } from './players.js?v=202612261038';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '26 Dec, 4:18 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '26 Dec, 10:38 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -331,9 +331,19 @@ function boardData(st) {
     current:c ? {pid:c.pid || null, sn:c.sn || null, name:c.name, role:c.role || '', details:c.details || '', base:c.base} : null};
 }
 // What the Cloudflare room sends to the live sheet: the board plus the current bid (updates there are free).
+// The bids so far for the player on the block, oldest first: [[team id, amount], ...] (kept on a sale too).
+function trailOf(c) {
+  if (!c || !c.lead) return [];
+  return [...(c.hist || []).filter(h => h.lead).map(h => [h.lead, h.bid]), [c.lead, c.bid]].slice(-60);
+}
 function sheetState(st) {
   const b = boardData(st), c = st.current;
-  if (c) Object.assign(b.current, {bid:c.bid ?? null, lead:c.lead ?? null});
+  if (c) Object.assign(b.current, {bid:c.bid ?? null, lead:c.lead ?? null, photo:c.photo || '', trail:trailOf(c)});
+  // the last result (sold or unsold), so the sheet can show it until the next player comes up
+  const ls = (st.sold || []).reduce((a, x) => (!a || (x.t || 0) >= (a.t || 0) ? x : a), null);
+  const lu = (st.unsold || []).reduce((a, x) => (!a || (x.t || 0) >= (a.t || 0) ? x : a), null);
+  const last = ls && (!lu || (ls.t || 0) >= (lu.t || 0)) ? Object.assign({kind:'sold'}, ls) : lu ? Object.assign({kind:'uns'}, lu) : null;
+  b.last = last ? {kind:last.kind, name:last.name, role:last.role || '', pid:last.pid || null, base:last.base ?? null, price:last.price ?? null, team:last.team || null, trail:last.trail || [], t:last.t || 0} : null;
   return b;
 }
 
@@ -1890,7 +1900,7 @@ $('unsoldBtn').addEventListener('click', () => {
 });
 function markSold() {
   const c = S.current, t = Date.now(), p = resultCard(c);
-  S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t, pid:c.pid || null});
+  S.sold.push({name:c.name, role:c.role, base:c.base, price:c.bid, team:c.lead, t, pid:c.pid || null, trail:trailOf(c)});
   if (c.pid) S.unsold = S.unsold.filter(x => x.pid !== c.pid); // sold in a later round: no longer unsold
   S.flash = {k:'sold', name:c.name, price:c.bid, team:c.lead, t, p};
   S.current = null; commit();
@@ -1925,7 +1935,7 @@ $('undoSaleBtn').addEventListener('click', () => {
   }
   const x = S.sold.pop();
   const p = x.pid && (S.pool || []).find(q => q.id === x.pid);
-  S.current = {k:randToken().slice(0, 12), pid:x.pid || null, sn:p ? snOf(p) : null, name:x.name, role:x.role, details:p ? p.details : '', unavail:p ? p.unavail : '', photo:p ? p.photo : '', base:x.base, bid:x.price, lead:x.team, bidAt:Date.now(), hist:[]};
+  S.current = {k:randToken().slice(0, 12), pid:x.pid || null, sn:p ? snOf(p) : null, name:x.name, role:x.role, details:p ? p.details : '', unavail:p ? p.unavail : '', photo:p ? p.photo : '', base:x.base, bid:x.price, lead:x.team, bidAt:Date.now(), hist:(x.trail || []).length > 1 ? [{lead:null, bid:null, bidAt:null}, ...x.trail.slice(0, -1).map(([lead, bid]) => ({lead, bid, bidAt:null}))] : []};
   S.flash = null; commit();
   tip(`${x.name} is back on the block at ${money(x.price)}. Sell again, or take them off the block.`);
 });
