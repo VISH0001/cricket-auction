@@ -39,7 +39,7 @@ function cors() {
 export function channelOf(path) {
   const s = String(path || '').split('/');
   if (!s.every(x => SEG_OK.test(x))) return null;
-  if (s[0] === 'users' && s.length >= 3 && s[2] === 'auctions' && s.length <= 4) return 'u:' + s[1];
+  if (s[0] === 'users' && s.length >= 3 && (s[2] === 'auctions' || s[2] === 'shared') && s.length <= 4) return 'u:' + s[1];
   if (s[0] === 'live' && s[1] && (s.length === 2 || (s.length <= 4 && s[2] === 'bids'))) return 'l:' + s[1].replace(/_(bid|pool|board)$/, '');
   if (s[0] === 'capLinks' && s.length <= 2) return 'c';
   if ((s[0] === 'requests' || s[0] === 'approved') && s.length <= 2) return 'a';
@@ -142,7 +142,7 @@ export default {
 
     // the organiser's view: every account and any account's auctions. Looking changes nothing and tells nobody;
     // an edit is saved only when the organiser confirms it, and only if the auction hasn't changed meanwhile.
-    m = p.match(/^\/api\/admin\/(users|auctions|auction)$/);
+    m = p.match(/^\/api\/admin\/(users|auctions|auction|transfer|takeback|leave)$/);
     if (m) {
       const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
       const r = token ? await accounts(env).fetch('https://do/internal/session', {method:'POST', body:JSON.stringify({token})}) : null;
@@ -164,6 +164,21 @@ export default {
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(uid)) return err('bad-uid');
         const list = await (await store(env, 'u:' + uid).fetch('https://do/internal/list', {method:'POST', body:JSON.stringify({prefix:'users/' + uid + '/auctions/'})})).json();
         return json({auctions:list.map(x => Object.assign({id:x.path.split('/').pop()}, x.data))});
+      }
+      if ((m[1] === 'transfer' || m[1] === 'takeback' || m[1] === 'leave') && request.method === 'POST') {
+        let b = {};
+        try { b = await request.json(); } catch (e) {}
+        const from = String(b.uid || ''), id = String(b.id || '');
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(from) || !SEG_OK.test(id)) return err('bad-request');
+        if (m[1] === 'leave') return leaveAuction(env, me, from, id);
+        let to;
+        if (m[1] === 'takeback') to = {uid:me.uid, email:me.email};
+        else {
+          const r = await accounts(env).fetch('https://do/internal/account', {method:'POST', body:JSON.stringify({email:b.email})});
+          if (!r.ok) return err('auth/invalid-email');
+          to = await r.json();
+        }
+        return moveAuction(env, me, from, id, to);
       }
       if (m[1] === 'auction' && request.method === 'POST') {
         let b = {};
@@ -249,6 +264,40 @@ export class Store extends DurableObject {
           : {id:idOf(k), name:d.name || '', phase:d.phase || '', updated:d.updated || 0, backup:!!d.backup, teams:(d.teams || []).length, sold:(d.sold || []).length});
       }
       return json(out);
+    }
+    if (url.pathname === '/internal/create') { // a new document (refused if one is already there)
+      const {path, data} = await request.json();
+      if ((await this.ctx.storage.get(path)) !== undefined) return err('exists', 409);
+      await this.ctx.storage.put(path, JSON.stringify(data));
+      this.broadcast(null, path, true, data, false);
+      return json({ok:true});
+    }
+    if (url.pathname === '/internal/delete') {
+      const {path} = await request.json();
+      if ((await this.ctx.storage.get(path)) === undefined) return json({ok:true});
+      await this.ctx.storage.delete(path);
+      this.broadcast(null, path, false, null, true);
+      return json({ok:true});
+    }
+    if (url.pathname === '/internal/patch') { // change some fields of a document
+      const {path, set} = await request.json();
+      const v = await this.ctx.storage.get(path);
+      if (v === undefined) return err('not-found', 404);
+      const data = Object.assign(JSON.parse(v), set || {});
+      await this.ctx.storage.put(path, JSON.stringify(data));
+      this.broadcast(null, path, true, data, true);
+      return json({ok:true, data});
+    }
+    if (url.pathname === '/internal/setOwner') { // an auction's public copies now belong to its new owner
+      const {paths, owner} = await request.json();
+      for (const path of paths || []) {
+        const v = await this.ctx.storage.get(path);
+        if (v === undefined) continue;
+        const data = Object.assign(JSON.parse(v), {owner});
+        await this.ctx.storage.put(path, JSON.stringify(data));
+        this.broadcast(null, path, true, data, true);
+      }
+      return json({ok:true});
     }
     if (url.pathname === '/internal/put') {
       const {path, data, baseRev} = await request.json();
@@ -339,6 +388,15 @@ export class Store extends DurableObject {
       if (!att || !att.subs) continue;
       for (const [sid, s] of Object.entries(att.subs)) {
         try {
+          // the organiser watching an auction they manage: once the owner removes them (or it moves), they stop
+          // getting it, straight away
+          if (s.k === 'doc' && s.p === path && path.startsWith('users/') && att.who && att.who.uid !== path.split('/')[1]
+              && !(exists && Array.isArray(data.mgrs) && data.mgrs.includes(att.who.uid))) {
+            delete att.subs[sid];
+            ws.serializeAttachment(att);
+            ws.send(JSON.stringify({sid, t:'err', code:'permission-denied', msg:'You no longer manage this auction.'}));
+            continue;
+          }
           if (s.k === 'doc' && s.p === path) {
             docMsg = docMsg || JSON.stringify({t:'doc', exists, data});
             ws.send(`{"sid":${JSON.stringify(sid)},${docMsg.slice(1)}`);
@@ -369,12 +427,14 @@ export class Store extends DurableObject {
   async canRead(who, path, kind) {
     const s = path.split('/');
     if (s[0] === 'users') {
-      if (!who.uid || who.uid !== s[1] || !who.approved) throw permission();
-      return;
+      if (who.uid && who.uid === s[1] && who.approved) return;
+      // an auction the organiser handed over and still manages (listed in its mgrs; the owner can remove them)
+      if (who.admin && kind === 'doc' && s[2] === 'auctions' && s.length === 4 && await this.manages(who, path)) return;
+      throw permission();
     }
     if (s[0] === 'live') {
-      if (s.length >= 3) { // the bids of an auction: only its owner (their control panel)
-        if (kind !== 'col' || !who.uid || (await this.liveOwner(s[1])) !== who.uid) throw permission();
+      if (s.length >= 3) { // the bids of an auction: only its owner's control panel (or the organiser managing it)
+        if (kind !== 'col' || !who.uid || ((await this.liveOwner(s[1])) !== who.uid && !who.admin)) throw permission();
         return;
       }
       if (kind === 'col') throw permission();
@@ -392,9 +452,19 @@ export class Store extends DurableObject {
   async canWrite(who, path, data, old, tsFields) {
     const s = path.split('/');
     if (s[0] === 'users') {
-      if (!who.uid || who.uid !== s[1]) throw permission();
-      if (!old && !who.approved) throw permission('Your account isn’t approved yet.');
-      return;
+      if (who.uid && who.uid === s[1]) {
+        if (!old && !who.approved) throw permission('Your account isn’t approved yet.');
+        return;
+      }
+      // the organiser managing a handed-over auction: changes to it (they may take themselves off, not add anyone),
+      // and the copy saved before a reset
+      if (who.admin && s[2] === 'auctions' && s.length === 4) {
+        const sub = (a, b) => (Array.isArray(a) ? a : []).every(x => (Array.isArray(b) ? b : []).includes(x));
+        if (old && (old.mgrs || []).includes(who.uid) && sub(data.mgrs, old.mgrs)) return;
+        if (!old && data.backup === true && typeof data.backupOf === 'string' && SEG_OK.test(data.backupOf)
+            && await this.manages(who, 'users/' + s[1] + '/auctions/' + data.backupOf) && sub(data.mgrs, [who.uid])) return;
+      }
+      throw permission();
     }
     if (s[0] === 'live' && isBid(path)) {
       if (!keysOnly(data, ['team', 'token', 'amt', 'pkey', 'at']) || typeof data.token !== 'string' || typeof data.amt !== 'number' || !tsFields.includes('at')) throw permission();
@@ -403,6 +473,8 @@ export class Store extends DurableObject {
       return;
     }
     if (s[0] === 'live' || s[0] === 'capLinks') {
+      // the organiser managing someone's auction writes its copies in the owner's name (the owner stays the owner)
+      if (who.admin && (old ? data.owner === old.owner : typeof data.owner === 'string')) return;
       if (!who.uid || data.owner !== who.uid) throw permission();
       if (old ? old.owner !== who.uid : !who.approved) throw permission();
       return;
@@ -419,13 +491,82 @@ export class Store extends DurableObject {
   async canDelete(who, path, old) {
     const s = path.split('/');
     if (s[0] === 'users') { if (who.uid && who.uid === s[1]) return; throw permission(); }
-    if (s[0] === 'live' || s[0] === 'capLinks') { if (who.uid && old.owner === who.uid) return; throw permission(); }
+    if (s[0] === 'live' || s[0] === 'capLinks') { if (who.uid && (old.owner === who.uid || who.admin)) return; throw permission(); }
     if (s[0] === 'requests' || s[0] === 'approved') { if (who.admin) return; throw permission(); }
     throw permission();
+  }
+  // Is this signed-in organiser one of the auction's managers (an auction they handed over and kept access to)?
+  async manages(who, path) {
+    const v = await this.ctx.storage.get(path);
+    if (v === undefined) return false;
+    const d = JSON.parse(v);
+    return Array.isArray(d.mgrs) && d.mgrs.includes(who.uid);
   }
 
   webSocketClose(ws, code) { closeBack(ws, code); }
   webSocketError(ws) { try { ws.close(1011, 'error'); } catch (e) {} }
+}
+
+/* ============================== handing an auction to someone else ============================== */
+// The organiser can hand any auction to an email: it moves to that email's account (made if they've never signed
+// in; it's there when they do), with its saved copies, and its public copies (captain links, projector, live sheet)
+// change owner so the links keep working. The organiser stays a manager (mgrs) and keeps it under "Shared by you"
+// (users/<organiser>/shared/<id>), unless they hand it to themselves (taking it back). The new owner can do
+// everything with it, including removing the organiser's access; the organiser can take it back or step away.
+const idSafe = x => typeof x === 'string' && SEG_OK.test(x);
+function publicPaths(a) {
+  const out = [], sid = a.sheetId || a.liveId;
+  if (idSafe(a.liveId)) out.push('live/' + a.liveId, 'live/' + a.liveId + '_bid', 'live/' + a.liveId + '_pool', 'live/' + a.liveId + '_board');
+  if (idSafe(sid) && sid !== a.liveId) out.push('live/' + sid + '_pool', 'live/' + sid + '_board');
+  for (const k of ['screenId', 'logoId', 'tlId']) if (idSafe(a[k])) out.push('live/' + a[k]);
+  for (const t of Object.values(a.links || {})) if (idSafe(t)) out.push('capLinks/' + t);
+  if (idSafe(a.auctLink)) out.push('capLinks/' + a.auctLink);
+  return out;
+}
+async function storeCall(env, ch, op, body) {
+  const r = await store(env, ch).fetch('https://do/internal/' + op, {method:'POST', body:JSON.stringify(body)});
+  let d = {};
+  try { d = await r.json(); } catch (e) {}
+  return {ok:r.ok, status:r.status, data:d};
+}
+async function moveAuction(env, me, from, id, to) {
+  if (to.uid === from) return err('same-owner');
+  const src = await internalGet(env, 'u:' + from, `users/${from}/auctions/${id}`);
+  if (!src.exists) return err('not-found', 404);
+  if (src.data.backup) return err('is-copy');
+  const now = Date.now(), mgrs = to.uid === me.uid ? [] : [me.uid];
+  const data = Object.assign({}, src.data, {mgrs, rev:(src.data.rev || 0) + 1, updated:now, handedAt:now});
+  const made = await storeCall(env, 'u:' + to.uid, 'create', {path:`users/${to.uid}/auctions/${id}`, data});
+  if (!made.ok) return err(made.status === 409 ? 'exists' : 'move-failed', made.status === 409 ? 409 : 500);
+  // its saved copies (made before a reset) go along
+  const copies = await storeCall(env, 'u:' + from, 'list', {prefix:`users/${from}/auctions/`});
+  for (const x of (copies.data || [])) {
+    if (!x.data || !x.data.backup || x.data.backupOf !== id) continue;
+    const cid = x.path.split('/').pop();
+    const ok = await storeCall(env, 'u:' + to.uid, 'create', {path:`users/${to.uid}/auctions/${cid}`, data:Object.assign({}, x.data, {mgrs})});
+    if (ok.ok) await storeCall(env, 'u:' + from, 'delete', {path:x.path});
+  }
+  await storeCall(env, 'u:' + from, 'delete', {path:`users/${from}/auctions/${id}`}); // an open control panel there sees it go
+  // public copies change owner, by channel
+  const byCh = {};
+  for (const path of publicPaths(src.data)) { const ch = channelOf(path); if (ch) (byCh[ch] = byCh[ch] || []).push(path); }
+  await Promise.all(Object.entries(byCh).map(([ch, paths]) => storeCall(env, ch, 'setOwner', {paths, owner:to.uid})));
+  // the organiser's own list of auctions they've handed over
+  const ptr = `users/${me.uid}/shared/${id}`;
+  if (to.uid === me.uid) await storeCall(env, 'u:' + me.uid, 'delete', {path:ptr});
+  else {
+    await storeCall(env, 'u:' + me.uid, 'delete', {path:ptr});
+    await storeCall(env, 'u:' + me.uid, 'create', {path:ptr, data:{owner:to.uid, email:to.email, name:src.data.name || '', at:now}});
+  }
+  return json({ok:true, owner:to.uid, email:to.email});
+}
+// The organiser steps away from an auction they handed over: off its managers, off their "Shared by you" list.
+async function leaveAuction(env, me, owner, id) {
+  const path = `users/${owner}/auctions/${id}`, cur = await internalGet(env, 'u:' + owner, path);
+  if (cur.exists && Array.isArray(cur.data.mgrs) && cur.data.mgrs.includes(me.uid))
+    await storeCall(env, 'u:' + owner, 'patch', {path, set:{mgrs:cur.data.mgrs.filter(x => x !== me.uid), rev:(cur.data.rev || 0) + 1, updated:Date.now()}});
+  await storeCall(env, 'u:' + me.uid, 'delete', {path:`users/${me.uid}/shared/${id}`});
+  return json({ok:true});
 }
 
 /* ============================== accounts ============================== */
@@ -486,6 +627,16 @@ export class Accounts extends DurableObject {
         return u ? json(this.userJson(u)) : err('auth/no-session', 401);
       }
       if (route === '/internal/users') return await this.users();
+      if (route === '/internal/account') { // for handing an auction to an email: that email's account, made if needed
+        const email = String(body.email || '').trim().toLowerCase();
+        if (!EMAIL_OK.test(email) || email.length > 200) return err('auth/invalid-email');
+        const u = await this.accountFor(email);
+        return json({uid:u.uid, email:u.email});
+      }
+      if (route === '/internal/email') {
+        const u = await this.ctx.storage.get('u:' + String(body.uid || ''));
+        return u ? json({uid:u.uid, email:u.email}) : err('not-found', 404);
+      }
     } catch (e) { return err('auth/internal', 500); }
     return err('not-found', 404);
   }

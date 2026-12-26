@@ -1,20 +1,20 @@
 // BidStumps — sign-in, per-account auctions, control panel and projector screen.
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
-  getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612261038';
+  getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, adminTakeBack, adminLeave, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
+} from './cloud-auth.js?v=202612261803';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612261038';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612261038';
-import { createAdminView } from './admin.js?v=202612261038';
-import { readPlayersFile } from './players.js?v=202612261038';
+} from './cloud-db.js?v=202612261803';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo } from './shared.js?v=202612261803';
+import { createAdminView } from './admin.js?v=202612261803';
+import { readPlayersFile } from './players.js?v=202612261803';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '26 Dec, 10:38 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '26 Dec, 6:03 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -107,7 +107,12 @@ function bidBlock(id, amt) {
 }
 const nextBid = () => S.current ? (S.current.lead ? S.current.bid + incFor(S.current.bid, S.incTiers, S.inc) : S.current.base) : 0;
 const money = n => withUnit(n, S.unit);
-const auctionRef = id => doc(db, 'users', user.uid, 'auctions', id);
+// The open auction is in your account, or (for the organiser) in the account of someone they handed it to and still
+// manage: ?a=<auction>&o=<owner>. Its public copies are always written in the owner's name.
+let aOwner = null, managedEmail = '';
+const ownerUid = () => aOwner || (user && user.uid);
+const managing = () => !!(user && aOwner && aOwner !== user.uid);
+const auctionRef = id => doc(db, 'users', ownerUid(), 'auctions', id);
 
 /* ---------- messages ---------- */
 let tipTimer;
@@ -304,7 +309,7 @@ function saveLive(st) {
     // the current bid goes in its own tiny copy, which is all a bid changes
     const c = st.current;
     if (c) {
-      const bd = {owner:user.uid, k:c.k || '', bid:c.bid ?? null, lead:c.lead ?? null, bidAt:c.bidAt ?? null};
+      const bd = {owner:ownerUid(), k:c.k || '', bid:c.bid ?? null, lead:c.lead ?? null, bidAt:c.bidAt ?? null};
       const bk = st.liveId + JSON.stringify(bd);
       // a player who has just come up has no bid yet; the pages know that from the live copy
       const fresh = !bd.lead && bd.bid == null && bidSavedK !== st.liveId + bd.k;
@@ -312,7 +317,7 @@ function saveLive(st) {
     }
     // the players list goes in its own document, written only when it changes (it's the big part)
     const sid = sheetIdOf(st), pool = poolData(st), key = sid + JSON.stringify(pool);
-    if (key !== poolSaved) { poolSaved = key; setDoc(doc(db, 'live', sid + '_pool'), {v:1, owner:user.uid, players:pool}).catch(showErr); }
+    if (key !== poolSaved) { poolSaved = key; setDoc(doc(db, 'live', sid + '_pool'), {v:1, owner:ownerUid(), players:pool}).catch(showErr); }
     // the live sheet reads this smaller copy, which changes only when a player comes up, is sold or goes unsold
     // (not on every bid), so people watching the sheet don't cost a read per bid
     const board = boardData(st), bkey = sid + JSON.stringify(board);
@@ -398,7 +403,7 @@ const poolData = st => (st.pool || []).map((p, i) => ({id:p.id, sn:p.sn || i + 1
 function liveData(st) {
   const c = st.current, f = st.flash;
   return {
-    v:1, owner:user.uid, logoId:st.logoId || null, tlId:st.tlId || null, name:st.name || '', theme:st.theme || '', themeCustom:st.themeCustom || null, unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
+    v:1, owner:ownerUid(), logoId:st.logoId || null, tlId:st.tlId || null, name:st.name || '', theme:st.theme || '', themeCustom:st.themeCustom || null, unit:st.unit || '', inc:st.inc, purse:st.purse, phase:st.phase,
     incTiers:(st.incTiers || []).map(t => ({upTo:t.upTo, inc:t.inc})),
     sheetId:sheetIdOf(st),
     cooldown:cleanCooldown(st.cooldown ?? DEFAULT_COOLDOWN), soldWait:cleanWait(st.soldWait ?? DEFAULT_SOLD_WAIT),
@@ -423,7 +428,7 @@ async function createLinks(replace) {
   S.liveId = S.liveId || randToken();
   S.links = replace ? {} : Object.assign({}, S.links);
   for (const t of S.teams) if (!S.links[t.id]) S.links[t.id] = randToken();
-  const links = S.links, liveId = S.liveId, uid = user.uid;
+  const links = S.links, liveId = S.liveId, uid = ownerUid();
   commit();
   try {
     await Promise.all(S.teams.map(t => setDoc(doc(db, 'capLinks', links[t.id]), {liveId, team:t.id, owner:uid})));
@@ -465,7 +470,7 @@ let screenSaved = '';
 function screenData(st) {
   const c = st.current, f = st.flash;
   return {
-    v:1, kind:'screen', owner:user.uid, logoId:st.logoId || null, tlId:st.tlId || null, name:st.name || '', phase:st.phase, theme:st.theme || '', themeCustom:st.themeCustom || null,
+    v:1, kind:'screen', owner:ownerUid(), logoId:st.logoId || null, tlId:st.tlId || null, name:st.name || '', phase:st.phase, theme:st.theme || '', themeCustom:st.themeCustom || null,
     unit:st.unit || '', purse:st.purse, purseAdds:(st.purseAdds || []).map(x => ({all:!!x.all, teams:x.teams || [], amt:x.amt})),
     teams:st.teams.map(t => ({id:t.id, name:t.name, color:t.color})), stopped:st.stopped || {}, rules:st.rules || null,
     showBids:st.showBids !== false, pageSec:st.pageSec ?? null, teamScale:st.teamScale ?? null,
@@ -607,18 +612,20 @@ function receive(st) {
 /* ---------- routing: ?a=<auction id>, #projector, ?admin (the organiser view) ---------- */
 const adminWanted = () => new URLSearchParams(location.search).has('admin');
 let adminViewObj = null; // made the first time the organiser opens it
-const adminView = {render:() => (adminViewObj || (adminViewObj = createAdminView({$, esc, withUnit, setHTML, route:() => route(), tip}))).render()};
-function go(id, projector) {
+const adminView = {render:() => (adminViewObj || (adminViewObj = createAdminView({$, esc, withUnit, setHTML, route:() => route(), tip, me:() => user && user.uid}))).render()};
+function go(id, projector, owner) {
   $('tip').classList.add('hide');
-  history.pushState(null, '', id ? '?a=' + encodeURIComponent(id) + (projector ? '#projector' : '') : location.pathname);
+  history.pushState(null, '', id ? '?a=' + encodeURIComponent(id) + (owner && owner !== user.uid ? '&o=' + encodeURIComponent(owner) : '') + (projector ? '#projector' : '') : location.pathname);
   route();
 }
 function route() {
   if (PUB) return render();
-  const want = user && access === 'ok' && !adminWanted() ? new URLSearchParams(location.search).get('a') : null;
-  if (want !== aid) {
+  const qs = new URLSearchParams(location.search);
+  const want = user && access === 'ok' && !adminWanted() ? qs.get('a') : null;
+  const wantOwner = want && qs.get('o') && isAdmin() ? qs.get('o') : null; // only the organiser manages others' auctions
+  if (want !== aid || wantOwner !== aOwner) {
     if (docUnsub) docUnsub();
-    docUnsub = null; S = null; docMissing = false; aid = want;
+    docUnsub = null; S = null; docMissing = false; aid = want; aOwner = wantOwner; managedEmail = ''; armedShare = '';
     draft = {name:'', role:'', base:null};
     try { bc && bc.close(); } catch (e) {}
     bc = null;
@@ -628,10 +635,17 @@ function route() {
         bc.onmessage = e => { if (e.data && e.data.type === 'auction-state') receive(e.data.state); };
       } catch (e) {}
       docUnsub = onSnapshot(auctionRef(aid), snap => {
-        if (!snap.exists()) { if (!snap.metadata.fromCache && !S) { docMissing = true; render(); } return; }
+        if (!snap.exists()) { if (!snap.metadata.fromCache) { S = null; docMissing = true; render(); } return; }
         docMissing = false;
         receive(snap.data());
-      }, err => { if (err.code === 'permission-denied' && !S) { docMissing = true; render(); } showErr(err); });
+      }, err => {
+        if (err.code === 'permission-denied') { S = null; docMissing = true; render(); return; }
+        showErr(err);
+      });
+      if (aOwner) { // who the organiser handed it to (for the banner)
+        const forId = aid;
+        getDoc(doc(db, 'users', user.uid, 'shared', aid)).then(r => { if (aid === forId && r.exists()) { managedEmail = r.data().email || ''; render(); } }, () => {});
+      }
     }
   }
   render();
@@ -689,6 +703,8 @@ function render() {
   show('homeBtn', !!(user && (aid || view === 'admin')));
   show('openProj', !!S); show('projHere', !!S);
   show('outBtn', !!user && !aid && view !== 'admin');
+  renderShareBar(view);
+  if (view === 'missing') $('missNote').textContent = aOwner ? 'Its owner may have removed your access, or it was moved or deleted. It’s no longer one you manage.' : 'It may have been deleted, or it belongs to a different account.';
 
   if (S) {
     const cur = S.theme || savedTheme();
@@ -718,6 +734,7 @@ function render() {
   } else if (view === 'admin') {
     adminView.render();
   } else if (view === 'list') {
+    syncShared();
     $('tTitle').textContent = 'My auctions';
     $('tSub').textContent = 'Signed in as ' + (user.email || '');
     $('whoami').textContent = 'Signed in as ' + (user.email || '');
@@ -726,14 +743,76 @@ function render() {
     renderApprovals();
   } else if (S) {
     $('tTitle').textContent = S.name || 'BidStumps';
-    $('tSub').textContent = S.phase === 'setup' ? 'Set up the teams, then open the control panel'
-      : `${S.teams.length} teams · purse ${money(S.purse)} each · ${S.sold.length} sold`;
+    $('tSub').textContent = (managing() ? `Managing for ${managedEmail || 'its owner'} · ` : '') + (S.phase === 'setup' ? 'Set up the teams, then open the control panel'
+      : `${S.teams.length} teams · purse ${money(S.purse)} each · ${S.sold.length} sold`);
     if (S.phase === 'setup') renderSetup(); else renderAuction();
     renderRestoreHint();
   } else {
     $('tTitle').textContent = 'BidStumps';
     $('tSub').textContent = '';
   }
+}
+
+// A line above an open auction that someone else can also manage. The organiser (managing an auction they handed
+// over) can take it back or step away; its owner sees that the organiser also manages it, and can remove them.
+let armedShare = '', armedShareTimer, shareBusy = false;
+function renderShareBar(view) {
+  const on = !!S && (view === 'setup' || view === 'auction') && !isProj() && (managing() || (S.mgrs || []).length > 0);
+  show('shareBar', on);
+  if (!on) return;
+  const arm = (k, idle, armed, cls = '') => `<button type="button" class="${cls}${armedShare === k ? ' arm' : ''}" data-share="${k}"${shareBusy ? ' disabled' : ''}>${armedShare === k ? armed : idle}</button>`;
+  if (managing()) {
+    setHTML($('shareBar'), `<div><b>You handed this auction to ${esc(managedEmail || 'someone')}.</b><p class="note">It’s in their account and they can do everything with it. You can still run and change it here until you step away or they remove your access.</p></div>
+      <div class="acts">${arm('back', 'Take it back', 'Tap again: move it to your account')}${arm('leave', 'Step away', 'Tap again: stop managing it', 'danger')}</div>`);
+  } else {
+    setHTML($('shareBar'), `<div><b>Shared with the BidStumps organiser.</b><p class="note">They handed this auction to you and can also open and manage it. Remove their access if you’d rather run it on your own.</p></div>
+      <div class="acts">${arm('remove', 'Remove their access', 'Tap again to remove their access', 'danger')}</div>`);
+  }
+}
+$('shareBar').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-share]'); if (!b || shareBusy || !S) return;
+  const k = b.dataset.share;
+  clearTimeout(armedShareTimer);
+  if (armedShare !== k) { armedShare = k; armedShareTimer = setTimeout(() => { armedShare = ''; render(); }, 4000); return render(); }
+  armedShare = '';
+  if (k === 'remove') { S.mgrs = []; commit(); tip('Done. Only you can manage this auction now.'); return render(); }
+  shareBusy = true; render();
+  const owner = aOwner, id = aid;
+  try {
+    if (k === 'back') { await adminTakeBack(owner, id); shareBusy = false; tip('It’s back in your account.'); go(id); }
+    else { await adminLeave(owner, id); shareBusy = false; tip('You no longer manage it. It stays with its owner.'); go(null); }
+  } catch (err) { shareBusy = false; render(); showErr(err); }
+});
+
+// The organiser's "Shared by you": auctions they handed to someone and still manage (users/<me>/shared/<id>).
+// Each is checked once: the owner may have removed the organiser's access, or deleted it.
+let sharedList = [], sharedUnsub = null, sharedFor = null, sharedMsg = '', sharedBusy = '';
+const sharedState = {}; // id -> 'ok' | 'gone'
+function syncShared() {
+  const want = user && access === 'ok' && isAdmin() && !aid ? user.uid : null;
+  if (want === sharedFor) return;
+  if (sharedUnsub) sharedUnsub();
+  sharedUnsub = null; sharedFor = want;
+  if (!want) return;
+  sharedUnsub = onSnapshot(collection(db, 'users', want, 'shared'), qs => {
+    sharedList = qs.docs.map(d => Object.assign({id:d.id}, d.data())).sort((a, b) => (b.at || 0) - (a.at || 0));
+    for (const x of sharedList) if (!sharedState[x.id + x.owner]) {
+      sharedState[x.id + x.owner] = 'checking';
+      getDoc(doc(db, 'users', x.owner, 'auctions', x.id)).then(r => { sharedState[x.id + x.owner] = r.exists() ? 'ok' : 'gone'; render(); }, () => { sharedState[x.id + x.owner] = 'gone'; render(); });
+    }
+    render();
+  }, () => {});
+}
+function renderShared() {
+  show('sharedCard', isAdmin() && (sharedList.length > 0 || !!sharedMsg));
+  setHTML($('sharedMsg'), sharedMsg ? esc(sharedMsg) : '');
+  setHTML($('sList'), sharedList.map(x => {
+    const st = sharedState[x.id + x.owner], gone = st === 'gone';
+    return `<div class="acard"><div><h3>${esc(x.name || 'Untitled auction')}</h3><p class="note">Handed to <b>${esc(x.email || '')}</b> on ${esc(when(x.at))}${gone ? ' · <span style="color:var(--ball)">they removed your access, or deleted it</span>' : ' · you can still manage it'}</p></div>
+      <div class="acts">${gone ? '' : `<button type="button" class="pri" data-sopen="${esc(x.id)}" data-owner="${esc(x.owner)}">Open</button>
+        <button type="button" class="${sharedArm === 'back:' + x.id ? 'arm' : ''}" data-sact="back:${esc(x.id)}"${sharedBusy ? ' disabled' : ''}>${sharedArm === 'back:' + x.id ? 'Tap again: move it to your account' : 'Take it back'}</button>`}
+        <button type="button" class="danger${sharedArm === 'leave:' + x.id ? ' arm' : ''}" data-sact="leave:${esc(x.id)}"${sharedBusy ? ' disabled' : ''}>${sharedArm === 'leave:' + x.id ? (gone ? 'Tap again to remove' : 'Tap again: stop managing it') : (gone ? 'Remove from list' : 'Step away')}</button></div></div>`;
+  }).join(''));
 }
 
 let armedDel = null, armedDelTimer, armedRestore = null, armedRestoreTimer;
@@ -743,10 +822,12 @@ function renderList() {
   else if (!auctions.some(a => !a.backup)) h = '<p class="empty">No auctions yet. Create your first one above.</p>';
   else h = auctions.filter(a => !a.backup).map(a => {
     const status = a.phase === 'auction' ? `Live · ${(a.sold || []).length} sold` : 'Setting up';
-    return `<div class="acard"><div><h3>${esc(a.name || 'Untitled auction')}</h3><p class="note">${status} · ${(a.teams || []).length} teams · updated ${esc(when(a.updated))}</p></div>
-      <div class="acts"><button type="button" class="pri" data-open="${esc(a.id)}">Open</button><button type="button" data-proj="${esc(a.id)}">Projector screen</button><button type="button" class="danger${armedDel === a.id ? ' arm' : ''}" data-del="${esc(a.id)}">${armedDel === a.id ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
+    const shared = (a.mgrs || []).length ? ' · shared with the BidStumps organiser' : '';
+    return `<div class="acard"><div><h3>${esc(a.name || 'Untitled auction')}</h3><p class="note">${status} · ${(a.teams || []).length} teams · updated ${esc(when(a.updated))}${shared}</p></div>
+      <div class="acts"><button type="button" class="pri" data-open="${esc(a.id)}">Open</button><button type="button" data-proj="${esc(a.id)}">Projector screen</button>${isAdmin() ? `<button type="button" data-xfer="${esc(a.id)}">Transfer</button>` : ''}<button type="button" class="danger${armedDel === a.id ? ' arm' : ''}" data-del="${esc(a.id)}">${armedDel === a.id ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
   }).join('');
   setHTML($('aList'), h);
+  renderShared();
   const copies = auctions.filter(a => a.backup && !(a.expiresAt && a.expiresAt < Date.now() && !a.keep));
   show('backupCard', copies.length > 0);
   setHTML($('bList'), copies.sort((x, y) => (y.backupAt || 0) - (x.backupAt || 0)).map(a => {
@@ -913,7 +994,7 @@ let armedLinks = false, armedLinksTimer, armedOne = null, armedOneTimer;
 // Replace one team's captain link: the old link stops working at once.
 async function renewLink(id) {
   if (!S || !user || !S.links || !S.links[id]) return;
-  const old = S.links[id], tok = randToken(), liveId = S.liveId, uid = user.uid;
+  const old = S.links[id], tok = randToken(), liveId = S.liveId, uid = ownerUid();
   S.links = Object.assign({}, S.links, {[id]:tok});
   commit();
   try {
@@ -933,7 +1014,7 @@ async function makeAuctLink() {
   const old = S.auctLink, tok = randToken();
   S.liveId = S.liveId || randToken();
   S.auctLink = tok;
-  const liveId = S.liveId, uid = user.uid;
+  const liveId = S.liveId, uid = ownerUid();
   commit();
   try {
     await setDoc(doc(db, 'capLinks', tok), {liveId, team:AUCT, owner:uid});
@@ -1094,7 +1175,7 @@ async function uploadLogo(file) {
   try {
     const data = await makeLogo(file);
     const id = S.logoId || randToken();
-    await setDoc(doc(db, 'live', id), {v:1, owner:user.uid, kind:'logo', logo:data, updated:Date.now()});
+    await setDoc(doc(db, 'live', id), {v:1, owner:ownerUid(), kind:'logo', logo:data, updated:Date.now()});
     logoData = data; showLogo(data);
     if (S.logoId !== id) { S.logoId = id; commit(); }
     logoMsgText = 'Logo saved. It shows on the projector, the captains’ pages and the live sheet.';
@@ -1127,7 +1208,7 @@ async function setTeamLogo(tid, file) {
     const next = Object.assign({}, teamLogos);
     if (file) next[tid] = await makeTeamLogo(file); else delete next[tid];
     const id = S.tlId || randToken();
-    await setDoc(doc(db, 'live', id), {v:1, owner:user.uid, kind:'teamlogos', logos:next, updated:Date.now()});
+    await setDoc(doc(db, 'live', id), {v:1, owner:ownerUid(), kind:'teamlogos', logos:next, updated:Date.now()});
     teamLogos = next; tlUrls = teamLogoUrls(next);
     if (S.tlId !== id) { S.tlId = id; tlSubId = id; tlSub = onSnapshot(doc(db, 'live', id), snap => { teamLogos = snap.exists() ? snap.data().logos || {} : {}; tlUrls = teamLogoUrls(teamLogos); render(); pushSheet(S); }, () => {}); commit(); }
     pushSheet(S);
@@ -1188,7 +1269,7 @@ function saveBackup(st, ofId = aid) {
   const data = JSON.parse(JSON.stringify(st)); // keeps liveId and links, so Restore can switch the same links back on
   delete data.id;
   Object.assign(data, {backup:true, backupOf:ofId, backupAt:now, expiresAt:keep ? null : now + BACKUP_DAYS * 86400000, keep, updated:now});
-  setDoc(doc(collection(db, 'users', user.uid, 'auctions')), data).catch(showErr);
+  setDoc(doc(collection(db, 'users', ownerUid(), 'auctions')), data).catch(showErr);
   return {keep};
 }
 // Put a saved copy back into its auction: same teams, sales, players, settings, and the same captain links.
@@ -1204,6 +1285,8 @@ async function restoreBackup(b) {
     data.screenId = orig.screenId || data.screenId || null; // and the projector links
   }
   const open = S && aid === id;
+  // who else manages it stays as it is now (an old copy mustn't give back access its owner has since removed)
+  data.mgrs = ((open ? S : orig) || {}).mgrs || [];
   if (open) clearTimeout(saveTimer); // a half-typed setup change shouldn't land on top of the restored auction
   data.rev = Math.max(orig ? orig.rev || 0 : 0, open ? S.rev || 0 : 0, data.rev || 0) + 1;
   data.updated = Date.now();
@@ -1217,8 +1300,8 @@ async function restoreBackup(b) {
     screenSaved = ''; saveScreen(data); // captain pages and the live sheet show the restored auction straight away
     // links made after the reset stop; the captains' original links work again
     if (orig) for (const tok of allTokens(orig)) if (!keepTok.has(tok)) deleteDoc(doc(db, 'capLinks', tok)).catch(() => {});
-    if (data.liveId) await Promise.all((data.teams || []).filter(t => links[t.id]).map(t => setDoc(doc(db, 'capLinks', links[t.id]), {liveId:data.liveId, team:t.id, owner:user.uid}))
-      .concat(data.auctLink ? [setDoc(doc(db, 'capLinks', data.auctLink), {liveId:data.liveId, team:AUCT, owner:user.uid})] : []));
+    if (data.liveId) await Promise.all((data.teams || []).filter(t => links[t.id]).map(t => setDoc(doc(db, 'capLinks', links[t.id]), {liveId:data.liveId, team:t.id, owner:ownerUid()}))
+      .concat(data.auctLink ? [setDoc(doc(db, 'capLinks', data.auctLink), {liveId:data.liveId, team:AUCT, owner:ownerUid()})] : []));
     await deleteDoc(auctionRef(b.id));
     go(id);
     tip(`Restored “${data.name}” as it was before the reset.`);
@@ -1769,6 +1852,37 @@ $('aList').addEventListener('click', e => {
     const a = auctions.find(x => x.id === id); if (a) dropAuction(a).catch(showErr);
   }
 });
+// "Shared by you" buttons: Open, and two taps (like Delete) for Take it back and Step away
+let sharedArm = '', sharedArmTimer;
+$('sList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || sharedBusy) return;
+  if (b.dataset.sopen) return go(b.dataset.sopen, false, b.dataset.owner);
+  const k = b.dataset.sact; if (!k) return;
+  clearTimeout(sharedArmTimer);
+  if (sharedArm !== k) { sharedArm = k; sharedArmTimer = setTimeout(() => { sharedArm = ''; render(); }, 4000); return render(); }
+  sharedArm = '';
+  runShared(k);
+});
+async function runShared(k) {
+  const act = k.slice(0, k.indexOf(':')), id = k.slice(k.indexOf(':') + 1);
+  const x = sharedList.find(y => y.id === id); if (!x) return;
+  sharedBusy = k; sharedMsg = ''; render();
+  try {
+    if (act === 'back') { await adminTakeBack(x.owner, id); sharedMsg = `“${x.name || 'The auction'}” is back in your auctions.`; }
+    else { await adminLeave(x.owner, id); sharedMsg = sharedState[x.id + x.owner] === 'gone' ? `Removed “${x.name || 'the auction'}” from this list.` : `You no longer manage “${x.name || 'the auction'}”. It stays with ${x.email || 'its owner'}.`; }
+  } catch (err) {
+    sharedMsg = err.status === 404 || err.code === 'not-found' ? 'It isn’t there any more: they may have deleted it. Use Remove from list.' : 'Couldn’t do that: ' + (err.message || err);
+  }
+  sharedBusy = ''; render();
+}
+// the organiser's Transfer button on their own auctions opens it in the organiser view, at the transfer form
+$('aList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-xfer]'); if (!b) return;
+  e.stopImmediatePropagation();
+  history.pushState(null, '', '?admin&u=' + encodeURIComponent(user.uid) + '&x=' + encodeURIComponent(b.dataset.xfer) + '&t=1');
+  route();
+  window.scrollTo(0, 0);
+}, true);
 $('importBtn').addEventListener('click', () => {
   const old = readOld(); if (!old) return;
   const ref = doc(collection(db, 'users', user.uid, 'auctions'));

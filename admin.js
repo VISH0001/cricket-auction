@@ -4,12 +4,17 @@
 // its live connection, so the owner sees nothing. Edits happen only after "Edit details", and are saved only when
 // the organiser confirms the list of changes; the server refuses the save if the auction changed meanwhile.
 // Addresses: ?admin (all accounts) · ?admin&u=<account> (their auctions) · ?admin&u=<account>&x=<auction>
-import { adminUsers, adminAuctions, adminSaveAuction } from './cloud-auth.js?v=202612261038';
+// (&t=1 jumps to the auction's transfer form).
+// Transfer hands an auction to an email: it moves into that account, which can then do everything with it; the
+// organiser keeps managing it (Shared by you on My auctions) until they take it back, step away, or the owner removes them.
+import { adminUsers, adminAuctions, adminSaveAuction, adminTransfer, adminTakeBack, adminLeave } from './cloud-auth.js?v=202612261803';
 
 const ROLES = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper'];
 
 export function createAdminView(ctx) {
-  const {$, esc, withUnit, setHTML, route, tip} = ctx;
+  const {$, esc, withUnit, setHTML, route, tip, me} = ctx;
+  let xferEmail = '', xferMsg = '', xferBad = false, xferBusy = false, focusedFor = '';
+  let confirmAct = 'save';     // what the confirmation dialog's Yes does: save | transfer | back | leave
   let users = null, usersErr = '', usersLoading = false;
   const byUid = {};            // account id -> {list, err, loading}
   let shell = '';              // which page's frame is drawn, so typing in the search box isn't interrupted
@@ -29,10 +34,10 @@ export function createAdminView(ctx) {
     return day(ts);
   }
   const via = v => v === 'google' ? 'with Google' : v === 'code' ? 'with an email code' : v === 'password' ? 'with a password (before codes)' : '';
-  const params = () => { const u = new URLSearchParams(location.search); return {u:u.get('u') || '', x:u.get('x') || ''}; };
+  const params = () => { const u = new URLSearchParams(location.search); return {u:u.get('u') || '', x:u.get('x') || '', t:u.get('t') === '1'}; };
   function nav(u, x) {
     history.pushState(null, '', '?admin' + (u ? '&u=' + encodeURIComponent(u) : '') + (x ? '&x=' + encodeURIComponent(x) : ''));
-    editing = null; saveErr = '';
+    editing = null; saveErr = ''; xferEmail = ''; xferMsg = ''; xferBad = false;
     route();
     window.scrollTo(0, 0);
   }
@@ -110,7 +115,7 @@ export function createAdminView(ctx) {
     if (st.err) return setHTML($('adminBody'), `<div class="card"><p class="msg bad">${esc(st.err)}</p></div>`);
     const main = st.list.filter(a => !a.backup).sort((a, b) => (b.updated || 0) - (a.updated || 0));
     const copies = st.list.filter(a => a.backup).sort((a, b) => (b.backupAt || 0) - (a.backupAt || 0));
-    const row = (a, note) => `<div class="urow"><div><h3>${esc(a.name || 'Untitled auction')}</h3><p class="note">${note}</p></div>
+    const row = (a, note) => `<div class="urow"><div><h3>${esc(a.name || 'Untitled auction')}</h3><p class="note">${note}${uid !== me() && (a.mgrs || []).includes(me()) ? ' · <b>you handed it over and still manage it</b>' : ''}</p></div>
       <div class="acts"><button type="button" class="pri" data-ax="${esc(a.id)}">View details</button></div></div>`;
     setHTML($('adminBody'), `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Auctions (${main.length})</h2><button type="button" data-adm="reload">Refresh</button></div>
       <div class="alist">${main.map(a => row(a, `${esc(status(a))} · ${(a.teams || []).length} teams · ${(a.pool || []).length} players in the list · made ${esc(day(a.created))} · last changed ${esc(ago(a.updated))}`)).join('') || '<p class="empty">They haven’t made an auction yet.</p>'}</div></div>
@@ -130,6 +135,7 @@ export function createAdminView(ctx) {
     $('admLead').textContent = `${who ? who.email + ' · ' : ''}${status(a0)} · made ${day(a0.created)} · last changed ${ago(a0.updated)}`;
     // while editing, the page is drawn once: typing only updates the draft, so nothing jumps under the cursor
     if (editing && shell === key) { setHTML($('admBar'), editBar(a0)); return; }
+    if (params().t && focusedFor !== key && !a0.backup) { focusedFor = key; setTimeout(() => { const el = $('admXferEmail'); if (el) { el.scrollIntoView({block:'center'}); el.focus(); } }, 0); }
     shell = key;
     const a = editing ? editing.draft : a0, ed = !!editing;
     const money = n => esc(withUnit(n || 0, a.unit));
@@ -175,11 +181,80 @@ export function createAdminView(ctx) {
       <div class="card"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">Details</h2>
         ${ed ? '' : `<div class="acts"><button type="button" data-adm="reload">Refresh</button><button type="button" data-adm="edit">Edit details</button></div>`}</div>
         <div class="kv">${kv.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></div>
+      ${ed || a0.backup ? '' : whoCard(uid, a0)}
       <div class="card"><h2>Teams (${(a.teams || []).length})</h2>${tbl(`<th>Team</th>${ed ? '<th>Colour</th>' : ''}<th class="r">Players</th><th class="r">Spent</th><th class="r">Purse left</th>`, teamsRows, 'No teams.')}</div>
       <div class="card"><h2>Sold (${(a.sold || []).length})</h2>${tbl('<th class="r">#</th><th>Player</th><th>Role</th><th>Team</th><th class="r">Price</th>', soldRows, 'Nobody sold yet.')}</div>
       <div class="card"><h2>Unsold (${(a.unsold || []).length})</h2>${tbl('<th class="r">#</th><th>Player</th><th>Role</th><th class="r">Base price</th>', unsoldRows, 'Nobody unsold.')}</div>
       <div class="card"><h2>Players list (${(a.pool || []).length})</h2>${tbl(`<th class="r">No.</th><th>Player</th><th>Role</th><th class="r">Base price</th><th>Details</th>${anyUnavail ? '<th>Unavailable</th>' : ''}<th>Status</th>`, poolRows, 'No players list uploaded.')}</div>`);
   }
+  // who runs this auction, and handing it to someone else
+  function whoCard(uid, a0) {
+    const mine = uid === me(), managed = !mine && (a0.mgrs || []).includes(me());
+    const owner = (userOf(uid) || {}).email || 'this account';
+    return `<div class="card" id="admWho"><h2>Who runs it</h2>
+      <p class="note" style="margin:-4px 0 12px">${mine ? 'It’s in your own account.' : `It’s in <b>${esc(owner)}</b>’s account.`}${managed ? ' You handed it to them and can still manage it.' : ''}</p>
+      ${managed ? `<div class="acts" style="margin-bottom:16px"><button type="button" class="pri" data-adm="openm">Open it</button><button type="button" data-adm="back"${xferBusy ? ' disabled' : ''}>Take it back</button><button type="button" class="danger" data-adm="leave"${xferBusy ? ' disabled' : ''}>Step away</button></div>` : ''}
+      <form id="admXfer" class="xfer" novalidate>
+        <label for="admXferEmail"><b>Transfer it to someone</b></label>
+        <p class="note" style="margin:2px 0 8px">It moves into the account for this email (made for them if they’ve never signed in). They can do everything with it, including deleting it and removing your access. You keep access, under Shared by you on My auctions. Captain links, the projector and the live sheet keep working.</p>
+        <div class="xrow"><input id="admXferEmail" type="email" autocomplete="off" placeholder="their@email.com" value="${esc(xferEmail)}" aria-describedby="admXferMsg"><button type="submit" class="go"${xferBusy ? ' disabled' : ''}>${xferBusy ? 'Working…' : 'Transfer'}</button></div>
+        <p class="msg${xferBad ? ' bad' : ''}" id="admXferMsg" role="status">${esc(xferMsg)}</p>
+      </form></div>`;
+  }
+  const xferErr = e => ({'auth/invalid-email':'That email doesn’t look right.', 'same-owner':'It’s already in that account.', exists:'That account already has an auction with the same id. Nothing was moved.', 'not-found':'This auction isn’t there any more. Refresh to see the latest.', 'is-copy':'Saved copies move with their auction; transfer the auction itself.'})[e.code] || 'Couldn’t do that: ' + (e.message || e);
+  function ask(act, h, lead, items, yes) {
+    confirmAct = act;
+    $('admConfirmH').textContent = h;
+    $('admConfirmLead').textContent = lead;
+    setHTML($('admConfirmList'), items.map(t => `<li>${esc(t)}</li>`).join(''));
+    $('admConfirmYes').textContent = yes;
+    $('admConfirm').showModal();
+  }
+  function askTransfer() {
+    const {u, x} = params(), a = (byUid[u] && byUid[u].list || []).find(y => y.id === x); if (!a) return;
+    const email = xferEmail.trim().toLowerCase(), owner = (userOf(u) || {}).email || '';
+    xferBad = true;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { xferMsg = 'Type the email of the person who should get it.'; return route(); }
+    if (email === owner.toLowerCase()) { xferMsg = 'It’s already in that account.'; return route(); }
+    xferMsg = ''; xferBad = false; route();
+    const toMe = email === String((userOf(me()) || {}).email || '').toLowerCase();
+    ask('transfer', 'Transfer this auction?', `“${a.name || 'Untitled auction'}” moves from ${owner || 'this account'} to ${email}.`,
+      toMe ? ['It goes into your own auctions.', 'Captain links, the projector and the live sheet keep working.']
+        : [`${email} can run it, change it, delete it and remove your access.`, 'You keep access: it’s under Shared by you on My auctions.', 'Captain links, the projector and the live sheet keep working.', ...(a.phase === 'auction' ? ['It’s live: an open control panel in the current account closes, so make sure nobody is running it right now.'] : [])],
+      'Yes, transfer it');
+  }
+  async function doMove() {
+    const {u, x} = params(), act = confirmAct;
+    const a = (byUid[u] && byUid[u].list || []).find(y => y.id === x) || {};
+    xferBusy = true; xferMsg = ''; xferBad = false; route();
+    try {
+      if (act === 'transfer') {
+        const r = await adminTransfer(u, x, xferEmail.trim());
+        delete byUid[u]; delete byUid[r.owner]; users = null; usersErr = '';
+        xferBusy = false;
+        tip(r.owner === me() ? `“${a.name || 'The auction'}” is now in your auctions.` : `Transferred to ${r.email}. You can still manage it from My auctions → Shared by you.`);
+        loadUsers();
+        return nav(r.owner, x);
+      }
+      if (act === 'back') {
+        await adminTakeBack(u, x);
+        delete byUid[u]; delete byUid[me()]; users = null; usersErr = '';
+        xferBusy = false; tip(`“${a.name || 'The auction'}” is back in your auctions.`);
+        loadUsers();
+        return nav(me(), x);
+      }
+      if (act === 'leave') {
+        await adminLeave(u, x);
+        delete byUid[u];
+        xferBusy = false; tip('You no longer manage it. It stays with its owner.');
+        loadAuctions(u);
+        return route();
+      }
+    } catch (e) { xferMsg = xferErr(e); xferBad = true; }
+    xferBusy = false;
+    route();
+  }
+
   function editBar(a0) {
     return `<div class="editbar"><p><b>Editing ${esc((userOf(editing.uid) || {}).email || 'this account')}’s auction.</b> Nothing is saved until you tap Save changes and confirm.${a0.phase === 'auction' ? ' It’s live: if their control panel is open, it shows your changes straight away.' : ''}${saveErr ? `<br><span class="msg bad">${esc(saveErr)}</span>` : ''}</p>
       <div class="acts"><button type="button" data-adm="cancel">Cancel</button>${saveErr && /changed/.test(saveErr) ? '<button type="button" data-adm="reload">Reload it</button>' : `<button type="button" class="go" data-adm="save"${saving ? ' disabled' : ''}>${saving ? 'Saving…' : 'Save changes'}</button>`}</div></div>`;
@@ -215,6 +290,9 @@ export function createAdminView(ctx) {
     if (!String(d.name || '').trim()) { saveErr = 'The tournament name can’t be empty.'; return route(); }
     if ((d.teams || []).some(t => !String(t.name || '').trim())) { saveErr = 'Every team needs a name.'; return route(); }
     saveErr = '';
+    confirmAct = 'save';
+    $('admConfirmH').textContent = 'Save these changes?';
+    $('admConfirmYes').textContent = 'Yes, save changes';
     $('admConfirmLead').textContent = `${ch.length} change${ch.length === 1 ? '' : 's'} to “${editing.base.name || 'Untitled auction'}”, owned by ${(userOf(editing.uid) || {}).email || 'this account'}. They’ll see these in their auction.`;
     setHTML($('admConfirmList'), ch.map(c => `<li><b>${esc(c.label)}:</b> ${esc(c.from || '(empty)')} → ${esc(c.to || '(empty)')}</li>`).join(''));
     $('admConfirm').showModal();
@@ -257,12 +335,25 @@ export function createAdminView(ctx) {
       return route();
     }
     if (act === 'cancel') { editing = null; saveErr = ''; return route(); }
+    if (act === 'openm') { history.pushState(null, '', '?a=' + encodeURIComponent(x) + '&o=' + encodeURIComponent(u)); return route(); }
+    if (act === 'back' || act === 'leave') {
+      const a = (byUid[u] && byUid[u].list || []).find(y => y.id === x) || {}, owner = (userOf(u) || {}).email || 'its owner';
+      return act === 'back'
+        ? ask('back', 'Take this auction back?', `“${a.name || 'Untitled auction'}” moves from ${owner} back to your account.`, [`It leaves ${owner}’s auctions.`, 'Captain links, the projector and the live sheet keep working.'], 'Yes, take it back')
+        : ask('leave', 'Step away from this auction?', `“${a.name || 'Untitled auction'}” stays with ${owner}.`, ['It leaves your Shared by you list and you stop managing it.', 'You can still see it here in the organiser view.'], 'Yes, step away');
+    }
     if (act === 'save') return askSave();
   });
   $('admConfirmNo').addEventListener('click', () => $('admConfirm').close());
-  $('admConfirmYes').addEventListener('click', doSave);
+  $('admConfirmYes').addEventListener('click', () => { if (confirmAct === 'save') return doSave(); $('admConfirm').close(); doMove(); });
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'admXfer') return;
+    e.preventDefault();
+    if (!xferBusy) askTransfer();
+  });
   document.addEventListener('input', e => {
     if (e.target.id === 'admSearch') { q = e.target.value.trim(); return route(); }
+    if (e.target.id === 'admXferEmail') { xferEmail = e.target.value; return; }
     const el = e.target.closest && e.target.closest('#adminView [data-ed]');
     if (!el || !editing) return;
     const v = el.dataset.t === 'num' ? (el.value === '' ? 0 : Number(el.value)) : el.value;

@@ -110,3 +110,9 @@ export const adminUsers = () => admin('users').then(d => d.users || []);
 export const adminAuctions = uid => admin('auctions?uid=' + encodeURIComponent(uid)).then(d => d.auctions || []);
 // baseRev: the auction's rev when it was loaded; refused (code 'changed') if they've changed it since
 export const adminSaveAuction = (uid, id, data, baseRev) => admin('auction', {uid, id, data, baseRev});
+// Hand an auction (in account uid) to an email: it moves to their account and the organiser keeps managing it.
+export const adminTransfer = (uid, id, email) => admin('transfer', {uid, id, email});
+// Move a handed-over auction back into the organiser's own account.
+export const adminTakeBack = (uid, id) => admin('takeback', {uid, id});
+// Stop managing a handed-over auction (it stays with its owner).
+export const adminLeave = (uid, id) => admin('leave', {uid, id});

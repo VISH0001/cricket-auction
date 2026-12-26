@@ -194,6 +194,9 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .acard .pri{background:var(--field);color:#fff;border-color:var(--field)}
 .restorehint{border-color:var(--ball);border-width:2px}
 .restorehint p{margin:4px 0 0}
+.sharebar{border-color:var(--accent);border-width:2px;margin-bottom:16px}
+.sharebar p{margin:4px 0 0}
+#sharedMsg:empty{display:none}
 .acard .pri.arm{background:var(--ball);border-color:var(--ball);color:var(--ballInk,#fff)}
 </style>
 <div class="pagehead"><h2>Welcome to BidStumps</h2><p class="note" id="whoami"></p></div>
@@ -211,6 +214,12 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 <div class="card">
   <h2>Your auctions</h2>
   <div class="alist" id="aList"></div>
+</div>
+<div class="card hide" id="sharedCard">
+  <h2>Shared by you</h2>
+  <p class="note" style="margin:-4px 0 12px">Auctions you handed to someone. They’re in that person’s account and they run them; you can still open and manage them until you step away or they remove your access.</p>
+  <p class="msg" id="sharedMsg" role="status"></p>
+  <div class="alist" id="sList"></div>
 </div>
 <div class="card hide" id="adminCard">
   <h2>Organiser view</h2>
@@ -232,6 +241,8 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 <section id="adminView" class="hide">
 <style>
 #adminView{display:grid;gap:18px}
+#adminBody{display:grid;gap:18px;align-content:start}
+#admBar:empty{display:none}
 .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:15px;color:rgba(247,244,234,.85);margin-top:-6px}
 .crumbs button{min-height:32px;padding:0 4px;border:0;background:none;color:#fff;text-decoration:underline;font-weight:600}
 .crumbs span{color:rgba(247,244,234,.6)}
@@ -250,6 +261,9 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 .atbl input,.atbl select{min-height:38px;padding:0 8px;font-size:15px}
 .atbl input[type=color]{width:44px;padding:2px}
 .tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.xfer .xrow{display:flex;flex-wrap:wrap;gap:8px}
+.xfer .xrow input{flex:1 1 220px;min-width:0}
+.xfer .msg:empty{display:none}
 .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 18px}
 .kv div{min-width:0}
 .kv span{display:block;font-size:13px;color:var(--mute);font-weight:600}
@@ -275,9 +289,10 @@ input[type=color]{padding:3px;width:48px;flex:none;cursor:pointer}
 </section>
 
 <section id="missingView" class="hide">
-  <div class="card"><h2>Auction not found</h2><p class="note">It may have been deleted, or it belongs to a different account.</p><button type="button" id="missHome" style="margin-top:12px">Go to my auctions</button></div>
+  <div class="card"><h2>Auction not found</h2><p class="note" id="missNote">It may have been deleted, or it belongs to a different account.</p><button type="button" id="missHome" style="margin-top:12px">Go to my auctions</button></div>
 </section>
 
+<div class="card acard sharebar hide" id="shareBar" role="status"></div>
 <section id="setup" class="hide">
 <style>
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
@@ -580,7 +595,7 @@ tr.stopped td{opacity:.75}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612261038" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612261803" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolClear" class="danger hide">Remove list</button>
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
@@ -809,6 +824,6 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612261038"></script>
+<script type="module" src="app.js?v=202612261803"></script>
 </body>
 </html>
