@@ -1,0 +1,43 @@
+import asyncio
+from playwright.async_api import async_playwright
+exec(open('/home/claude/test/t3.py').read().split('\nasync def main')[0])
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        ctx = await b.new_context(viewport={'width':1280,'height':1000}); await setup_routes(ctx)
+        await ctx.route('https://drive.google.com/thumbnail**', lambda r: r.fulfill(path='/home/claude/test/sheet/face.jpg', content_type='image/jpeg'))
+        errs=[]; page = await ctx.new_page(); page.on('pageerror', lambda e: errs.append(str(e)))
+        await page.goto(URL + 'app.html'); await page.wait_for_timeout(300)
+        await page.fill('#aEmail','v@example.com'); await page.click('#sendBtn'); await page.fill('#aCode', await devcode(page)); await page.wait_for_timeout(400)
+        await page.fill('#newName','IISc Premier League'); await page.click('#newForm button'); await page.wait_for_timeout(400)
+        await page.set_input_files('#poolFile', '/home/claude/test/sheet/filled.xlsx'); await page.wait_for_timeout(400)
+        await page.click('#startBtn'); await page.fill('#swIn','0'); await page.wait_for_timeout(300)
+        print('switch on by default:', await page.is_checked('#showBids'))
+        pr = await ctx.new_page(); await pr.set_viewport_size({'width':1920,'height':1080}); pr.on('pageerror', lambda e: errs.append('PR:'+str(e)))
+        await pr.goto(page.url+'#projector'); await pr.wait_for_timeout(400)
+        await page.fill('#snIn','2'); await page.click('#snForm button'); await pr.wait_for_timeout(600)
+        print('no bids yet -> list hidden:', not await pr.is_visible('#pRecent'))
+        teams = ['t1','t2','t3','t4']
+        for i in range(12):
+            await page.click(f'button[data-team={teams[i%4]}]'); await pr.wait_for_timeout(250)
+            if i == 6:
+                marker = await pr.evaluate("(()=>{const li=document.querySelector('#pRecent li');li.dataset.mark='kept';return li.textContent})()")
+        rows = await pr.evaluate("[...document.querySelectorAll('#pRecent li')].map(li=>li.textContent.replace(/\\s+/g,' ').trim())")
+        print('rows:', len(rows), '| top:', rows[0], '| bottom:', rows[-1])
+        print('the bid marked at the top 5 bids ago is now at position:', await pr.evaluate("[...document.querySelectorAll('#pRecent li')].findIndex(li=>li.dataset.mark==='kept')"))
+        await pr.wait_for_timeout(150); await page.click('button[data-team=t1]'); await pr.wait_for_timeout(120)
+        print('newest is animating in:', await pr.evaluate("document.querySelector('#pRecent li').classList.contains('in')"))
+        await pr.wait_for_timeout(700)
+        await pr.screenshot(path='/home/claude/test/rb-proj.png')
+        fits = await pr.evaluate("(()=>{const s=document.getElementById('stage').getBoundingClientRect(),r=document.querySelector('.rb').getBoundingClientRect();return r.bottom<=s.bottom+1 && r.top>=s.top-1})()")
+        print('right column fits on the stage:', fits)
+        await page.click('#undoBidBtn'); await pr.wait_for_timeout(400)
+        print('after undo, top:', (await pr.inner_text('#pRecent li:first-child')).replace('\n',' '))
+        await page.uncheck('#showBids'); await pr.wait_for_timeout(800)
+        print('switched off -> list on projector:', await pr.locator('#pRecent').count())
+        await page.check('#showBids'); await pr.wait_for_timeout(800)
+        print('switched on -> rows:', await pr.locator('#pRecent li').count())
+        await page.click('#soldBtn'); await pr.wait_for_timeout(300); await page.fill('#snIn','5'); await page.click('#snForm button'); await pr.wait_for_timeout(7000)
+        print('next player -> rows reset:', await pr.locator('#pRecent li').count())
+        print('errors:', errs); await b.close()
+asyncio.run(main())

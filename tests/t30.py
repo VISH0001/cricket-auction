@@ -1,0 +1,32 @@
+import asyncio
+from playwright.async_api import async_playwright
+exec(open('/home/claude/test/t3.py').read().split('\nasync def main')[0])
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        ctx = await b.new_context(viewport={'width':1280,'height':1000}); await setup_routes(ctx)
+        errs=[]; page = await ctx.new_page(); page.on('pageerror', lambda e: errs.append(str(e)))
+        await page.goto(URL + 'app.html'); await page.wait_for_timeout(300)
+        await page.fill('#aEmail','v@example.com'); await page.click('#sendBtn'); await page.fill('#aCode', await devcode(page)); await page.wait_for_timeout(400)
+        await page.fill('#newName','Themes'); await page.click('#newForm button'); await page.wait_for_timeout(400)
+        await page.click('#startBtn'); await page.fill('#swIn','0'); await page.wait_for_timeout(300)
+        print('swatches:', await page.locator('#tp-proj [data-themes] .sw').count())
+        await page.click('#capBody button[data-act=make]'); await page.wait_for_timeout(400)
+        cap = await ctx.new_page(); await cap.set_viewport_size({'width':390,'height':844}); await cap.goto((await page.locator('#capBody .url').all_inner_texts())[0])
+        pr = await ctx.new_page(); await pr.set_viewport_size({'width':1920,'height':1080}); await pr.goto(page.url+'#projector'); await pr.wait_for_timeout(500)
+        await page.fill('#pName','Rohit Sharma'); await page.click('#bringBtn'); await page.click('button[data-team=t2]'); await page.wait_for_timeout(300)
+        await page.click('#auction button[data-theme=blackgold]'); await pr.wait_for_timeout(700)
+        print('black & gold -> SOLD text colour:', await page.evaluate("getComputedStyle(document.getElementById('soldBtn')).color"), '| projector field:', await pr.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--field')"))
+        await pr.screenshot(path='/home/claude/test/th-blackgold.png')
+        await page.click('#auction button[data-theme=custom]'); await page.wait_for_timeout(300)
+        print('custom pickers shown:', await page.locator('#auction [data-cc]').count())
+        await page.evaluate("(()=>{const i=document.querySelector('#auction [data-cc=field]');i.value='#0f766e';i.dispatchEvent(new Event('input',{bubbles:true}));const j=document.querySelector('#auction [data-cc=accent]');j.value='#f43f5e';j.dispatchEvent(new Event('input',{bubbles:true}))})()")
+        await pr.wait_for_timeout(1200); await cap.wait_for_timeout(300)
+        print('custom -> projector:', await pr.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--field')+' '+getComputedStyle(document.documentElement).getPropertyValue('--ball')"), '| captain:', await cap.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--field')"))
+        await pr.screenshot(path='/home/claude/test/th-custom.png')
+        for th in ['sunset','paper','emerald']:
+            await page.click(f'#auction button[data-theme={th}]'); await pr.wait_for_timeout(700)
+            await pr.screenshot(path=f'/home/claude/test/th-{th}.png')
+        await page.screenshot(path='/home/claude/test/th-picker.png', full_page=True)
+        print('errors:', errs); await b.close()
+asyncio.run(main())

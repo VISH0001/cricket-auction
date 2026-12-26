@@ -8,3 +8,6 @@ wrangler.jsonc
 README.md
 .gitignore
 worker.js
+tests/
+tools/
+CLAUDE.md

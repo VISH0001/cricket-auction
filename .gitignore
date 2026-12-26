@@ -1,2 +1,6 @@
 .wrangler/
 node_modules/
+tests/*.png
+tests/out*/
+tests/__pycache__/
+__pycache__/

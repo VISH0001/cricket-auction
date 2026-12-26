@@ -1,0 +1,67 @@
+import asyncio, json
+from playwright.async_api import async_playwright
+exec(open('/home/claude/test/t3.py').read().split('\nasync def main')[0])
+DB = "JSON.parse(localStorage.getItem('mockDb')||'{}')"
+async def db(page): return json.loads(await page.evaluate(f"JSON.stringify({DB})"))
+async def body(p): return (await p.inner_text('#accBody')).replace('\n', ' ')[:150] if await p.is_visible('#accBody') else '(no access screen)'
+async def signup(p, email):
+    await p.fill('#aEmail', email); await p.click('#sendBtn'); await p.fill('#aCode', await devcode(p)); await p.wait_for_timeout(500)
+async def signin(p, email):
+    await p.fill('#aEmail', email); await p.click('#sendBtn'); await p.fill('#aCode', await devcode(p)); await p.wait_for_timeout(600)
+async def out(p):
+    await p.evaluate("localStorage.removeItem('mockCur')"); await p.reload(); await p.wait_for_timeout(500)
+async def main():
+    async with async_playwright() as pw:
+        b = await pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        ctx = await b.new_context(viewport={'width':1280,'height':1000}); await setup_routes(ctx)
+        await ctx.add_init_script("localStorage.setItem('mockStrict','1')")
+        errs=[]; p1 = await ctx.new_page(); p1.on('pageerror', lambda e: errs.append(str(e)))
+        p2 = await ctx.new_page()
+        await p1.goto(URL + 'app.html'); await p1.wait_for_timeout(400); await p2.goto(URL + 'version.json')
+        await signup(p1, 'new@x.com')
+        print('after sign-up:', await body(p1))
+        print('confirmation email sent to:', await p1.evaluate("localStorage.getItem('mockVerifySent')"))
+        await p1.click('#accBody button[data-acc=check]'); await p1.wait_for_timeout(300)
+        print('clicked check too early:', await body(p1))
+        await p2.evaluate("localStorage.setItem('mockVerified', JSON.stringify(['new@x.com']))")
+        await p1.click('#accBody button[data-acc=check]'); await p1.wait_for_timeout(600)
+        print('after confirming:', await body(p1))
+        print('request:', (await db(p1)).get('requests/uid_new_x_com'))
+        print('My auctions hidden while waiting:', not await p1.is_visible('#listView'))
+        # the organiser approves from another device: the waiting page opens by itself
+        await p2.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('mockDb'));d['approved/uid_new_x_com']={email:'new@x.com',at:Date.now()};localStorage.setItem('mockDb',JSON.stringify(d));})()")
+        await p1.wait_for_timeout(700)
+        print('approved -> My auctions shown:', await p1.is_visible('#listView'), '| approvals card (not admin):', await p1.is_visible('#approvalCard'))
+        # second user, then the admin declines them
+        await out(p1); await signup(p1, 'decl@x.com')
+        await p2.evaluate("localStorage.setItem('mockVerified', JSON.stringify(['new@x.com','decl@x.com']))")
+        await p1.click('#accBody button[data-acc=check]'); await p1.wait_for_timeout(600)
+        print('decl waiting:', (await body(p1))[:60])
+        await out(p1); await signup(p1, 'organiser@example.com')
+        print('admin before confirming email:', (await body(p1))[:60])
+        await p2.evaluate("localStorage.setItem('mockVerified', JSON.stringify(['new@x.com','decl@x.com','organiser@example.com']))")
+        await p1.click('#accBody button[data-acc=check]'); await p1.wait_for_timeout(700)
+        print('admin card:', (await p1.inner_text('#approvalCard')).replace('\n', ' | ')[:300])
+        await p1.screenshot(path='/home/claude/test/ap-admin.png', full_page=True)
+        await p1.click('#apBody button[data-ap=no]'); await p1.wait_for_timeout(500)
+        print('after decline:', (await p1.inner_text('#apBody')).replace('\n', ' | ')[:200])
+        await p1.click('#apBody button[data-ap=rm]'); await p1.wait_for_timeout(100)
+        print('remove armed:', await p1.inner_text('#apBody button[data-ap=rm]'))
+        await p1.click('#apBody button[data-ap=rm]'); await p1.wait_for_timeout(500)
+        print('approved after removal:', 'approved/uid_new_x_com' in await db(p1))
+        await out(p1); await signin(p1, 'decl@x.com')
+        print('declined user sees:', (await body(p1))[:80])
+        await out(p1); await signin(p1, 'new@x.com')
+        print('removed user sees:', (await body(p1))[:60], '| asked again:', (await db(p1)).get('requests/uid_new_x_com', {}).get('status'))
+        # admin approves the declined one
+        await out(p1); await signin(p1, 'organiser@example.com')
+        btn = p1.locator('#apBody .acard', has_text='decl@x.com').locator('button[data-ap=ok]')
+        await btn.click(); await p1.wait_for_timeout(500)
+        d = await db(p1)
+        print('decl approved:', 'approved/uid_decl_x_com' in d, '| request removed:', 'requests/uid_decl_x_com' not in d)
+        await p1.screenshot(path='/home/claude/test/ap-admin2.png', full_page=True)
+        await out(p1); await signin(p1, 'decl@x.com')
+        print('decl now sees My auctions:', await p1.is_visible('#listView'))
+        print('errors:', errs)
+        await b.close()
+asyncio.run(main())
