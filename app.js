@@ -2,19 +2,19 @@
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, adminTakeBack, adminLeave, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612262342';
+} from './cloud-auth.js?v=202612270005';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612262342';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612262342';
-import { createAdminView } from './admin.js?v=202612262342';
-import { readPlayersFile } from './players.js?v=202612262342';
+} from './cloud-db.js?v=202612270005';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612270005';
+import { createAdminView } from './admin.js?v=202612270005';
+import { readPlayersFile } from './players.js?v=202612270005';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '26 Dec, 11:42 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '27 Dec, 12:05 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -1153,7 +1153,19 @@ function renderPool() {
 let ed = null, edArm = '', edArmTimer;
 // lists from before serial numbers existed number players by their place; fix those numbers before the list changes
 function fixSerials() { (S.pool || []).forEach((p, i) => { if (!p.sn) p.sn = i + 1; }); }
-const nextSn = () => Math.max(0, ...(S.pool || []).map(snOf), ...(S.removed || []).map(p => p.sn || 0)) + 1;
+const nextSn = () => Math.max(0, ...(S.pool || []).map(snOf)) + 1;
+// Numbers have no gaps: removing no. n moves everyone after it up one (6 becomes 5, 7 becomes 6 …), and putting
+// a player back at no. n moves everyone from n down one to make room. d = -1 closes the gap at n, d = +1 opens one.
+// Players removed earlier keep the number they'd come back at, the range for Random player keeps the same players,
+// and the player on the block shows their new number.
+function renumber(n, d) {
+  const hit = sn => d < 0 ? sn > n : sn >= n;
+  for (const q of S.pool || []) if (hit(q.sn)) q.sn += d;
+  for (const r of S.removed || []) if (r.sn && hit(r.sn)) r.sn += d;
+  if (S.pickFrom != null && S.pickFrom > n) S.pickFrom += d;
+  if (S.pickTo != null && S.pickTo >= n) S.pickTo += d;
+  const c = S.current, cp = c && c.pid && poolById(c.pid); if (cp) c.sn = cp.sn;
+}
 function edTarget() {
   if (!ed || !S) return null;
   if (ed.kind === 'p') { const p = poolById(ed.id); return p ? {p, st:poolStatus(p), sale:S.sold.find(x => x.pid === p.id) || null} : null; }
@@ -1203,7 +1215,7 @@ function edRenderButtons() {
   $('peRemove').disabled = !canRemove;
   $('peRemove').textContent = edArm === 'remove' ? 'Tap again to remove' : 'Remove from the auction';
   $('peRemove').classList.toggle('arm', edArm === 'remove');
-  $('peRemoveNote').textContent = ed.kind !== 'p' ? '' : k === 'sold' ? 'To remove a sold player, cancel the sale first.' : k === 'block' ? 'They’re on the block: take them off the block first to remove them.' : 'Removing takes them out of the auction, the live sheet and the exports. You can put them back later.';
+  $('peRemoveNote').textContent = ed.kind !== 'p' ? '' : k === 'sold' ? 'To remove a sold player, cancel the sale first.' : k === 'block' ? 'They’re on the block: take them off the block first to remove them.' : 'Removing takes them out of the auction, the live sheet and the exports, and the players after them move up one number, so there’s no gap. You can put them back later.';
   show('peRemoveNote', !!$('peRemoveNote').textContent);
   if (tg.sale) {
     $('peCancelSale').textContent = edArm === 'cancel' ? (ed.kind === 's' ? 'Tap again: cancel the sale (they go to Unsold)' : 'Tap again: cancel the sale') : 'Cancel this sale';
@@ -1284,11 +1296,13 @@ $('peRemove').addEventListener('click', () => {
   if (ed.kind === 'u') { S.unsold = S.unsold.filter(x => x !== tg.un); commit(); $('pDlg').close(); tip(`${tg.un.name} is removed from the auction.`); return; }
   const p = tg.p, k = poolStatus(p).k; if (k !== 'left' && k !== 'unsold') return edRenderButtons();
   fixSerials();
+  const n = p.sn, after = S.pool.some(q => q.sn > n);
   S.pool = S.pool.filter(q => q !== p);
   S.unsold = S.unsold.filter(x => x.pid !== p.id);
-  S.removed = (S.removed || []).concat([Object.assign({}, p, {removedAt:Date.now()})]);
+  renumber(n, -1);
+  S.removed = (S.removed || []).concat([Object.assign({}, p, {sn:n, removedAt:Date.now()})]);
   commit(); $('pDlg').close();
-  tip(`${p.name} is removed from the auction. You can put them back from “Removed from the auction” under the list.`);
+  tip(`${p.name} (no. ${n}) is removed from the auction.${after ? ` The players after them moved up one number: no. ${n + 1} is now no. ${n}, and so on.` : ''} You can put them back from “Removed from the auction” under the list.`);
 });
 $('peCancelSale').addEventListener('click', () => {
   const tg = edTarget(); if (!tg || !tg.sale || !edArmTap('cancel')) return;
@@ -1308,12 +1322,17 @@ $('removedList').addEventListener('click', e => {
   const p = (S.removed || []).find(x => x.id === b.dataset.putback); if (!p) return;
   fixSerials();
   const back = Object.assign({}, p); delete back.removedAt;
-  if (!back.sn || S.pool.some(q => snOf(q) === back.sn)) back.sn = nextSn();
-  const at = S.pool.findIndex(q => snOf(q) > back.sn);
-  S.pool = at < 0 ? S.pool.concat([back]) : [...S.pool.slice(0, at), back, ...S.pool.slice(at)];
   S.removed = S.removed.filter(x => x !== p);
+  // back at their old number: the players from there move down one to make room (a free number, left by a player
+  // removed before numbers closed up, is simply filled)
+  const top = nextSn();
+  back.sn = Math.min(Math.max(1, back.sn || top), top);
+  const shift = S.pool.some(q => q.sn === back.sn);
+  if (shift) renumber(back.sn, +1);
+  const at = S.pool.findIndex(q => q.sn > back.sn);
+  S.pool = at < 0 ? S.pool.concat([back]) : [...S.pool.slice(0, at), back, ...S.pool.slice(at)];
   commit();
-  tip(`${back.name} is back on the list as no. ${back.sn}, still to auction.`);
+  tip(`${back.name} is back on the list as no. ${back.sn}, still to auction.${shift ? ` The players from no. ${back.sn} onwards moved down one number.` : ''}`);
 });
 
 // ---------- export for captains: Excel and PDF ----------
@@ -1342,7 +1361,7 @@ async function runExport(kind) {
   expBusy = true; $('expXlsx').disabled = $('expPdf').disabled = true;
   $('expMsg').textContent = kind === 'pdf' ? 'Making the PDF…' : 'Making the Excel file…';
   try {
-    const m = await import('./export.js?v=202612262342');
+    const m = await import('./export.js?v=202612270005');
     const model = exportModel();
     const blob = kind === 'pdf' ? await m.buildPdf(model) : m.buildXlsx(model);
     const name = m.fileName(model.title, kind === 'pdf' ? 'pdf' : 'xlsx');
@@ -1406,12 +1425,16 @@ async function importPlayers(file) {
     // keep the same ids for players already in the list, so their sold / unsold status carries over
     // (players with the same name are matched in the order they appear)
     // players removed from the auction stay out, even though they're still in the sheet: each removed player
-    // takes out one row with their name (and their serial number, when both have one)
-    let skipped = 0;
+    // takes out one row with their name (the one with the nearest number, when several share the name), and the
+    // numbers close up after it as they did when the player was removed, so the list has no gaps
+    let skipped = 0; const gaps = [];
+    const far = (p, r) => Math.abs((p.sn || 0) - (r.sn || 0));
     for (const r of S.removed || []) {
-      const i = list.findIndex(p => norm(p.name) === norm(r.name) && (!r.sn || !p.sn || p.sn === r.sn));
-      if (i >= 0) { list.splice(i, 1); skipped++; }
+      let i = -1;
+      list.forEach((p, j) => { if (norm(p.name) === norm(r.name) && (i < 0 || far(p, r) < far(list[i], r))) i = j; });
+      if (i >= 0) { if (list[i].sn) gaps.push(list[i].sn); list.splice(i, 1); skipped++; }
     }
+    for (const p of list) if (p.sn) p.sn -= gaps.filter(g => g < p.sn).length;
     // the same player keeps the same id, so sales and unsold stay with them. Matched by name and serial number,
     // then by name alone (players with the same name in order), then by serial number alone (a player renamed
     // here, whose old name is still in the sheet)

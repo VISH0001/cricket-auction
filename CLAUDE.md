@@ -40,7 +40,7 @@ tools/runwr.sh /home/claude/test/t69.py --var CODE_RESEND_WAIT:2  # starts wrang
 ```
 
 - `tools/runwr.sh` starts `wrangler dev` on 127.0.0.1:8787 with `DEV_SHOW_CODE` (the sign-in code appears on the page instead of being emailed) and `ORGANISER_EMAIL=organiser@example.com`, using fresh local storage for each test. Each test prints what it checked and ends with `errors: []`.
-- Main suite (with `--var CODE_RESEND_WAIT:2`): t54, t56, t58, t59, t62, t63, t65, t66, t67, t68, t69, t70, t71, t72.
+- Main suite (with `--var CODE_RESEND_WAIT:2`): t54, t56, t58, t59, t62, t63, t65, t66, t67, t68, t69, t70, t71, t72, t73.
 - t50: add `--var OPEN_SIGNUP:false`. t57 (Google sign-in): also add `--var GOOGLE_CLIENT_ID:test-client.apps.googleusercontent.com --var GOOGLE_CERTS_URL:http://127.0.0.1:8799/certs`. t64: no `CODE_RESEND_WAIT`, because it tests the real 3-minute resend wait.
 - Older mock suite (no server: it uses the fake back end in `tests/mock/`): run `python3 -m http.server 8765 --bind 127.0.0.1` in the repo root, then `python3 t10.py`, t13, t18, t27, t30, t31, t32, t34, t37, t39 and t40.
 - `tests/t3.py` holds the shared helpers (routes for fonts and the mock, and `devcode()` for the sign-in code). Watch out: tests do `exec(open('t3.py').read().split('\nasync def main')[0])`, so when editing test files with a script, match on `async def main():`, not on `\nasync def main`.
