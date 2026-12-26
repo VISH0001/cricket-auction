@@ -141,6 +141,20 @@ td.pr{font-family:var(--cond);font-size:18px;font-weight:700;text-align:right;wh
 .av::before{content:attr(data-i);position:absolute;inset:0;display:grid;place-items:center;font:700 15px/1 var(--cond);color:var(--mute)}
 .av img{position:relative;display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%;background:#e7e9ee}
 .av img.broken{display:none}
+/* tap a photo to see it large (photo only), sized to the screen and loaded sharp for it */
+.av[data-photo]{cursor:zoom-in}
+.av[data-photo]:has(img.broken){cursor:default}
+.av[data-photo]:focus-visible{outline:3px solid #1f5fd1;outline-offset:3px}
+.pv{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(8,12,24,.93);padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));cursor:zoom-out;animation:pvIn .18s ease-out}
+.pv img{display:block;max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5);cursor:default;background:#1b2233;transition:filter .3s}
+.pv img.lo{filter:blur(8px)}
+.pv.loading::after{content:'';position:absolute;width:38px;height:38px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:pvSpin .8s linear infinite;pointer-events:none}
+.pvx{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:22px;line-height:1;cursor:pointer}
+.pvx:hover{background:rgba(255,255,255,.28)}
+.pvx:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@keyframes pvIn{from{opacity:0}to{opacity:1}}
+@keyframes pvSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pv{animation:none}.pv.loading::after{animation-duration:2.4s}}
 #sRows td{vertical-align:middle}
 .m{display:none}
 @media(max-width:760px){.av{width:38px;height:38px}.pw{gap:9px}.w{display:none}.m{display:block}td.st{text-align:right}td.st .tm,td.st .prm{display:block;margin-top:3px;font-size:13px}.prm{font-family:var(--cond);font-size:17px!important;font-weight:700}}
@@ -192,6 +206,10 @@ td.pr{font-family:var(--cond);font-size:18px;font-weight:700;text-align:right;wh
 </main>
 </div>
 
-<script type="module" src="sheet.js?v=202612261933"></script>
+<div class="pv hide" id="pv" role="dialog" aria-modal="true" aria-label="Player photo">
+  <img id="pvImg" alt="" referrerpolicy="no-referrer">
+  <button type="button" class="pvx" id="pvX" aria-label="Close the photo">✕</button>
+</div>
+<script type="module" src="sheet.js?v=202612261945"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
-import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612261933';
-import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, watchPhotos, initials, teamLogoUrls } from './shared.js?v=202612261933';
+import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612261945';
+import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, photoUrls, watchPhotos, initials, teamLogoUrls } from './shared.js?v=202612261945';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -68,7 +68,7 @@ function render() {
 
   // on the block now (or, between players, the last result), with the trail of bids
   const pick = pid => (pid && (P || []).find(p => p.id === pid)) || null;
-  const bigFace = (name, photo) => `<span class="av" data-i="${esc(initials(name))}">${photo ? photoTag(photo, 'ph', '', 200).replace('<img ', '<img decoding="async" ') : ''}</span>`;
+  const bigFace = (name, photo) => `<span class="av" data-i="${esc(initials(name))}"${zoomable(name, photo)}>${photo ? photoTag(photo, 'ph', '', 200).replace('<img ', '<img decoding="async" ') : ''}</span>`;
   const chip = (tid, amt, now) => {
     const t = team(tid) || {name:'?', color:'#888'};
     return `<span class="tl${now ? ' now' : ''}" style="--tc:${esc(t.color)}">${tlUrls[tid] ? `<img src="${tlUrls[tid]}" alt="">` : '<i></i>'}${esc(t.name)} <b>${esc(money(amt))}</b></span>`;
@@ -119,7 +119,7 @@ function render() {
 
   // a small photo before each name, once any player has one (players without a photo get their initials)
   const pics = all.some(r => r.photo);
-  const face = r => pics ? `<span class="av" data-i="${esc(initials(r.name))}">${r.photo ? photoTag(r.photo, 'ph', '', 120).replace('<img ', '<img loading="lazy" decoding="async" ') : ''}</span>` : '';
+  const face = r => pics ? `<span class="av" data-i="${esc(initials(r.name))}"${zoomable(r.name, r.photo)}>${r.photo ? photoTag(r.photo, 'ph', '', 120).replace('<img ', '<img loading="lazy" decoding="async" ') : ''}</span>` : '';
   const q = norm(query);
   const shown = all.filter(r => (filter === 'all' || r.st === filter || (filter === 'left' && r.st === 'block'))
     && (!teamF || r.team === teamF)
@@ -169,11 +169,74 @@ function renderSquads(team, tdot, money, pick) {
       <div class="sq-n"><div><span>Purse left</span><b>${esc(money(left))}</b></div><div><span>Spent</span><b>${esc(money(spent))}</b></div><div><span>Players</span><b>${mine.length}${maxP ? `<small style="font-size:15px;color:var(--mute)">/${maxP}</small>` : ''}</b></div></div>
       ${mine.length ? `<ol>${mine.map(x => {
         const pp = pick(x.pid), photo = pp && pp.photo;
-        return `<li><span class="av" data-i="${esc(initials(x.name))}">${photo ? photoTag(photo, 'ph', '', 120).replace('<img ', '<img loading="lazy" decoding="async" ') : ''}</span><span class="nm">${esc(x.name)}${x.role || (pp && pp.role) ? `<small>${esc(x.role || pp.role)}</small>` : ''}</span><span class="pr">${esc(money(x.price))}</span></li>`;
+        return `<li><span class="av" data-i="${esc(initials(x.name))}"${zoomable(x.name, photo)}>${photo ? photoTag(photo, 'ph', '', 120).replace('<img ', '<img loading="lazy" decoding="async" ') : ''}</span><span class="nm">${esc(x.name)}${x.role || (pp && pp.role) ? `<small>${esc(x.role || pp.role)}</small>` : ''}</span><span class="pr">${esc(money(x.price))}</span></li>`;
       }).join('')}</ol>` : '<p class="none">No players bought yet.</p>'}
     </article>`;
   }).join('') || '<p class="empty">No teams yet.</p>');
 }
+// ---------- a photo, large ----------
+// Tap (or Enter on) a player's photo: it opens full screen with nothing else. The small photo shows straight
+// away, then a sharp copy sized for this screen replaces it. Close with ✕, a tap outside it, Esc or Back.
+function zoomable(name, photo) { return photo ? ` data-photo="${esc(photo)}" tabindex="0" role="button" aria-label="Show ${esc(name)}’s photo large"` : ''; }
+let pvFrom = null, pvPushed = false, pvLoad = 0;
+// as big as fits the screen; the sharp copy is never stretched past its own size (so it stays crisp)
+function pvFit(img, w, h, sharp) {
+  const pv = $('pv'), cs = getComputedStyle(pv);
+  const maxW = pv.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), maxH = pv.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const k = Math.min(maxW / w, maxH / h, sharp ? 1 : Infinity);
+  img.style.width = Math.round(w * k) + 'px'; img.style.height = Math.round(h * k) + 'px';
+}
+function openPhoto(av) {
+  const small = av.querySelector('img');
+  if (!small || small.classList.contains('broken') || !small.complete || !small.naturalWidth) return; // no photo to show: just initials
+  const pv = $('pv'), img = $('pvImg'), job = ++pvLoad;
+  pvFrom = av;
+  img.src = small.currentSrc || small.src; img.classList.add('lo'); pv.classList.add('loading');
+  pv.classList.remove('hide'); document.documentElement.style.overflow = 'hidden';
+  pvFit(img, small.naturalWidth, small.naturalHeight);
+  if (!pvPushed) { try { history.pushState({pv:1}, ''); pvPushed = true; } catch (e) {} }
+  $('pvX').focus();
+  // sharp copy: as wide as this screen shows it (at least 1200px, at most 2400px)
+  const want = Math.min(2400, Math.max(1200, Math.round(Math.max(innerWidth, innerHeight) * (devicePixelRatio || 1))));
+  const urls = photoUrls(av.dataset.photo, want);
+  const next = i => {
+    if (i >= urls.length) { pv.classList.remove('loading'); return; } // keep the small one
+    const hi = new Image();
+    hi.referrerPolicy = 'no-referrer';
+    hi.onload = () => {
+      if (job !== pvLoad || pv.classList.contains('hide')) return;
+      img.src = hi.src; img.classList.remove('lo'); pv.classList.remove('loading');
+      pvFit(img, hi.naturalWidth, hi.naturalHeight, true);
+    };
+    hi.onerror = () => { if (job === pvLoad) next(i + 1); };
+    hi.src = urls[i];
+  };
+  next(0);
+}
+function closePhoto(fromBack) {
+  const pv = $('pv'); if (pv.classList.contains('hide')) return;
+  pvLoad++;
+  pv.classList.add('hide'); pv.classList.remove('loading');
+  $('pvImg').removeAttribute('src'); $('pvImg').classList.remove('lo');
+  document.documentElement.style.overflow = '';
+  if (pvPushed) { pvPushed = false; if (!fromBack) history.back(); }
+  if (pvFrom && pvFrom.isConnected) pvFrom.focus({preventScroll:true});
+  pvFrom = null;
+}
+document.addEventListener('click', e => {
+  const av = e.target.closest && e.target.closest('.av[data-photo]');
+  if (av) openPhoto(av);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('pv').classList.contains('hide')) { e.preventDefault(); return closePhoto(); }
+  const av = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.av[data-photo]');
+  if (av) { e.preventDefault(); openPhoto(av); }
+});
+$('pv').addEventListener('click', e => { if (e.target !== $('pvImg')) closePhoto(); });
+$('pvX').addEventListener('click', e => { e.stopPropagation(); closePhoto(); });
+addEventListener('popstate', () => closePhoto(true));
+addEventListener('resize', () => { const img = $('pvImg'); if (!$('pv').classList.contains('hide') && img.naturalWidth) pvFit(img, img.naturalWidth, img.naturalHeight, !img.classList.contains('lo')); });
+
 $('vPlayers').addEventListener('click', () => { view = 'players'; try { localStorage.setItem('ca.sheetView', view); } catch (e) {} render(); });
 $('vSquads').addEventListener('click', () => { view = 'squads'; try { localStorage.setItem('ca.sheetView', view); } catch (e) {} render(); });
 $('sChips').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) { filter = b.dataset.f; render(); } });

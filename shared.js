@@ -207,11 +207,17 @@ export function driveId(link) {
   const m = s.match(/\/d\/([\w-]{20,})/) || s.match(/[?&]id=([\w-]{20,})/);
   return m ? m[1] : '';
 }
-export function photoTag(link, cls, alt, size = 800) {
+// A player photo's addresses at a given width: a Drive link gives Drive's thumbnail and its second address;
+// any other https link is used as it is.
+export function photoUrls(link, size = 800) {
   const id = driveId(link);
-  const src = id ? `https://drive.google.com/thumbnail?id=${id}&sz=w${size}` : /^https:\/\//i.test(link || '') ? link : '';
+  if (id) return [`https://drive.google.com/thumbnail?id=${id}&sz=w${size}`, `https://lh3.googleusercontent.com/d/${id}=w${size}`];
+  return /^https:\/\//i.test(link || '') ? [link] : [];
+}
+export function photoTag(link, cls, alt, size = 800) {
+  const [src, alt2] = photoUrls(link, size);
   if (!src) return '';
-  const second = id ? ` data-alt="https://lh3.googleusercontent.com/d/${id}=w${size}"` : '';
+  const second = alt2 ? ` data-alt="${esc(alt2)}"` : '';
   return `<img class="${cls}" src="${esc(src)}"${second} alt="${esc(alt || '')}" referrerpolicy="no-referrer">`;
 }
 // If a photo doesn't load, try Drive's other address, then hide it (its frame shows the player's initials).
