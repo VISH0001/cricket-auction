@@ -2,23 +2,24 @@
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, adminTakeBack, adminLeave, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612271207';
+} from './cloud-auth.js?v=202612271741';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612271207';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612271207';
-import { createAdminView } from './admin.js?v=202612271207';
-import { readPlayersFile } from './players.js?v=202612271207';
+} from './cloud-db.js?v=202612271741';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612271741';
+import { createAdminView } from './admin.js?v=202612271741';
+import { readPlayersFile } from './players.js?v=202612271741';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '27 Dec, 12:07 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '27 Dec, 5:41 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
 const MAX_TEAMS = 24;
+const SQN_MIN = 1.08 / 1.45; // smallest a team name on the squads board may get, next to its usual size (= the player names)
 const PAGE_TEAMS = 5;    // more teams than this → the squads board is split into pages
 // How long each squads page stays up: 5, 10 or 15 seconds, or any custom number of seconds (default 10).
 const PAGE_PRESETS = [5, 10, 15];
@@ -1361,7 +1362,7 @@ async function runExport(kind) {
   expBusy = true; $('expXlsx').disabled = $('expPdf').disabled = true;
   $('expMsg').textContent = kind === 'pdf' ? 'Making the PDF…' : 'Making the Excel file…';
   try {
-    const m = await import('./export.js?v=202612271207');
+    const m = await import('./export.js?v=202612271741');
     const model = exportModel();
     const blob = kind === 'pdf' ? await m.buildPdf(model) : m.buildXlsx(model);
     const name = m.fileName(model.title, kind === 'pdf' ? 'pdf' : 'xlsx');
@@ -1764,13 +1765,15 @@ function squadPlan() {
   const rowEm = roles => Math.max(7, ...S.sold.map(x => 1.08 * textEm(x.name, 600) +
     (roles && x.role ? 0.27 + 0.78 * textEm(ROLE_SHORT[x.role] || x.role, 600) : 0) + 0.6 + textEm(fmt(x.price), 700)));
   const eN = rowEm(false), eR = rowEm(true);
-  // widest card header, in em: team name, then the "N players · X left" line
+  // widest card header, in em: team name (a long one may shrink to the size of the player names, see fitSquads),
+  // then the "N players · X left" line
   const headEm = Math.max(
-    ...S.teams.map(t => 1.45 * (textEm(t.name, 800) + (tlUrls[t.id] ? 1.5 : 0))),
+    ...S.teams.map(t => 1.45 * SQN_MIN * (textEm(t.name, 800) + (tlUrls[t.id] ? 1.5 : 0))),
     ...S.teams.map(t => 0.85 * textEm(`${count(t.id)} players · ${money(left(t.id))} left`, 500, 'Barlow')),
     0.85 * textEm('No players yet', 400, 'Barlow'));
   const cap = Math.min(34, innerHeight / 30);
-  const readable = n > PAGE_TEAMS ? innerHeight / 72 : 0; // up to PAGE_TEAMS teams always share one screen
+  // up to PAGE_TEAMS teams share one screen, unless the text would go below the smallest size fitSquads allows
+  const readable = Math.max(10.5, n > PAGE_TEAMS ? innerHeight / 72 : 0);
   let plan = null;
   for (let pages = Math.ceil(n / PAGE_TEAMS); pages <= 4; pages++) {
     const per = Math.ceil(n / pages), groups = [];
@@ -1779,17 +1782,17 @@ function squadPlan() {
     for (let r = 1; r <= 4; r++) {
       const cols = Math.ceil(per / r); if (r > 1 && Math.ceil(per / (r - 1)) === cols) continue;
       const colW = (W - gap * (cols - 1)) / cols, cardH = (H - gap * (r - 1)) / r;
-      for (let k = 1; k <= 3; k++) { // a long squad can run in 2–3 columns inside its card
-        const hFs = cardH / (4.9 + Math.ceil(maxP / k) * 1.4);
-        for (const roles of [true, false]) {
-          const fs = Math.min(hFs, (colW - 3) / (1.5 + (k - 1) + k * (roles ? eR : eN)), (colW - 3) / (1.6 + headEm), cap);
-          const score = (roles ? fs * 1.12 : fs) * (k > 1 ? 0.97 : 1); // keep BAT/BOWL tags and single lists unless they cost real size
-          if (!best || score > best.score) best = {r, cols, k, fs, roles, score};
-        }
+      // each squad is one list going down its card (never split into side-by-side columns), so as squads grow the
+      // board moves to fewer rows of taller cards, at the point where that gives bigger text on this screen
+      const hFs = cardH / (4.9 + maxP * 1.4);
+      for (const roles of [true, false]) {
+        const fs = Math.min(hFs, (colW - 3) / (1.5 + (roles ? eR : eN)), (colW - 3) / (1.6 + headEm), cap);
+        const score = roles ? fs * 1.12 : fs; // keep BAT/BOWL tags unless they cost real size
+        if (!best || score > best.score) best = {r, cols, fs, roles, score};
       }
     }
     plan = Object.assign(best, {groups, cap});
-    if (best.fs >= readable || per <= 2 || pages >= Math.ceil(n / PAGE_TEAMS) + (n > PAGE_TEAMS ? 2 : 0)) break;
+    if (best.fs >= readable || per <= 2 || pages >= Math.ceil(n / PAGE_TEAMS) + 2) break;
   }
   return plan;
 }
@@ -1905,15 +1908,20 @@ function squadPage(groups) {
 // Final check on screen: shrink a little if any squad or name still doesn't fit.
 function fitSquads(plan) {
   const sq = $('sq'); if (!sq) return;
-  const key = [plan.r, plan.cols, plan.k, plan.fs.toFixed(2), innerWidth, innerHeight].join('|');
+  const key = [plan.r, plan.cols, plan.fs.toFixed(2), innerWidth, innerHeight].join('|');
   if (sq._fit === key) return; // same board on the same screen: already fitted
   sq._fit = key;
-  sq.style.setProperty('--rows', plan.r); sq.style.setProperty('--cols', plan.cols); sq.style.setProperty('--k', plan.k);
+  sq.style.setProperty('--rows', plan.r); sq.style.setProperty('--cols', plan.cols);
   // everything that must show in full: player names, team names, the count line, "No players yet"
-  const spans = [...sq.querySelectorAll('.sql li span, .sqn, .sqm, .sqe')];
+  const spans = [...sq.querySelectorAll('.sql li span, .sqn, .sqm, .sqe')], names = [...sq.querySelectorAll('.sqn')];
   const fits = fs => {
     sq.style.setProperty('--fs', fs.toFixed(1) + 'px');
-    return ![...sq.children].some(c => c.scrollHeight > c.clientHeight + 1) && !spans.some(e => e.scrollWidth > e.clientWidth + 1);
+    // a team name too long for its card shrinks on its own (--ns, down to the size of the player names) before the
+    // whole board does
+    names.forEach(e => e.style.removeProperty('--ns'));
+    names.map(e => [e, e.clientWidth, e.scrollWidth]).forEach(([e, cw, sw]) => { if (sw > cw + 1) e.style.setProperty('--ns', Math.max(SQN_MIN, (cw - 1) / sw).toFixed(3)); });
+    // (text even a fraction of a pixel too wide gets "…", so no slack on the widths)
+    return ![...sq.children].some(c => c.scrollHeight > c.clientHeight + 1) && !spans.some(e => e.scrollWidth > e.clientWidth);
   };
   // the plan is an estimate: find the largest size that really fits (10px floor, 34px cap)
   let lo = 10, hi = plan.cap, fs = Math.min(plan.cap, Math.max(10, plan.fs));

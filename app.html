@@ -643,7 +643,7 @@ tr.stopped td{opacity:.75}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px" id="poolLead">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612271207" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612271741" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolMore" class="hide">Add players from a sheet</button>
     <button type="button" id="poolAdd">Add a player</button>
@@ -871,11 +871,10 @@ tr.stopped td{opacity:.75}
 .sq.norole .sql em{display:none}
 .sqt{background:var(--pcard);border:1px solid var(--pborder);border-top:.5em solid var(--c);border-radius:.6em;padding:.5em .7em;display:flex;flex-direction:column;overflow:hidden}
 .sqt>*{flex:none}
-.sqn{font-family:var(--cond);font-weight:800;font-size:1.45em;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sqn{font-family:var(--cond);font-weight:800;font-size:calc(1.45em * var(--ns,1));line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sqm{font-size:.85em;opacity:.85;margin:.1em 0 .35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sqm b{color:var(--pstrong)}
-.sql{list-style:none;margin:0;padding:0;border-top:1px solid var(--pborder);columns:var(--k,1);column-gap:1em}
-.sql li{break-inside:avoid}
+.sql{list-style:none;margin:0;padding:0;border-top:1px solid var(--pborder)}
 .sql li{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;padding:.12em 0;border-bottom:1px solid var(--pborder);line-height:1.12}
 .sql li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--cond);font-weight:600;font-size:1.08em}
 .sql em{font-style:normal;font-size:.72em;opacity:.7;margin-left:.35em}
@@ -995,7 +994,7 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612271207"></script>
+<script type="module" src="app.js?v=202612271741"></script>
 <dialog id="pDlg" aria-labelledby="pDlgH">
   <form id="pForm" novalidate>
     <h2 id="pDlgH">Edit player</h2>
