@@ -2,19 +2,19 @@
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, adminTakeBack, adminLeave, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612271741';
+} from './cloud-auth.js?v=202612271918';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612271741';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612271741';
-import { createAdminView } from './admin.js?v=202612271741';
-import { readPlayersFile } from './players.js?v=202612271741';
+} from './cloud-db.js?v=202612271918';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612271918';
+import { createAdminView } from './admin.js?v=202612271918';
+import { readPlayersFile } from './players.js?v=202612271918';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '27 Dec, 5:41 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '27 Dec, 7:18 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -349,11 +349,12 @@ function trailOf(c) {
 function sheetState(st) {
   const b = boardData(st), c = st.current;
   if (c) Object.assign(b.current, {bid:c.bid ?? null, lead:c.lead ?? null, photo:c.photo || '', trail:trailOf(c)});
-  // the last result (sold or unsold), so the sheet can show it until the next player comes up
+  // the last result (sold or unsold), so the sheet can show it until the next player comes up; none once the auction
+  // is finished (every player on the list presented, or every team at its minimum: isFinished), as nobody is coming up
   const ls = (st.sold || []).reduce((a, x) => (!a || (x.t || 0) >= (a.t || 0) ? x : a), null);
   const lu = (st.unsold || []).reduce((a, x) => (!a || (x.t || 0) >= (a.t || 0) ? x : a), null);
   const last = ls && (!lu || (ls.t || 0) >= (lu.t || 0)) ? Object.assign({kind:'sold'}, ls) : lu ? Object.assign({kind:'uns'}, lu) : null;
-  b.last = last ? {kind:last.kind, name:last.name, role:last.role || '', pid:last.pid || null, base:last.base ?? null, price:last.price ?? null, team:last.team || null, trail:last.trail || [], t:last.t || 0} : null;
+  b.last = last && !isFinished(st) ? {kind:last.kind, name:last.name, role:last.role || '', pid:last.pid || null, base:last.base ?? null, price:last.price ?? null, team:last.team || null, trail:last.trail || [], t:last.t || 0} : null;
   return b;
 }
 
@@ -1362,7 +1363,7 @@ async function runExport(kind) {
   expBusy = true; $('expXlsx').disabled = $('expPdf').disabled = true;
   $('expMsg').textContent = kind === 'pdf' ? 'Making the PDF…' : 'Making the Excel file…';
   try {
-    const m = await import('./export.js?v=202612271741');
+    const m = await import('./export.js?v=202612271918');
     const model = exportModel();
     const blob = kind === 'pdf' ? await m.buildPdf(model) : m.buildXlsx(model);
     const name = m.fileName(model.title, kind === 'pdf' ? 'pdf' : 'xlsx');
