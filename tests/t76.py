@@ -39,6 +39,14 @@ async def main():
         pa.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
         await pa.click('#undoSaleBtn'); await pa.wait_for_timeout(800); await top('Undo the final sale: back on the block')
         await pa.click('#soldBtn'); await top('final player sold again')
+        # opening the auction on the control panel sends the sheet its state straight away (a finished auction from
+        # before this change catches up as soon as it's opened)
+        pushes = []
+        pa.on('request', lambda r: pushes.append(r.url) if '/api/sheet/' in r.url and r.url.endswith('/push') else None)
+        aurl = pa.url
+        await pa.goto(B + '/app.html'); await pa.wait_for_timeout(1500); n0 = len(pushes)
+        await pa.goto(aurl); await pa.wait_for_timeout(2500)
+        print('sheet sent its state on opening the auction:', len(pushes) > n0, '| top still empty:', await ps.evaluate(TOP))
         await pp.screenshot(path='/tmp/t76-phone.png'); await ps.screenshot(path='/tmp/t76-laptop.png')
         print('errors:', errs)
         await b.close()
