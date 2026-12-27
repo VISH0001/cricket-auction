@@ -1,6 +1,6 @@
 // Live players sheet (sheet.html#<liveId>): view-only, updates as the auction goes.
-import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612271933';
-import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, photoUrls, watchPhotos, initials, teamLogoUrls, squadSort, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612271933';
+import { getFirestore, doc, onSnapshot } from './cloud-db.js?v=202612272232';
+import { themeFor, esc, fmt, watchVersion, reloadFresh, withUnit, showLogo, squadLimits, whileVisible, photoTag, photoUrls, watchPhotos, initials, teamLogoUrls, squadSort, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612272232';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -71,9 +71,15 @@ function render() {
   const pick = pid => (pid && (P || []).find(p => p.id === pid)) || null;
   const bigFace = (name, photo) => `<span class="av" data-i="${esc(initials(name))}"${zoomable(name, photo)}>${photo ? photoTag(photo, 'ph', '', 200).replace('<img ', '<img decoding="async" ') : ''}</span>`;
   const trailHTML = (base, trail, label, key) => trail && trail.length ? bidsHTML(base, trail, label, key) : '';
-  const c = L.current, last = !c && L.phase === 'auction' ? L.last : null;
+  const c = L.current, last = !c && L.phase === 'auction' ? L.last : null, ended = L.phase === 'ended';
   let lotCls = '', lot = '';
-  if (c) {
+  if (ended) {
+    // ended on the control panel: the top says so, with the final counts
+    const sc = Array.isArray(L.sold) ? L.sold.length : 0, uc = Array.isArray(L.unsold) ? L.unsold.length : 0;
+    lotCls = ' done';
+    lot = `<div class="lot-main"><span class="done-ic" aria-hidden="true">✓</span>
+      <div class="lot-who"><small>Final result</small><h2>Auction completed</h2><p>${sc} player${sc === 1 ? '' : 's'} sold · ${uc} unsold. ${view === 'squads' ? 'Each team’s final squad is below.' : 'Tap Squads to see each team’s final squad.'}</p></div></div>`;
+  } else if (c) {
     const pp = pick(c.pid), lt = c.lead && team(c.lead);
     lot = `<div class="lot-main">${bigFace(c.name, c.photo || (pp && pp.photo) || '')}
       <div class="lot-who"><small>On the block${c.sn ? ` · No. ${esc(c.sn)}` : ''}</small><h2>${esc(c.name)}</h2><p>${[c.role, c.details || (pp && pp.details)].filter(Boolean).map(esc).join(' · ')}</p></div>
@@ -102,11 +108,12 @@ function render() {
   $('playersView').classList.toggle('hide', view !== 'players');
   $('teamsSec').classList.toggle('hide', view !== 'players');
   $('squadsView').classList.toggle('hide', view !== 'squads');
-  $('sNote').textContent = view === 'squads' ? `This page updates by itself as players are sold. Squads list each team’s players ${L.squadOrder === 'bought' ? 'in the order they were bought' : 'most expensive first'}. Tap a player to see their bids.` : 'This page updates by itself as players are sold. Green rows are sold, red rows are unsold, yellow is on the block now. Tap a player to see their bids.';
+  $('sNote').textContent = ended ? (view === 'squads' ? `The auction is completed. Squads list each team’s players ${L.squadOrder === 'bought' ? 'in the order they were bought' : 'most expensive first'}. Tap a player to see their bids.` : 'The auction is completed. Green rows are sold, red rows are unsold. Tap a player to see their bids.')
+    : view === 'squads' ? `This page updates by itself as players are sold. Squads list each team’s players ${L.squadOrder === 'bought' ? 'in the order they were bought' : 'most expensive first'}. Tap a player to see their bids.` : 'This page updates by itself as players are sold. Green rows are sold, red rows are unsold, yellow is on the block now. Tap a player to see their bids.';
 
   const all = rows();
   const count = k => all.filter(r => r.st === k).length;
-  setHTML($('sChips'), [['all', 'All', all.length], ['left', 'Yet to come', count('left') + count('block')], ['sold', 'Sold', count('sold')], ['uns', 'Unsold', count('uns')]]
+  setHTML($('sChips'), [['all', 'All', all.length], ['left', ended ? 'Not auctioned' : 'Yet to come', count('left') + count('block')], ['sold', 'Sold', count('sold')], ['uns', 'Unsold', count('uns')]]
     .map(([k, label, n]) => `<button type="button" class="chip ${k}${filter === k ? ' on' : ''}" data-f="${k}">${label}<b>${n}</b></button>`).join(''));
 
   const sel = $('sTeam');
@@ -122,7 +129,7 @@ function render() {
     && (!q || norm(`${r.name} ${r.role} ${r.details}`).includes(q) || String(r.sn) === q));
   setHTML($('sRows'), shown.length ? shown.map(r => {
     const t = r.team && team(r.team);
-    const status = {sold:'Sold', uns:'Unsold', block:'On the block', left:'Yet to come'}[r.st];
+    const status = {sold:'Sold', uns:'Unsold', block:'On the block', left:ended ? 'Not auctioned' : 'Yet to come'}[r.st];
     const tm = t ? `<span class="tm" style="--tc:${esc(t.color)}">${tdot(t)}${esc(t.name)}</span>` : '';
     return `<tr class="${r.st}" data-h="${esc(r.hk)}" tabindex="0"${t ? ` style="--tc:${esc(t.color)}"` : ''}>
       <td class="no">${r.sn ?? '–'}</td>
@@ -147,7 +154,8 @@ function render() {
   }).join(''));
   if (view === 'squads') renderSquads(team, tdot, money, pick);
   renderHist(); // a player's bids, if open, stay up to date
-  $('sUpd').textContent = `Live · updated ${new Date(lastAt).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', second:'2-digit'})}`;
+  $('sUpd').textContent = ended ? 'Auction completed' : `Live · updated ${new Date(lastAt).toLocaleTimeString('en-IN', {hour:'numeric', minute:'2-digit', second:'2-digit'})}`;
+  $('sUpd').parentElement.classList.toggle('done', ended);
 }
 
 // Squads: a card per team with purse left, spent, players bought (out of the maximum) and the squad itself

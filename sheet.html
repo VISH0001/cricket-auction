@@ -41,6 +41,8 @@ button,input,select{font:inherit;color:inherit}
 .ttl{display:flex;align-items:center;gap:16px}
 .liveb{display:flex;align-items:center;gap:8px;font-size:14px;opacity:.9}
 .liveb i{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.7);animation:ping 2s infinite}
+.liveb.done i{display:none}
+.liveb.done span{font-weight:700;background:rgba(255,255,255,.16);border-radius:999px;padding:3px 12px}
 @keyframes ping{70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
 main{max-width:1240px;margin:auto;padding:14px clamp(10px,3vw,32px) 40px;display:grid;gap:14px}
 .onblock{background:var(--block);border:1px solid #f0d58a;border-radius:12px;padding:12px 16px;font-size:16px}
@@ -77,6 +79,10 @@ main{max-width:1240px;margin:auto;padding:14px clamp(10px,3vw,32px) 40px;display
 /* the player on the block (or the last result), with the trail of bids: compact, so the list stays in view */
 .lot{background:#fff;border:1px solid var(--line);border-left:6px solid var(--lc,#e0a800);border-radius:12px;padding:12px 16px 10px;display:grid;gap:10px}
 .lot.sold{--lc:var(--soldInk)}.lot.uns{--lc:var(--unsInk)}
+/* ended on the control panel: "Auction completed" */
+.lot.done{--lc:var(--field)}
+.lot.done .lot-who small{color:var(--mute)}
+.done-ic{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--field);color:#fff;font:800 28px/1 var(--cond)}
 .lot-main{display:flex;align-items:center;gap:14px}
 .lot .av{width:64px;height:64px;box-shadow:0 0 0 2px #fff,0 0 0 3px var(--lc,#e0a800)}
 .lot .av::before{font-size:22px}
@@ -232,6 +238,6 @@ td.pr{font-family:var(--cond);font-size:18px;font-weight:700;text-align:right;wh
   <img id="pvImg" alt="" referrerpolicy="no-referrer">
   <button type="button" class="pvx" id="pvX" aria-label="Close the photo">✕</button>
 </div>
-<script type="module" src="sheet.js?v=202612271933"></script>
+<script type="module" src="sheet.js?v=202612272232"></script>
 </body>
 </html>

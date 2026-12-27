@@ -1,13 +1,13 @@
 // Excel and PDF exports of an auction's final squads and players list (control panel → Players → Export).
 // The control panel builds the model (exportModel in app.js); this file only turns it into files.
-//   model = {title, unit, when (Date), order ('price'|'bought'), counts:{players, sold, unsold, left},
+//   model = {title, unit, when (Date), order ('price'|'bought'), ended (the auction was ended), counts:{players, sold, unsold, left},
 //            teams:[{name, color, count, spent, left, maxBid|null, players:[{sn, name, role, details, unavail, photo, price}]}],
 //            players:[{sn, name, details, role, unavail, photo, status, team, price|null}]}
 // Excel: written here as a plain .xlsx (a zip of XML files), no library. PDF: jsPDF + jspdf-autotable
 // (vendor/pdf-4.2.1.js), loaded only when a PDF is asked for, with a small copy of the Poppins font so names
 // with accents and the ₹ sign come out right.
 
-import { withUnit } from './shared.js?v=202612271933';
+import { withUnit } from './shared.js?v=202612272232';
 const when = d => d.toLocaleString('en-IN', {day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit'}).replace(/\b(am|pm)\b/gi, s => s.toLowerCase());
 const orderText = o => o === 'bought' ? 'in the order they were bought' : 'most expensive first';
 // a file name made of letters, digits, spaces, dots, dashes and underscores only
@@ -81,7 +81,7 @@ export function buildXlsx(m) {
   // Sheet 1: squads. Totals per team, then every team's players.
   const sq = [
     [{v:m.title, s:2}],
-    [{v:`Final squads, exported ${when(m.when)} · ${m.counts.sold} sold, ${m.counts.unsold} unsold, ${m.counts.left} yet to come · players listed ${orderText(m.order)}`, s:6}],
+    [{v:`Final squads, exported ${when(m.when)} · ${m.counts.sold} sold, ${m.counts.unsold} unsold, ${m.counts.left} ${m.ended ? 'not auctioned' : 'yet to come'} · players listed ${orderText(m.order)}`, s:6}],
     [],
     [H('Team'), H('Players'), H('Spent' + u), H('Purse left' + u), ...(ruled ? [H('Max bid' + u)] : [])],
     ...m.teams.map(t => [t.name, t.count, t.spent, t.left, ...(ruled ? [t.maxBid] : [])]),
@@ -154,7 +154,7 @@ export async function buildPdf(m) {
   const tl = doc.splitTextToSize(m.title, W - 2 * M); doc.text(tl, M, y + 18); y += 18 + (tl.length - 1) * 26 + 10;
   doc.setFont('Poppins', 'normal'); doc.setFontSize(10); doc.setTextColor(...mute);
   doc.text(`Final squads · exported ${when(m.when)}`, M, y + 6); y += 18;
-  doc.text(`${m.counts.players} players: ${m.counts.sold} sold, ${m.counts.unsold} unsold, ${m.counts.left} yet to come. Squads list players ${orderText(m.order)}.`, M, y + 4); y += 20;
+  doc.text(`${m.counts.players} players: ${m.counts.sold} sold, ${m.counts.unsold} unsold, ${m.counts.left} ${m.ended ? 'not auctioned' : 'yet to come'}. Squads list players ${orderText(m.order)}.`, M, y + 4); y += 20;
   // totals per team
   const ruled = m.teams.some(t => t.maxBid != null);
   autoTable(doc, {...base, startY:y, head:[['Team', 'Players', 'Spent', 'Purse left', ...(ruled ? ['Max bid'] : [])]],

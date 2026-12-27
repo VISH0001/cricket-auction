@@ -1,6 +1,6 @@
 // Captain's bid page: opened from a team's secret link (captain.html#<token>). No sign-in needed.
-import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612271933';
-import { themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible, teamLogoUrls, tlogo, squadSort} from './shared.js?v=202612271933';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612272232';
+import { themeFor, ROLE_SHORT, esc, fmt, cleanCooldown, DEFAULT_COOLDOWN, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, squadLimits, whileVisible, teamLogoUrls, tlogo, squadSort} from './shared.js?v=202612272232';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -32,8 +32,11 @@ const minRule = () => L.rules && L.rules.minPlayers > 0 && L.rules.minPrice > 0;
 const nextBid = () => { const c = L.current; return c ? (c.lead ? c.bid + incFor(c.bid, L.incTiers, L.inc) : c.base) : 0; };
 const coolMs = () => Math.max(300, cleanCooldown(L.cooldown ?? DEFAULT_COOLDOWN) * 1000);
 
-function showMsg(text) {
+// a message instead of the page; with sheet (a live sheet address), a button to it under the message
+function showMsg(text, sheet) {
   $('msgText').textContent = text;
+  $('msgSheet').classList.toggle('hide', !sheet);
+  if (sheet) $('msgSheet').href = sheet;
   $('msg').classList.remove('hide');
   $('bidScreen').classList.add('hide'); $('squad').classList.add('hide');
 }
@@ -88,6 +91,11 @@ function render() {
   }
   const me = team(myTeam);
   if (!me) return showMsg('This team is no longer part of the auction. Ask the auctioneer for a new link.');
+  // ended on the control panel: no bidding; the live sheet still has every squad
+  if (L.phase === 'ended') {
+    applyTheme(); syncLogo(); document.title = `${L.name || 'Auction'}: ended`;
+    return showMsg(`${L.name || 'This auction'} has ended, so bidding is closed. Thank you for taking part!`, 'sheet.html#' + encodeURIComponent(L.sheetId || liveId));
+  }
   $('msg').classList.add('hide'); $('bidScreen').classList.remove('hide'); $('squad').classList.remove('hide');
   applyTheme();
   syncLogo();

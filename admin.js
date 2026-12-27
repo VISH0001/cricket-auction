@@ -7,7 +7,7 @@
 // (&t=1 jumps to the auction's transfer form).
 // Transfer hands an auction to an email: it moves into that account, which can then do everything with it; the
 // organiser keeps managing it (Shared by you on My auctions) until they take it back, step away, or the owner removes them.
-import { adminUsers, adminAuctions, adminSaveAuction, adminTransfer, adminTakeBack, adminLeave } from './cloud-auth.js?v=202612271933';
+import { adminUsers, adminAuctions, adminSaveAuction, adminTransfer, adminTakeBack, adminLeave } from './cloud-auth.js?v=202612272232';
 
 const ROLES = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper'];
 
@@ -62,7 +62,7 @@ export function createAdminView(ctx) {
   // ---------- the money a team has left (same sums as the control panel) ----------
   const added = (a, id) => (a.purseAdds || []).reduce((s, x) => s + (x.all || (x.teams || []).includes(id) ? x.amt : 0), 0);
   const spent = (a, id) => (a.sold || []).filter(x => x.team === id).reduce((s, x) => s + (x.price || 0), 0);
-  const status = a => a.phase === 'auction' ? `Live · ${(a.sold || []).length} sold` : 'Setting up';
+  const status = a => a.phase === 'auction' ? `Live · ${(a.sold || []).length} sold` : a.phase === 'ended' ? `Ended · ${(a.sold || []).length} sold` : 'Setting up';
 
   function render() {
     const {u, x} = params();

@@ -511,7 +511,19 @@ tr.stopped td{opacity:.75}
 .log{list-style:none;margin:0;padding:0;max-height:380px;overflow:auto}
 .log li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .log li span:last-child{white-space:nowrap;font-weight:600}
+/* an ended auction: a card at the top (with Reopen and the live sheet link), and only the players list's Edit */
+.endbar{border:2px solid var(--accent);align-items:flex-start}
+.endbar .endtxt{flex:1 1 320px;display:grid;gap:6px}
+.endbar h2{margin:0}
+.endbar p{margin:0}
+.endbar .note{margin:0}
+.endbar .prow{margin-top:6px}
+.endbar .acts{align-items:center}
+@media(max-width:640px){.endbar .acts{flex-basis:100%;border-top:1px solid var(--line);padding-top:12px}}
+#poolCard.ended>.dec,#poolCard.ended .fmtnote,#poolCard.ended .drivehelp{display:none}
+#endWhy{margin:10px 0 0}
 </style>
+<div class="card acard endbar hide" id="endedCard" role="status"></div>
 <nav class="tabs" id="tabBar" role="tablist" aria-label="Control panel">
   <button type="button" role="tab" id="tab-bid" data-tab="bid" aria-controls="tp-bid">Bidding</button>
   <button type="button" role="tab" id="tab-teams" data-tab="teams" aria-controls="tp-teams">Teams &amp; rules</button>
@@ -559,6 +571,12 @@ tr.stopped td{opacity:.75}
     <div class="live" id="live"><div id="liveP"></div><div id="liveB"></div></div>
     <p class="note" style="margin:14px 0 0">Tap a team to place its next bid.</p>
     <div class="bids" id="bids"></div>
+  </div>
+  <div class="card" id="endCard">
+    <h2>End the auction</h2>
+    <p class="note" style="margin:-4px 0 12px">When the bidding is over, end the auction. Bidding stops, and the projector links and the captain and auctioneer links close. The live players sheet stays open and shows that the auction is completed. You can still edit players’ details and download Excel or PDF, and reopen the auction if you need to.</p>
+    <button type="button" class="danger" id="endBtn">End auction</button>
+    <p class="note hide" id="endWhy" role="status"></p>
   </div>
 </div>
 
@@ -643,7 +661,7 @@ tr.stopped td{opacity:.75}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px" id="poolLead">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612271933" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612272232" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolMore" class="hide">Add players from a sheet</button>
     <button type="button" id="poolAdd">Add a player</button>
@@ -651,7 +669,7 @@ tr.stopped td{opacity:.75}
     <input type="file" id="poolFile" accept=".xlsx,.xls,.csv,.numbers,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
   </div>
   <p class="poolmsg hide" id="poolMsg" role="status"></p>
-  <p class="note" style="margin:8px 0 0">Excel (.xlsx) or CSV. From Google Sheets: File → Download → Microsoft Excel (.xlsx). From Numbers: File → Export To → Excel.</p>
+  <p class="note fmtnote" style="margin:8px 0 0">Excel (.xlsx) or CSV. From Google Sheets: File → Download → Microsoft Excel (.xlsx). From Numbers: File → Export To → Excel.</p>
   <details class="drivehelp">
     <summary>Photos from Google Drive or a Google Form? Make the folder public first</summary>
     <p>Photos only show if anyone with the link can view them. If players sent photos through a Google Form, they’re all in one Drive folder, usually called “<i>your form name</i> (File responses)”. Share that whole folder once and every photo in it works.</p>
@@ -994,7 +1012,7 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612271933"></script>
+<script type="module" src="app.js?v=202612272232"></script>
 <dialog id="pDlg" aria-labelledby="pDlgH">
   <form id="pForm" novalidate>
     <h2 id="pDlgH">Edit player</h2>

@@ -1,8 +1,8 @@
 // Auctioneer's phone: one big button (auctioneer.html#<token>). UNSOLD until the first bid comes in, then SOLD.
 // SOLD unlocks only after the wait-before-SOLD set on the control panel, counted from when this phone sees the bid.
 // A press is sent like a captain's bid (team 'auct'); the control panel checks it again and applies it.
-import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612271933';
-import { themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible, teamLogoUrls, tlogo } from './shared.js?v=202612271933';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, serverTimestamp } from './cloud-db.js?v=202612272232';
+import { themeFor, inkOn, esc, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, showLogo, whileVisible, teamLogoUrls, tlogo } from './shared.js?v=202612272232';
 
 const db = getFirestore();
 const $ = id => document.getElementById(id);
@@ -31,8 +31,11 @@ const left = id => L.purse + ((team(id) || {}).extra || 0) - spent(id);
 const money = n => withUnit(n, L.unit);
 const waitMs = () => Math.max(0, Number(L.soldWait ?? 3) || 0) * 1000;
 
-function showMsg(text) {
+// a message instead of the page; with sheet (a live sheet address), a button to it under the message
+function showMsg(text, sheet) {
   $('msgText').textContent = text;
+  $('msgSheet').classList.toggle('hide', !sheet);
+  if (sheet) $('msgSheet').href = sheet;
   $('msg').classList.remove('hide');
   $('callScreen').classList.add('hide'); $('teams').classList.add('hide');
 }
@@ -94,6 +97,11 @@ function trackLock() {
 
 function render() {
   if (!L) return;
+  // ended on the control panel: the button is off; the live sheet still has every squad
+  if (L.phase === 'ended') {
+    applyTheme(); syncLogo(); document.title = `Auctioneer: ${L.name || 'auction'} (ended)`;
+    return showMsg(`${L.name || 'This auction'} has ended, so the SOLD and UNSOLD button is off.`, 'sheet.html#' + encodeURIComponent(L.sheetId || liveId));
+  }
   $('msg').classList.add('hide'); $('callScreen').classList.remove('hide'); $('teams').classList.remove('hide');
   applyTheme(); syncLogo(); syncTeamLogos();
   document.title = `Auctioneer: ${L.name || 'auction'}`;

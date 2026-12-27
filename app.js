@@ -2,19 +2,19 @@
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, adminTakeBack, adminLeave, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612271933';
+} from './cloud-auth.js?v=202612272232';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612271933';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612271933';
-import { createAdminView } from './admin.js?v=202612271933';
-import { readPlayersFile } from './players.js?v=202612271933';
+} from './cloud-db.js?v=202612272232';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612272232';
+import { createAdminView } from './admin.js?v=202612272232';
+import { readPlayersFile } from './players.js?v=202612272232';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '27 Dec, 7:33 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '27 Dec, 10:32 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -475,6 +475,10 @@ const screenUrl = (id, view) => new URL('?screen=' + encodeURIComponent(id) + '&
 let screenSaved = '';
 function screenData(st) {
   const c = st.current, f = st.flash;
+  // an ended auction switches its projector links off: the copy keeps only the name and looks, so an open screen
+  // says the auction has ended and shows none of it (Reopen writes the full copy again)
+  if (st.phase === 'ended') return {v:1, kind:'screen', owner:ownerUid(), logoId:st.logoId || null, tlId:null, name:st.name || '', phase:'ended', theme:st.theme || '', themeCustom:st.themeCustom || null,
+    unit:'', purse:0, purseAdds:[], teams:[], stopped:{}, rules:null, sold:[], unsold:[], current:null, flash:null};
   return {
     v:1, kind:'screen', owner:ownerUid(), logoId:st.logoId || null, tlId:st.tlId || null, name:st.name || '', phase:st.phase, theme:st.theme || '', themeCustom:st.themeCustom || null,
     unit:st.unit || '', purse:st.purse, purseAdds:(st.purseAdds || []).map(x => ({all:!!x.all, teams:x.teams || [], amt:x.amt})),
@@ -709,10 +713,11 @@ function render() {
   show('proj', p); show('app', !p);
   if (p) return renderProj();
 
-  const view = user === undefined ? 'loading' : !user ? 'auth' : access !== 'ok' ? 'access' : adminWanted() && isAdmin() ? 'admin' : !aid ? 'list' : !S ? (docMissing ? 'missing' : 'loading') : S.phase;
+  // an ended auction keeps the control panel's screen, with only what's still allowed (renderAuction)
+  const view = user === undefined ? 'loading' : !user ? 'auth' : access !== 'ok' ? 'access' : adminWanted() && isAdmin() ? 'admin' : !aid ? 'list' : !S ? (docMissing ? 'missing' : 'loading') : S.phase === 'ended' ? 'auction' : S.phase;
   for (const [id, v] of [['loadingView','loading'],['authView','auth'],['accessView','access'],['listView','list'],['adminView','admin'],['missingView','missing'],['setup','setup'],['auction','auction']]) show(id, view === v);
   show('homeBtn', !!(user && (aid || view === 'admin')));
-  show('openProj', !!S); show('projHere', !!S);
+  show('openProj', !!S && S.phase !== 'ended'); show('projHere', !!S && S.phase !== 'ended');
   show('outBtn', !!user && !aid && view !== 'admin');
   renderShareBar(view);
   if (view === 'missing') $('missNote').textContent = aOwner ? 'Its owner may have removed your access, or it was moved or deleted. It’s no longer one you manage.' : 'It may have been deleted, or it belongs to a different account.';
@@ -755,6 +760,7 @@ function render() {
   } else if (S) {
     $('tTitle').textContent = S.name || 'BidStumps';
     $('tSub').textContent = (managing() ? `Managing for ${managedEmail || 'its owner'} · ` : '') + (S.phase === 'setup' ? 'Set up the teams, then open the control panel'
+      : S.phase === 'ended' ? `Auction ended · ${S.teams.length} teams · ${S.sold.length} sold`
       : `${S.teams.length} teams · purse ${money(S.purse)} each · ${S.sold.length} sold`);
     if (S.phase === 'setup') renderSetup(); else renderAuction();
     renderRestoreHint();
@@ -832,10 +838,10 @@ function renderList() {
   if (!listLoaded) h = '<p class="empty">Loading your auctions…</p>';
   else if (!auctions.some(a => !a.backup)) h = '<p class="empty">No auctions yet. Create your first one above.</p>';
   else h = auctions.filter(a => !a.backup).map(a => {
-    const status = a.phase === 'auction' ? `Live · ${(a.sold || []).length} sold` : 'Setting up';
+    const status = a.phase === 'auction' ? `Live · ${(a.sold || []).length} sold` : a.phase === 'ended' ? `Ended · ${(a.sold || []).length} sold` : 'Setting up';
     const shared = (a.mgrs || []).length ? ' · shared with the BidStumps organiser' : '';
     return `<div class="acard"><div><h3>${esc(a.name || 'Untitled auction')}</h3><p class="note">${status} · ${(a.teams || []).length} teams · updated ${esc(when(a.updated))}${shared}</p></div>
-      <div class="acts"><button type="button" class="pri" data-open="${esc(a.id)}">Open</button><button type="button" data-proj="${esc(a.id)}">Projector screen</button>${isAdmin() ? `<button type="button" data-xfer="${esc(a.id)}">Transfer</button>` : ''}<button type="button" class="danger${armedDel === a.id ? ' arm' : ''}" data-del="${esc(a.id)}">${armedDel === a.id ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
+      <div class="acts"><button type="button" class="pri" data-open="${esc(a.id)}">Open</button>${a.phase === 'ended' ? '' : `<button type="button" data-proj="${esc(a.id)}">Projector screen</button>`}${isAdmin() ? `<button type="button" data-xfer="${esc(a.id)}">Transfer</button>` : ''}<button type="button" class="danger${armedDel === a.id ? ' arm' : ''}" data-del="${esc(a.id)}">${armedDel === a.id ? 'Tap again to delete' : 'Delete'}</button></div></div>`;
   }).join('');
   setHTML($('aList'), h);
   renderShared();
@@ -867,10 +873,13 @@ function renderSetup() {
 const TAB_KEY = 'cricketAuction.tab', TABS = ['bid', 'teams', 'players', 'proj', 'links'];
 let tabNow = (() => { try { const t = localStorage.getItem(TAB_KEY); return TABS.includes(t) ? t : 'bid'; } catch (e) { return 'bid'; } })();
 function renderTabs() {
+  // an ended auction shows only the Players tab (edit details, Excel and PDF), without the tab bar
+  const ended = S && S.phase === 'ended';
+  show('tabBar', !ended);
   for (const t of TABS) {
     const b = $('tab-' + t), on = t === tabNow;
     if (b.getAttribute('aria-selected') !== String(on)) { b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
-    $('tp-' + t).classList.toggle('hide', !on);
+    $('tp-' + t).classList.toggle('hide', ended ? t !== 'players' : !on);
   }
 }
 // Switch tab; if the page was scrolled down past the tabs, go back up to them.
@@ -895,6 +904,7 @@ $('tabBar').addEventListener('keydown', e => {
 
 function renderAuction() {
   renderTabs();
+  renderEnd();
   renderTeamRows($('teamRowsA'), 'a');
   setHTML($('tlMsgA'), tlMsg ? esc(tlMsg) : '');
   const c = S.current;
@@ -969,6 +979,57 @@ function renderAuction() {
   }).join('') : '<li class="empty">Nobody sold yet.</li>');
   setHTML($('unsoldLog'), S.unsold.length ? S.unsold.slice().reverse().map(x => `<li><span>${esc(x.name)}${x.role ? ' · ' + esc(x.role) : ''}</span><span>Base ${esc(money(x.base))}<button type="button" class="ed" data-edit="${x.pid && poolById(x.pid) ? 'p:' + esc(x.pid) : 'u:' + (x.t || 0)}" aria-label="Edit ${esc(x.name)}">Edit</button></span></li>`).join('') : '<li class="empty">No unsold players.</li>');
 }
+
+/* ---------- ending the auction ---------- */
+// End auction (phase 'ended'): bidding stops, the public projector links and the signed-in projector say the auction
+// has ended and show none of it (screenData), captains' and the auctioneer's pages say so, and the live sheet stays
+// open with "Auction completed". The control panel keeps only the Players tab: players' details (no sales, removals
+// or new players) and the Excel and PDF files, plus the live sheet link. Reopen auction puts everything back.
+let armedEnd = false, armedEndTimer, armedReopen = false, armedReopenTimer;
+function renderEnd() {
+  const ended = S.phase === 'ended';
+  show('endedCard', ended);
+  $('poolCard').classList.toggle('ended', ended);
+  if (ended) {
+    const sid = S.liveId ? sheetIdOf(S) : null;
+    const sheet = !sid ? `<button type="button" data-sheet="make">Create live sheet link</button>`
+      : `<button type="button" data-sheet="copy">Copy live sheet link</button>${navigator.share ? '<button type="button" data-sheet="share">Share</button>' : ''}<a class="btnlink" href="${esc(sheetUrl(sid))}" target="_blank" rel="noopener">Open</a>`;
+    setHTML($('endedCard'), `<div class="endtxt"><h2>Auction ended</h2>
+      <p class="note">${S.endedAt ? `Ended on ${esc(when(S.endedAt))} · ` : ''}${S.sold.length} sold · ${S.unsold.length} unsold</p>
+      <p>Bidding, the projector links and the captain and auctioneer links are closed. The live players sheet stays open and says the auction is completed.</p>
+      <p>You can still edit players’ details and download the Excel or PDF file below.</p>
+      <div class="prow" id="endSheet">${sheet}</div></div>
+      <div class="acts"><span class="note">Ended too early?</span><button type="button" class="${armedReopen ? 'arm' : ''}" data-endact="reopen">${armedReopen ? 'Tap again: reopen bidding and links' : 'Reopen auction'}</button></div>`);
+    return;
+  }
+  const c = S.current;
+  $('endBtn').disabled = !!c;
+  $('endBtn').textContent = armedEnd ? 'Tap again: end the auction' : 'End auction';
+  $('endBtn').classList.toggle('arm', armedEnd);
+  $('endWhy').textContent = c ? 'Finish the player on the block first: SOLD, Unsold or Take off the block.' : '';
+  show('endWhy', !!c);
+}
+$('endBtn').addEventListener('click', () => {
+  if (!S || S.phase !== 'auction' || S.current) return;
+  clearTimeout(armedEndTimer);
+  if (!armedEnd) { armedEnd = true; armedEndTimer = setTimeout(() => { armedEnd = false; render(); }, 4000); return render(); }
+  armedEnd = false;
+  S.phase = 'ended'; S.endedAt = Date.now(); S.flash = null;
+  commit();
+  scrollTo({top:0});
+  tip('The auction has ended. The projector, captain and auctioneer links are closed; the live players sheet stays open. Reopen auction brings everything back.');
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-endact]'); if (!b || !S || PUB || S.phase !== 'ended') return;
+  clearTimeout(armedReopenTimer);
+  if (!armedReopen) { armedReopen = true; armedReopenTimer = setTimeout(() => { armedReopen = false; render(); }, 4000); return render(); }
+  armedReopen = false;
+  S.phase = 'auction'; S.endedAt = null;
+  setTab('bid');
+  commit();
+  scrollTo({top:0});
+  tip('The auction is open again: bidding, the projector links and the captain and auctioneer links work as before.');
+});
 
 // Bid increment ranges: "up to X → +Y" rows, then a flat increment above the last range.
 const tiersSorted = () => (S.incTiers || []).slice().sort((a, b) => a.upTo - b.upTo);
@@ -1130,22 +1191,25 @@ function renderPool() {
   const pool = S.pool || [];
   show('poolClear', pool.length > 0); show('poolSearch', pool.length > 8); show('poolMore', pool.length > 0);
   $('poolUp').textContent = pool.length ? 'Replace with a new sheet' : 'Upload players sheet';
-  $('poolLead').textContent = pool.length
+  const ended = S.phase === 'ended';
+  $('poolLead').textContent = ended ? 'The auction has ended. Tap Edit to change a player’s name, role, details, unavailability or photo. The live sheet and the Excel and PDF files show the changes.'
+    : pool.length
     ? '“Add players from a sheet” adds a sheet’s players to the end of the list (as often as you like). “Replace with a new sheet” swaps the whole list; players with the same name or number keep their sold or unsold status. Edit changes a player’s details or number.'
     : 'Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.';
   const st = pool.map(poolStatus), count = k => st.filter(x => x.k === k).length;
   $('poolInfo').textContent = !pool.length ? 'No players list yet.'
-    : `${pool.length} players · ${count('left')} still to auction · ${count('sold')} sold · ${count('unsold')} unsold${count('block') ? ' · 1 on the block' : ''}`;
+    : `${pool.length} players · ${count('left')} ${ended ? 'not auctioned' : 'still to auction'} · ${count('sold')} sold · ${count('unsold')} unsold${count('block') ? ' · 1 on the block' : ''}`;
   const q = norm(poolQuery);
   setHTML($('poolList'), pool.map((p, i) => [p, st[i]]).filter(([p]) => !q || norm(p.name + ' ' + p.details + ' ' + p.role).includes(q) || String(snOf(p)) === q).map(([p, s]) => {
     const tm = s.k === 'sold' && team(s.team);
     const tag = s.k === 'sold' ? `<span class="tag" style="--c:${esc(tm ? tm.color : '#888')}">${esc(tm ? tm.name : 'Sold')} · ${esc(money(s.price))}</span>`
       : s.k === 'block' ? '<span class="tag on">On the block</span>'
+      : ended ? `<span class="tag">${s.k === 'unsold' ? 'Unsold' : 'Not auctioned'}</span>`
       : `${s.k === 'unsold' ? '<span class="tag">Unsold</span>' : ''}<button type="button" data-bring="${esc(p.id)}" ${S.phase !== 'auction' || S.current ? 'disabled' : ''}>Bring</button>`;
     return `<li><span class="sn">${snOf(p)}</span><span class="av" style="--c:${p.photo ? 'var(--field)' : 'var(--mute)'}">${esc(initials(p.name))}</span><div><b>${esc(p.name)}${p.role ? ` <em>${esc(p.role)}</em>` : ''}</b>${p.details ? `<small>${esc(p.details)}</small>` : ''}${p.unavail ? `<small class="un">${esc(unavailText(p.unavail))}</small>` : ''}</div>${tag}<button type="button" class="ed" data-edit="p:${esc(p.id)}" aria-label="Edit ${esc(p.name)}">Edit</button></li>`;
   }).join('') || (pool.length ? '<li class="empty">No players match.</li>' : ''));
   const gone = S.removed || [];
-  show('removedBox', gone.length > 0);
+  show('removedBox', gone.length > 0 && !ended); // putting a player back changes the list: not once it has ended
   $('removedSum').textContent = `Removed from the auction (${gone.length})`;
   setHTML($('removedList'), gone.map(p => `<li><span class="sn">${p.sn || ''}</span><div><b>${esc(p.name)}${p.role ? ` <em>${esc(p.role)}</em>` : ''}</b>${p.details ? `<small>${esc(p.details)}</small>` : ''}</div><button type="button" data-putback="${esc(p.id)}">Put back</button></li>`).join(''));
 }
@@ -1182,7 +1246,7 @@ function edTarget() {
 }
 function edError(t) { $('peErr').textContent = t; show('peErr', !!t); }
 function openEdit(key) {
-  if (!S) return;
+  if (!S || (key === 'new' && S.phase === 'ended')) return;
   const [k, v] = key === 'new' ? ['new', ''] : [key.slice(0, 1), key.slice(2)];
   ed = k === 'new' ? {kind:'new'} : k === 'p' ? {kind:'p', id:v} : {kind:k, t:Number(v)};
   const tg = edTarget(); if (!tg) { ed = null; return; }
@@ -1198,7 +1262,7 @@ function openEdit(key) {
   $('peSn').max = ed.kind === 'new' ? nextSn() : lastSn;
   $('peSnNote').textContent = ed.kind === 'new' ? `Leave it as ${nextSn()} to add them at the end, or type a lower number to put them there (the players from that number onwards move down one).`
     : `1 to ${lastSn}. Changing it moves the player there, and the players in between shift one place to make room.`;
-  const sale = tg.sale;
+  const sale = S.phase === 'ended' ? null : tg.sale; // an ended auction's sales stay as they are (Reopen to change one)
   show('peSale', !!sale);
   if (sale) {
     $('peTeam').innerHTML = S.teams.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
@@ -1214,15 +1278,16 @@ function edRenderButtons() {
   const tg = edTarget(); if (!tg) return;
   const k = tg.st.k, sn = tg.p ? snOf(tg.p) : null;
   $('pDlgSub').textContent = ed.kind === 'new' ? 'A new player on the list, still to auction.'
-    : ed.kind === 'p' ? `No. ${sn} · ${k === 'sold' ? 'sold' : k === 'unsold' ? 'unsold' : k === 'block' ? 'on the block now' : 'still to auction'}`
+    : ed.kind === 'p' ? `No. ${sn} · ${k === 'sold' ? 'sold' : k === 'unsold' ? 'unsold' : k === 'block' ? 'on the block now' : S.phase === 'ended' ? 'not auctioned' : 'still to auction'}`
     : ed.kind === 's' ? 'Sold, but not on the players list (typed in at the auction).' : 'Unsold, not on the players list (typed in at the auction).';
   // remove: anyone not sold and not on the block
   const canRemove = ed.kind === 'u' || (ed.kind === 'p' && (k === 'left' || k === 'unsold'));
-  show('peRemove', ed.kind === 'p' || ed.kind === 'u');
+  const ended = S.phase === 'ended'; // details only: no removing once the auction has ended
+  show('peRemove', (ed.kind === 'p' || ed.kind === 'u') && !ended);
   $('peRemove').disabled = !canRemove;
   $('peRemove').textContent = edArm === 'remove' ? 'Tap again to remove' : 'Remove from the auction';
   $('peRemove').classList.toggle('arm', edArm === 'remove');
-  $('peRemoveNote').textContent = ed.kind !== 'p' ? '' : k === 'sold' ? 'To remove a sold player, cancel the sale first.' : k === 'block' ? 'They’re on the block: take them off the block first to remove them.' : 'Removing takes them out of the auction, the live sheet and the exports, and the players after them move up one number, so there’s no gap. You can put them back later.';
+  $('peRemoveNote').textContent = ed.kind !== 'p' || ended ? '' : k === 'sold' ? 'To remove a sold player, cancel the sale first.' : k === 'block' ? 'They’re on the block: take them off the block first to remove them.' : 'Removing takes them out of the auction, the live sheet and the exports, and the players after them move up one number, so there’s no gap. You can put them back later.';
   show('peRemoveNote', !!$('peRemoveNote').textContent);
   if (tg.sale) {
     $('peCancelSale').textContent = edArm === 'cancel' ? (ed.kind === 's' ? 'Tap again: cancel the sale (they go to Unsold)' : 'Tap again: cancel the sale') : 'Cancel this sale';
@@ -1258,7 +1323,7 @@ function saveEdit(e) {
   }
   // the sale: new team and price, checked against that team's purse and squad size
   let saleTo = null;
-  if (tg.sale) {
+  if (tg.sale && S.phase !== 'ended') {
     const team2 = $('peTeam').value, price = Number($('pePrice').value);
     if (!Number.isInteger(price) || price < 0) { edError('Type the price as a whole number, like 250.'); $('pePrice').focus(); return; }
     if (team2 !== tg.sale.team || price !== tg.sale.price) {
@@ -1299,6 +1364,7 @@ $('pForm').addEventListener('submit', saveEdit);
 $('peClose').addEventListener('click', () => $('pDlg').close());
 $('pDlg').addEventListener('close', () => { ed = null; edArm = ''; });
 $('peRemove').addEventListener('click', () => {
+  if (S && S.phase === 'ended') return;
   const tg = edTarget(); if (!tg || !edArmTap('remove')) return;
   if (ed.kind === 'u') { S.unsold = S.unsold.filter(x => x !== tg.un); commit(); $('pDlg').close(); tip(`${tg.un.name} is removed from the auction.`); return; }
   const p = tg.p, k = poolStatus(p).k; if (k !== 'left' && k !== 'unsold') return edRenderButtons();
@@ -1312,6 +1378,7 @@ $('peRemove').addEventListener('click', () => {
   tip(`${p.name} (no. ${n}) is removed from the auction.${after ? ` The players after them moved up one number: no. ${n + 1} is now no. ${n}, and so on.` : ''} You can put them back from “Removed from the auction” under the list.`);
 });
 $('peCancelSale').addEventListener('click', () => {
+  if (S && S.phase === 'ended') return;
   const tg = edTarget(); if (!tg || !tg.sale || !edArmTap('cancel')) return;
   const t = team(tg.sale.team);
   S.sold = S.sold.filter(x => x !== tg.sale);
@@ -1325,7 +1392,7 @@ document.addEventListener('click', e => {
   openEdit(b.dataset.edit);
 });
 $('removedList').addEventListener('click', e => {
-  const b = e.target.closest('button[data-putback]'); if (!b || !S) return;
+  const b = e.target.closest('button[data-putback]'); if (!b || !S || S.phase === 'ended') return;
   const p = (S.removed || []).find(x => x.id === b.dataset.putback); if (!p) return;
   fixSerials();
   const back = Object.assign({}, p); delete back.removedAt;
@@ -1351,7 +1418,8 @@ function exportModel() {
     return {name:t.name, color:t.color, count:mine.length, spent:spent(t.id), left:left(t.id), maxBid:ruled ? Math.max(0, limits(t.id).maxBid) : null,
       players:mine.map(x => { const p = x.pid && byId.get(x.pid); return {sn:p ? snOf(p) : '', name:x.name, role:x.role || '', details:p ? p.details || '' : '', unavail:p ? p.unavail || '' : '', photo:p ? p.photo || '' : '', price:x.price}; })};
   });
-  const label = {sold:'Sold', unsold:'Unsold', block:'On the block', left:'Yet to come'};
+  const ended = S.phase === 'ended'; // players never brought up: "Not auctioned" once the auction has ended
+  const label = {sold:'Sold', unsold:'Unsold', block:'On the block', left:ended ? 'Not auctioned' : 'Yet to come'};
   const players = (S.pool || []).map(p => { const s = poolStatus(p);
     return {sn:snOf(p), name:p.name, details:p.details || '', role:p.role || '', unavail:p.unavail || '', photo:p.photo || '', status:label[s.k], team:s.k === 'sold' ? tname(s.team) : '', price:s.k === 'sold' ? s.price : null}; });
   // players typed in at the auction (not on the list)
@@ -1359,8 +1427,8 @@ function exportModel() {
   for (const x of S.unsold) if (!byId.has(x.pid)) players.push({sn:'', name:x.name, details:'', role:x.role || '', unavail:'', photo:'', status:'Unsold', team:'', price:null});
   const c = S.current; if (c && !byId.has(c.pid)) players.push({sn:'', name:c.name, details:c.details || '', role:c.role || '', unavail:'', photo:'', status:'On the block', team:'', price:null});
   const n = k => players.filter(p => p.status === k).length;
-  return {title:S.name || 'Auction', unit:S.unit || '', when:new Date(), order, teams, players,
-    counts:{players:players.length, sold:n('Sold'), unsold:n('Unsold'), left:n('Yet to come') + n('On the block')}};
+  return {title:S.name || 'Auction', unit:S.unit || '', when:new Date(), order, teams, players, ended,
+    counts:{players:players.length, sold:n('Sold'), unsold:n('Unsold'), left:n(label.left) + n('On the block')}};
 }
 let expBusy = false;
 async function runExport(kind) {
@@ -1368,7 +1436,7 @@ async function runExport(kind) {
   expBusy = true; $('expXlsx').disabled = $('expPdf').disabled = true;
   $('expMsg').textContent = kind === 'pdf' ? 'Making the PDF…' : 'Making the Excel file…';
   try {
-    const m = await import('./export.js?v=202612271933');
+    const m = await import('./export.js?v=202612272232');
     const model = exportModel();
     const blob = kind === 'pdf' ? await m.buildPdf(model) : m.buildXlsx(model);
     const name = m.fileName(model.title, kind === 'pdf' ? 'pdf' : 'xlsx');
@@ -1571,6 +1639,7 @@ function renderRules() {
 // 7 days, unless the auction was finished (every player on the list presented, or every team at its minimum).
 const BACKUP_DAYS = 7;
 function isFinished(st) {
+  if (st.phase === 'ended') return true; // ended on the control panel (End auction)
   const pool = st.pool || [];
   if (pool.length) {
     const done = new Set([...(st.sold || []), ...(st.unsold || [])].map(x => x.pid));
@@ -1941,6 +2010,15 @@ const phoneMode = () => innerWidth <= 820 && innerHeight > innerWidth ? 'port' :
 function renderProj() {
   const pm = phoneMode();
   $('proj').classList.toggle('port', pm === 'port'); $('proj').classList.toggle('land', pm === 'land');
+  if (S.phase === 'ended') { // End auction switches the projector off: a message, nothing of the auction
+    $('pTitle').textContent = S.name || 'BidStumps';
+    $('pTeams').classList.add('hide'); setHTML($('pTeams'), '');
+    setHTML($('pStat'), '');
+    turning = false; lastKind = 'ended'; wasFlashing = false;
+    setHTML($('stage'), `<div class="idle">${logoData ? `<span class="logob"><img src="${esc(logoData)}" alt=""></span>` : ''}<div class="big">This auction has ended</div><p>Thank you for watching. This projector screen is no longer live.</p></div>`);
+    fitStage(pm);
+    return;
+  }
   // the public Squads link shows only the squads board: no SOLD card or stamp (it still jumps to the buying team)
   const sqOnly = !!PUB && PUB.view === 'squads';
   const n = S.teams.length, flashing = flashOn(S.flash) && !sqOnly, c = S.current, f = S.flash;
@@ -2366,7 +2444,7 @@ for (const [id, k] of [['pName','name'],['pRole','role'],['pBase','base']]) {
 }
 $('blkForm').addEventListener('submit', e => {
   e.preventDefault();
-  if (S.current) return;
+  if (S.current || S.phase !== 'auction') return;
   const name = draft.name.trim(), base = parseInt(draft.base ?? S.lastBase ?? 100, 10);
   if (!name) { tip('Type the player’s name first.'); $('pName').focus(); return; }
   if (!(base >= 0)) { tip('Enter a base price.'); $('pBase').focus(); return; }
@@ -2409,7 +2487,7 @@ $('swIn').addEventListener('change', e => { e.target.value = cleanWait(S.soldWai
 // keep the SOLD countdown ticking
 setInterval(() => { if (S && S.phase === 'auction' && !isProj() && S.current && S.current.lead) updateSoldBtn(); }, 100);
 $('bids').addEventListener('click', e => {
-  const b = e.target.closest('button[data-team]'); if (!b || b.disabled || !S.current) return;
+  const b = e.target.closest('button[data-team]'); if (!b || b.disabled || !S.current || S.phase !== 'auction') return;
   const c = S.current, id = b.dataset.team, amt = nextBid();
   if (c.lead === id || bidBlock(id, amt)) return;
   c.hist = c.hist || [];
@@ -2462,7 +2540,7 @@ function lastDecision() {
 }
 $('undoSaleBtn').addEventListener('click', () => {
   const ld = lastDecision();
-  if (S.current || !ld) return;
+  if (S.current || !ld || S.phase !== 'auction') return;
   if (ld.k === 'unsold') { // back on the block with no bids, as before it went unsold
     const x = S.unsold.pop(), p = x.pid && (S.pool || []).find(q => q.id === x.pid);
     S.current = {k:randToken().slice(0, 12), pid:x.pid || null, sn:p ? snOf(p) : null, name:x.name, role:x.role || '', details:p ? p.details : '', unavail:p ? p.unavail : '', photo:p ? p.photo : '', base:x.base, bid:null, lead:null, hist:[]};
@@ -2571,8 +2649,9 @@ $('poolList').addEventListener('click', e => {
   bringFromPool((S.pool || []).find(p => p.id === b.dataset.bring));
 });
 $('poolUp').addEventListener('click', () => { poolMode = 'replace'; $('poolFile').click(); });
-$('sheetLink').addEventListener('click', e => {
-  const b = e.target.closest('button[data-sheet]'); if (!b || !S) return;
+// the live sheet link's buttons: on the Links tab, and on the "Auction ended" card
+document.addEventListener('click', e => {
+  const b = e.target.closest('#sheetLink button[data-sheet], #endSheet button[data-sheet]'); if (!b || !S || PUB) return;
   if (b.dataset.sheet === 'make') { S.liveId = S.liveId || randToken(); commit(); }
   else if (b.dataset.sheet === 'copy') copyText(sheetUrl(sheetIdOf(S)), b);
   else if (b.dataset.sheet === 'renew') {
