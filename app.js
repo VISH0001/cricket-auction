@@ -2,19 +2,19 @@
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
   getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, adminTakeBack, adminLeave, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612270005';
+} from './cloud-auth.js?v=202612271207';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612270005';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612270005';
-import { createAdminView } from './admin.js?v=202612270005';
-import { readPlayersFile } from './players.js?v=202612270005';
+} from './cloud-db.js?v=202612271207';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612271207';
+import { createAdminView } from './admin.js?v=202612271207';
+import { readPlayersFile } from './players.js?v=202612271207';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '27 Dec, 12:05 am'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '27 Dec, 12:07 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -1361,7 +1361,7 @@ async function runExport(kind) {
   expBusy = true; $('expXlsx').disabled = $('expPdf').disabled = true;
   $('expMsg').textContent = kind === 'pdf' ? 'Making the PDF…' : 'Making the Excel file…';
   try {
-    const m = await import('./export.js?v=202612270005');
+    const m = await import('./export.js?v=202612271207');
     const model = exportModel();
     const blob = kind === 'pdf' ? await m.buildPdf(model) : m.buildXlsx(model);
     const name = m.fileName(model.title, kind === 'pdf' ? 'pdf' : 'xlsx');
@@ -1865,7 +1865,7 @@ function fitName() {
   // phones: upright, up to 46px; sideways, kept short enough that the card fits the low screen
   const cap = pm === 'port' ? Math.min(46, innerWidth * 0.11) : pm === 'land' ? Math.min(innerWidth * 0.066, innerHeight * 0.12) : innerWidth * (nm.closest('.withph') ? 0.066 : 0.076);
   const fs = Math.max(pm ? 24 : 28, Math.min(160, cap, (nm.clientWidth - 4) / (widest * 1.03)));
-  nm.style.fontSize = fs.toFixed(1) + 'px';
+  nm.style.fontSize = `calc(${fs.toFixed(1)}px * var(--f,1))`; // --f: shrunk further by fitStage if the card is too tall
 }
 
 // Width of a piece of text in em, in the board's condensed font (measured once, then cached).
@@ -1973,7 +1973,7 @@ function renderProj() {
         ${p.details ? `<div class="pdet">${esc(p.details)}</div>` : ''}
         ${p.role ? `<div class="role">${esc(p.role)}</div>` : ''}
         ${p.unavail ? `<div class="pun">${esc(unavailText(p.unavail))}</div>` : ''}
-        <div class="base" style="margin-top:1.5vh">Base price ${esc(money(p.base))}</div>
+        <div class="base" style="margin-top:calc(1.5vh * var(--f,1))">Base price ${esc(money(p.base))}</div>
       </div>
       <div class="rcol"><div class="bidbox" id="pBid"></div>${rb ? '<div class="rb hide" id="pRecent"><ol></ol></div>' : ''}</div></div>`;
     const ft = res && res.k === 'sold' && team(res.team);
@@ -2021,6 +2021,55 @@ function renderProj() {
     return `<div class="pt${isLead ? ' lead' : ''}${stopped || full ? ' stopped' : ''}" style="--c:${esc(t.color)}"><div class="tn">${tlg(t.id)}${esc(t.name)}</div><div class="tp">${bigAmount(left(t.id), S.unit)}</div><div class="tc">${cnt} player${cnt === 1 ? '' : 's'}${extra ? ` · ${esc(extra)}` : ''}</div></div>`;
   }).join(''));
   fitTeamText();
+  fitStage(pm);
+}
+
+// Laptops, TVs and projectors: the stage (between the title bar and the team boxes) has a fixed height, set by the
+// screen and the number of team rows. Each part of it (the player's details, the bid box with the last bids, "Next
+// player", the full-screen SOLD) keeps its full size if it fits and is otherwise shrunk, on its own, just enough to
+// fit (--f, down to 40%), so nothing runs onto the team boxes or the title bar. The photo is capped at the stage's
+// height (--sh). The last bids list keeps room for the newest 3 bids, unless that would take the bid box below 60%.
+// Phones have their own layouts and are left alone.
+let stageFitKey = '';
+function fitStage(pm) {
+  const st = $('stage'), blocks = [...st.querySelectorAll('.pc > div:not(.pphoto), .idle, .flash')];
+  if (pm) { // phones: no fitting (and undo it, after a turn from a laptop-sized window)
+    if (st.style.getPropertyValue('--sh')) { st.style.removeProperty('--sh'); blocks.forEach(b => b.style.removeProperty('--f')); }
+    stageFitKey = ''; return;
+  }
+  const cs = getComputedStyle(st), padT = parseFloat(cs.paddingTop), room = st.clientHeight - padT - parseFloat(cs.paddingBottom);
+  const rb = st.querySelector('.rb:not(.hide)'), nb = rb ? Math.min(3, rb.querySelectorAll('li').length) : 0;
+  const pb = $('pBid'), key = [st._h, pb && pb._h, nb, st.clientWidth, st.clientHeight].join('|');
+  if (key === stageFitKey) return;
+  stageFitKey = key;
+  st.style.setProperty('--sh', Math.max(0, room).toFixed(0) + 'px');
+  // where a box sits inside the stage, from the layout (not the screen), so a "pop" animation doesn't throw it off
+  const inside = (e, top, bottom) => e.offsetTop >= top - 1 && e.offsetTop + e.offsetHeight <= bottom + 1;
+  // the largest --f from 40% to 100% at which fits() holds (40% if none)
+  const largest = (b, fits) => {
+    b.style.setProperty('--f', 1);
+    if (fits()) return 1;
+    let lo = .4, hi = 1;
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; b.style.setProperty('--f', mid.toFixed(3)); if (fits()) lo = mid; else hi = mid; }
+    return lo;
+  };
+  for (const b of blocks) {
+    let f;
+    if (b.classList.contains('rcol')) {
+      const box = b.querySelector('.bidbox'), boxFits = () => !!box && inside(box, padT, padT + room);
+      f = largest(b, boxFits);
+      if (nb) {
+        // the last bids list gets what's left under the bid box: enough for the newest 3 bids, unless that would
+        // take the bid box below 60% (a cramped screen: the bid itself matters more, and fewer bids show)
+        const lis = [...rb.querySelectorAll('li')].slice(0, nb), gap = parseFloat(getComputedStyle(rb.firstElementChild).rowGap) || 0;
+        const listFits = () => boxFits() && rb.clientHeight >= lis.reduce((h, li) => { const c = getComputedStyle(li); return h + parseFloat(c.fontSize) * 1.71 + 2 * parseFloat(c.borderTopWidth); }, 0) + gap * (nb - 1) - 1;
+        const f3 = largest(b, listFits);
+        f = f3 >= Math.min(f, .6) ? f3 : Math.min(f, .6);
+      }
+    } else if (b.classList.contains('flash')) f = largest(b, () => [...b.children].every(e => inside(e, 0, b.clientHeight)));
+    else f = largest(b, () => inside(b, padT, padT + room));
+    b.style.setProperty('--f', f === 1 ? 1 : f.toFixed(3));
+  }
 }
 // The team boxes have a fixed height: use the chosen text size, or the largest size below it that fits in every box.
 let teamFitKey = '';
@@ -2605,7 +2654,7 @@ $('pvSeg').addEventListener('click', e => {
 });
 addEventListener('resize', () => { if (isProj() && S) renderProj(); });
 // Text sizes depend on the font, so fit the board again once the fonts have loaded.
-const refit = () => { emCache.clear(); teamFitKey = ''; const sq = $('sq'); if (sq) sq._fit = null; if (isProj() && S) renderProj(); };
+const refit = () => { emCache.clear(); teamFitKey = ''; stageFitKey = ''; const sq = $('sq'); if (sq) sq._fit = null; if (isProj() && S) renderProj(); };
 try {
   document.fonts.addEventListener('loadingdone', refit);
   for (const w of [600, 700, 800]) document.fonts.load(`${w} 20px "Barlow Condensed"`).then(refit, () => {});

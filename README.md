@@ -105,6 +105,8 @@ The **Public projector links** card (Projector tab) gives three view-only links 
 
 **On a phone** the projector (public links and the signed-in projector view alike) changes layout. Held upright: a slim title bar, then the player, the current bid, the last 3 bids and the teams in two columns, one under the other (the page scrolls if it runs long), and the squads board is every team in one list to scroll instead of rotating pages. Held sideways: a slim title bar and everything sized to the short screen, with the team strip scrolling sideways when there are many teams. Turning the phone switches straight away. Laptops, TVs and projectors keep the full layout.
 
+**On a laptop, TV or projector** the bidding view fits the screen it's on, full screen or in a window. The stage (between the title bar and the team boxes) has a fixed height, set by the screen and the number of team rows, and each part of it (the player's details, the bid box with the last bids, the SOLD card, "Next player coming up") keeps its full size when it fits and otherwise shrinks on its own just enough to fit (`fitStage` in `app.js`, through `--f`, down to 40%), so nothing runs onto the team boxes or the title bar. The photo is never taller than the stage (`--sh`). The last bids list keeps room for the newest 3 bids, unless that would take the bid box below 60%. It fits again when the window changes size, goes full screen or the fonts load. `tests/t74.py` checks 22 screen sizes with 4 to 24 teams.
+
 ## Running an auction with a projector
 
 **Same laptop:** press Windows key + P and choose Extend. Open the auction, click **Open projector screen**, drag that window onto the projector and click **Full screen**.

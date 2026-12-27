@@ -643,7 +643,7 @@ tr.stopped td{opacity:.75}
   <h2>Players list</h2>
   <p class="note" style="margin:-4px 0 12px" id="poolLead">Fill in the blank sheet with your players (name, details, role, unavailability, photo link), then upload it. During the auction, “Random player” brings up a player from it.</p>
   <div class="dec" style="margin:0">
-    <a class="btnlink" href="players-template.xlsx?v=202612270005" download="players-template.xlsx">Download blank sheet</a>
+    <a class="btnlink" href="players-template.xlsx?v=202612271207" download="players-template.xlsx">Download blank sheet</a>
     <button type="button" id="poolUp">Upload players sheet</button>
     <button type="button" id="poolMore" class="hide">Add players from a sheet</button>
     <button type="button" id="poolAdd">Add a player</button>
@@ -780,40 +780,43 @@ tr.stopped td{opacity:.75}
 .pTop{position:relative;display:flex;justify-content:space-between;align-items:center;gap:2vw;padding:1.4vh 2.6vw;background:var(--pbar)}
 .pTop .logob{width:clamp(64px,12vh,170px);height:clamp(64px,12vh,170px);padding:clamp(5px,.9vh,12px)}
 .pTop .ttl{gap:1.4vw}
-.idle .logob{width:clamp(120px,24vh,300px);height:clamp(120px,24vh,300px);padding:clamp(12px,2.4vh,30px);margin-bottom:3vh;animation:pop .6s ease-out}
+.idle .logob{width:calc(clamp(120px,24vh,300px) * var(--f,1));height:calc(clamp(120px,24vh,300px) * var(--f,1));padding:calc(clamp(12px,2.4vh,30px) * var(--f,1));margin-bottom:calc(3vh * var(--f,1));animation:pop .6s ease-out}
 .pTop h2{font-size:clamp(24px,3.6vw,68px);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pStat{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);display:flex;gap:2.4vw;white-space:nowrap}
 .pStat b{color:var(--pstrong)}
 .pStat .pg{opacity:.85}
+/* --f (1 = full size) shrinks the text of one part of the stage (player details, bid box with the last bids, "Next player",
+   the full-screen SOLD) just enough to fit between the title bar and the team boxes; --sh is the stage's height, which caps
+   the photo. Both are set by fitStage() in app.js, for laptops, TVs and projectors (phones have their own layout below). */
 .stage{position:relative;display:grid;place-items:center;padding:2vh 4vw}
 .pc{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4vw;align-items:center;width:100%;max-width:1700px}
-.lot{font-family:var(--cond);font-weight:700;font-size:clamp(16px,1.9vw,34px);opacity:.8}
-.role{display:inline-block;background:var(--pink);color:var(--prole);font-weight:700;border-radius:999px;padding:.25em .9em;font-size:clamp(14px,1.6vw,30px);margin-top:1vh;margin-right:.5em;vertical-align:middle}
+.lot{font-family:var(--cond);font-weight:700;font-size:calc(clamp(16px,1.9vw,34px) * var(--f,1));opacity:.8}
+.role{display:inline-block;background:var(--pink);color:var(--prole);font-weight:700;border-radius:999px;padding:.25em .9em;font-size:calc(clamp(14px,1.6vw,30px) * var(--f,1));margin-top:calc(1vh * var(--f,1));margin-right:.5em;vertical-align:middle}
 .nm{font-family:var(--cond);font-weight:800;font-size:clamp(40px,7.6vw,160px);line-height:.95;margin:.12em 0;overflow-wrap:break-word}
-.base{font-size:clamp(16px,2.1vw,38px);opacity:.9}
+.base{font-size:calc(clamp(16px,2.1vw,38px) * var(--f,1));opacity:.9}
 .stage{grid-template-rows:minmax(0,1fr)}
 .pc.withrb{align-self:stretch;height:100%}
 .pc.withrb>*{align-self:center}
 .pc.withrb>.rcol{align-self:stretch;height:100%;justify-content:center}
-.rcol{display:flex;flex-direction:column;gap:2vh;min-height:0}
+.rcol{display:flex;flex-direction:column;gap:calc(2vh * var(--f,1));min-height:0}
 .rcol .bidbox{flex:none}
-.withrb .bidbox{padding:2.4vh 2vw}
-.withrb .bidbox .amt{font-size:clamp(44px,7.2vw,150px)}
-.withrb .who{margin-top:1.2vh;font-size:clamp(20px,2.6vw,50px)}
+.withrb .bidbox{padding:calc(2.4vh * var(--f,1)) 2vw}
+.withrb .bidbox .amt{font-size:calc(clamp(44px,7.2vw,150px) * var(--f,1))}
+.withrb .who{margin-top:calc(1.2vh * var(--f,1));font-size:calc(clamp(20px,2.6vw,50px) * var(--f,1))}
 .rb{overflow:hidden;min-height:0;flex:0 1 auto;max-height:50vh}
-.rb ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.8vh;-webkit-mask-image:linear-gradient(#000 calc(100% - 2.5em),transparent);mask-image:linear-gradient(#000 calc(100% - 2.5em),transparent)}
+.rb ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:calc(.8vh * var(--f,1));-webkit-mask-image:linear-gradient(#000 calc(100% - 2.5em),transparent);mask-image:linear-gradient(#000 calc(100% - 2.5em),transparent)}
 /* each bid is a name plate in the team's colour (shade set in plateVars to suit the theme) */
-.rb li{flex:none;display:flex;align-items:center;gap:1vw;padding:.28em .7em;border-radius:.4em;background:var(--pl);color:var(--pli);border:2px solid var(--plb);font-family:var(--cond);font-weight:700;font-size:clamp(13px,1.6vw,30px);line-height:1.15;max-height:2.6em;opacity:calc(1 - var(--age, 0) * .08);overflow:hidden;transition:opacity .5s,font-size .3s}
+.rb li{flex:none;display:flex;align-items:center;gap:1vw;padding:.28em .7em;border-radius:.4em;background:var(--pl);color:var(--pli);border:2px solid var(--plb);font-family:var(--cond);font-weight:700;font-size:calc(clamp(13px,1.6vw,30px) * var(--f,1));line-height:1.15;max-height:2.6em;opacity:calc(1 - var(--age, 0) * .08);overflow:hidden;transition:opacity .5s,font-size .3s}
 .rb li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rb li b{white-space:nowrap}
-.rb li:first-child{font-size:clamp(16px,2.2vw,42px);border-width:3px}
+.rb li:first-child{font-size:calc(clamp(16px,2.2vw,42px) * var(--f,1));border-width:3px}
 .rb li.in{animation:bidIn .55s cubic-bezier(.2,.8,.2,1)}
 @keyframes bidIn{from{max-height:0;opacity:0;padding-top:0;padding-bottom:0;transform:translateY(-70%)}to{max-height:2.6em;opacity:1;transform:none}}
 /* SOLD / UNSOLD on the player's card */
-.bidbox .res{display:flex;flex-direction:column;align-items:center;gap:1vh}
-.bidbox .res .stamp{font-size:clamp(52px,7.5vw,160px);margin-bottom:1vh}
+.bidbox .res{display:flex;flex-direction:column;align-items:center;gap:calc(1vh * var(--f,1))}
+.bidbox .res .stamp{font-size:calc(clamp(52px,7.5vw,160px) * var(--f,1));margin-bottom:calc(1vh * var(--f,1))}
 .bidbox .res .lab{margin-top:.4vh}
-.plate{font-family:var(--cond);font-weight:800;font-size:clamp(24px,3.4vw,66px);line-height:1.1;padding:.12em .6em;border-radius:.3em;background:var(--pl);color:var(--pli);border:3px solid var(--plb);max-width:100%;overflow-wrap:break-word;animation:pop .45s .15s ease-out backwards}
+.plate{font-family:var(--cond);font-weight:800;font-size:calc(clamp(24px,3.4vw,66px) * var(--f,1));line-height:1.1;padding:.12em .6em;border-radius:.3em;background:var(--pl);color:var(--pli);border:3px solid var(--plb);max-width:100%;overflow-wrap:break-word;animation:pop .45s .15s ease-out backwards}
 .bidbox .res .amt{animation:pop .45s .3s ease-out backwards}
 .pc.done .bidbox{border-color:var(--ball);border-width:3px;box-shadow:0 0 0 .4vw color-mix(in srgb,var(--ball) 25%,transparent)}
 .pc.uns .bidbox{border-color:var(--pborder);box-shadow:none}
@@ -821,28 +824,28 @@ tr.stopped td{opacity:.75}
 .pc.uns .pphoto img{filter:grayscale(1) brightness(.8);transition:filter .6s}
 .pc.done .rb{opacity:.75;transition:opacity .5s}
 .pc.withph{grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr) minmax(0,1fr);gap:3vw}
-.pphoto{position:relative;aspect-ratio:4/5;border-radius:1.4vw;overflow:hidden;background:var(--ppanel);border:3px solid var(--pborder);box-shadow:0 2vh 5vh rgba(0,0,0,.35);animation:pop .5s ease-out}
+.pphoto{position:relative;aspect-ratio:4/5;width:min(100%,calc(var(--sh,100vh) * .8));justify-self:end;border-radius:1.4vw;overflow:hidden;background:var(--ppanel);border:3px solid var(--pborder);box-shadow:0 2vh 5vh rgba(0,0,0,.35);animation:pop .5s ease-out}
 .pphoto::before{content:attr(data-i);position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(40px,8vw,160px)/1 var(--cond);opacity:.5}
 .pphoto img{position:relative;width:100%;height:100%;object-fit:cover}
-.pdet{font-size:clamp(16px,2.2vw,42px);opacity:.92;line-height:1.2;margin-top:.2em}
-.pun{display:inline-block;vertical-align:middle;margin-top:1vh;font-size:clamp(14px,1.7vw,32px);font-weight:600;background:var(--pcard);border-left:.25em solid var(--ball);padding:.2em .6em;border-radius:.3em}
-.bidbox{background:var(--ppanel);border:2px solid var(--pborder);border-radius:2vw;padding:3.5vh 2.5vw;text-align:center}
-.bidbox .lab{font-size:clamp(14px,1.7vw,30px);opacity:.85}
-.bidbox .amt{font-family:var(--cond);font-weight:800;font-size:clamp(52px,9.5vw,200px);line-height:1;color:var(--pstrong);animation:pop .35s ease-out}
+.pdet{font-size:calc(clamp(16px,2.2vw,42px) * var(--f,1));opacity:.92;line-height:1.2;margin-top:.2em}
+.pun{display:inline-block;vertical-align:middle;margin-top:calc(1vh * var(--f,1));font-size:calc(clamp(14px,1.7vw,32px) * var(--f,1));font-weight:600;background:var(--pcard);border-left:.25em solid var(--ball);padding:.2em .6em;border-radius:.3em}
+.bidbox{background:var(--ppanel);border:2px solid var(--pborder);border-radius:2vw;padding:calc(3.5vh * var(--f,1)) 2.5vw;text-align:center}
+.bidbox .lab{font-size:calc(clamp(14px,1.7vw,30px) * var(--f,1));opacity:.85}
+.bidbox .amt{font-family:var(--cond);font-weight:800;font-size:calc(clamp(52px,9.5vw,200px) * var(--f,1));line-height:1;color:var(--pstrong);animation:pop .35s ease-out}
 .bidbox .unit{font-size:.35em;opacity:.8;margin-left:.15em}
 .bidbox .unit.pre,.pt .tp .unit.pre{margin:0 .1em 0 0}
 .pt .tp .unit{font-size:.5em;opacity:.8;margin-left:.15em}
-.who{margin-top:1.6vh;font-family:var(--cond);font-weight:700;font-size:clamp(22px,3.2vw,60px);line-height:1.1;padding:.15em .6em;border-radius:.3em;display:inline-block;background:var(--c,transparent)}
+.who{margin-top:calc(1.6vh * var(--f,1));font-family:var(--cond);font-weight:700;font-size:calc(clamp(22px,3.2vw,60px) * var(--f,1));line-height:1.1;padding:.15em .6em;border-radius:.3em;display:inline-block;background:var(--c,transparent)}
 .who:not(.wait){color:#fff}
-.who.wait{font-family:Barlow,system-ui,sans-serif;font-weight:500;font-size:clamp(16px,2vw,36px);opacity:.85}
+.who.wait{font-family:Barlow,system-ui,sans-serif;font-weight:500;font-size:calc(clamp(16px,2vw,36px) * var(--f,1));opacity:.85}
 .idle{text-align:center}
-.idle .big{font-family:var(--cond);font-weight:800;font-size:clamp(44px,6.5vw,140px);line-height:1}
-.idle p{font-size:clamp(16px,2.1vw,38px);opacity:.88;margin:.6em 0 0}
-.flash{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:2vh;background:var(--pflash);text-align:center;animation:fade .3s ease-out}
-.stamp{font-family:var(--cond);font-weight:800;font-size:clamp(70px,15vw,320px);line-height:.9;color:var(--ballInk,#fff);background:var(--ball);padding:.04em .3em .08em;border-radius:.08em;transform:rotate(-5deg);animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
+.idle .big{font-family:var(--cond);font-weight:800;font-size:calc(clamp(44px,6.5vw,140px) * var(--f,1));line-height:1}
+.idle p{font-size:calc(clamp(16px,2.1vw,38px) * var(--f,1));opacity:.88;margin:.6em 0 0}
+.flash{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:calc(2vh * var(--f,1));background:var(--pflash);text-align:center;animation:fade .3s ease-out}
+.stamp{font-family:var(--cond);font-weight:800;font-size:calc(clamp(70px,15vw,320px) * var(--f,1));line-height:.9;color:var(--ballInk,#fff);background:var(--ball);padding:.04em .3em .08em;border-radius:.08em;transform:rotate(-5deg);animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
 .stamp.uns{background:#5d6b64}
-.flash .fl1{font-family:var(--cond);font-weight:800;font-size:clamp(34px,5vw,110px);line-height:1}
-.flash .fl2{font-size:clamp(18px,2.6vw,50px)}
+.flash .fl1{font-family:var(--cond);font-weight:800;font-size:calc(clamp(34px,5vw,110px) * var(--f,1));line-height:1}
+.flash .fl2{font-size:calc(clamp(18px,2.6vw,50px) * var(--f,1))}
 .flash .fl2 b{background:var(--c);color:#fff;padding:.05em .4em;border-radius:.25em}
 .pTeams{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:.8vw;padding:1.6vh 1.6vw 2.2vh;background:var(--pteams)}
 /* every team box keeps the height it has at normal text size; the text-size setting only changes the text inside */
@@ -992,7 +995,7 @@ setTimeout(function () {
   if (!window.__appReady) document.getElementById('loadingText').textContent = 'Could not reach the login service. Check the internet connection and reload the page.';
 }, 15000);
 </script>
-<script type="module" src="app.js?v=202612270005"></script>
+<script type="module" src="app.js?v=202612271207"></script>
 <dialog id="pDlg" aria-labelledby="pDlgH">
   <form id="pForm" novalidate>
     <h2 id="pDlgH">Edit player</h2>
