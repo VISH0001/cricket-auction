@@ -1,6 +1,6 @@
 // Cloudflare Workers settings. The Worker in the Cloudflare dashboard must have the same name.
 // Files in this folder are the website (served free, straight from Cloudflare). worker.js runs only for /api/...:
-// accounts (Accounts), the app's database (Store, one per channel) and the live sheet rooms (SheetRoom).
+// accounts (Accounts), the app's database (Store, one per channel), the live sheet rooms (SheetRoom) and visit counts (Visits).
 {
   "name": "cricket",
   "main": "worker.js",
@@ -16,12 +16,15 @@
     "bindings": [
       { "name": "ROOMS", "class_name": "SheetRoom" },
       { "name": "STORE", "class_name": "Store" },
-      { "name": "ACCOUNTS", "class_name": "Accounts" }
+      { "name": "ACCOUNTS", "class_name": "Accounts" },
+      // visit counts for the organiser's view (total visits, unique visitors)
+      { "name": "VISITS", "class_name": "Visits" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["SheetRoom"] },
-    { "tag": "v2", "new_sqlite_classes": ["Store", "Accounts"] }
+    { "tag": "v2", "new_sqlite_classes": ["Store", "Accounts"] },
+    { "tag": "v3", "new_sqlite_classes": ["Visits"] }
   ],
   "vars": {
     // the site's main address; the workers.dev address and www. forward here

@@ -24,7 +24,7 @@ BidStumps (https://bidstumps.in) is a free cricket player auction web app built 
 
 1. Clone the repo to `/home/claude/cricket-auction`. The tests and tools use that path.
 2. Make the edits.
-3. Run `python3 tools/bump.py` with **no arguments**. It stamps a new `?v=` version on every script and template link, so browsers load the new files. A new .js file that other files import must be added to its list.
+3. Run `python3 tools/bump.py` with **no arguments**. It stamps a new `?v=` version on every script and template link, so browsers load the new files. A new .js file that other files import must be added to its list. Every page (all seven .html files) loads `visit.js` in its head; a new page needs it too.
 4. Test it (see below), including on a phone-sized screen.
 5. Update README.md, and guide.html (the public how-to guide at /guide) if the change is something users see.
 6. Commit, push, check the deploy, and tell him what changed and how to use it.
@@ -41,6 +41,7 @@ tools/runwr.sh /home/claude/test/t69.py --var CODE_RESEND_WAIT:2  # starts wrang
 
 - `tools/runwr.sh` starts `wrangler dev` on 127.0.0.1:8787 with `DEV_SHOW_CODE` (the sign-in code appears on the page instead of being emailed) and `ORGANISER_EMAIL=organiser@example.com`, using fresh local storage for each test. Each test prints what it checked and ends with `errors: []`.
 - Main suite (with `--var CODE_RESEND_WAIT:2`): t54, t56, t58, t59, t62, t63, t65, t66, t67, t68, t69, t70, t71, t72, t73, t74, t75, t76, t77 (t77 is End auction and Reopen; t74 checks the projector fits 22 screen sizes and t75 the squads board with long squads; each takes about 4–5 minutes).
+- t78 (visit counts): add `--var VISIT_GAP:5` too (the server's 30-minute visit window, in seconds).
 - t50: add `--var OPEN_SIGNUP:false`. t57 (Google sign-in): also add `--var GOOGLE_CLIENT_ID:test-client.apps.googleusercontent.com --var GOOGLE_CERTS_URL:http://127.0.0.1:8799/certs`. t64: no `CODE_RESEND_WAIT`, because it tests the real 3-minute resend wait.
 - Older mock suite (no server: it uses the fake back end in `tests/mock/`): run `python3 -m http.server 8765 --bind 127.0.0.1` in the repo root, then `python3 t10.py`, t13, t18, t27, t30, t31, t32, t34, t37, t39 and t40.
 - `tests/t3.py` holds the shared helpers (routes for fonts and the mock, and `devcode()` for the sign-in code). Watch out: tests do `exec(open('t3.py').read().split('\nasync def main')[0])`, so when editing test files with a script, match on `async def main():`, not on `\nasync def main`.
@@ -62,3 +63,4 @@ tools/runwr.sh /home/claude/test/t69.py --var CODE_RESEND_WAIT:2  # starts wrang
 - Optional: Cloudflare Email Routing (for example hello@bidstumps.in) and DNSSEC.
 - Asked but not yet answered: should the bid cooldown also hold back the organiser's own team buttons on the control panel? Today only captains' phones wait.
 - He planned to look at the live players sheet on a computer and say whether he wants changes.
+- Visit counts (added 2 Jan 2027) include the organiser's own visits. Offered, not yet answered: leave his own visits out.

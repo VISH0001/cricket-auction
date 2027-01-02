@@ -3,7 +3,9 @@
 // Files (pages, scripts) are served by Cloudflare directly. This code runs for /api/... only:
 //   /api/auth/...           accounts: sign in with an emailed code (no passwords; a new email gets an account),
 //                           sign in with Google (the Google ID token is checked here), sign out, who am I
-//   /api/admin/...          the organiser only: every account, and any account's auctions (view, and edit with care)
+//   /api/admin/...          the organiser only: every account, and any account's auctions (view, and edit with care),
+//                           and the visit counts
+//   /api/visit              a page says a visit has started (visit.js); it answers nothing, so only the organiser sees counts
 //   /api/db/<channel>       the app's database, over one live connection (WebSocket) per channel
 //   /api/sheet/<id>/ws|push the live players sheet's room (updates to viewers are free)
 //
@@ -48,6 +50,7 @@ export function channelOf(path) {
 const channelOk = ch => ch === 'c' || ch === 'a' || /^[ul]:[A-Za-z0-9_.@-]{1,128}$/.test(ch);
 const store = (env, ch) => env.STORE.get(env.STORE.idFromName(ch));
 const accounts = env => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('accounts'));
+const visits = env => env.VISITS.get(env.VISITS.idFromName('visits'));
 async function internalGet(env, ch, path) {
   const r = await store(env, ch).fetch('https://do/internal/get', {method:'POST', body:JSON.stringify({path})});
   return r.ok ? r.json() : {exists:false, data:null};
@@ -110,6 +113,21 @@ export default {
       return env.ROOMS.get(env.ROOMS.idFromName(sid)).fetch(request);
     }
 
+    // visit counts: a page says a visit has started (visit.js). The answer is always empty, whoever asks: only the
+    // organiser can read the counts (/api/admin/visits). Notes from other sites, search engines and link previews are ignored.
+    if (p === '/api/visit') {
+      if (request.method !== 'POST') return err('not-found', 404);
+      const origin = request.headers.get('Origin'), ua = request.headers.get('User-Agent') || '';
+      if (Number(request.headers.get('Content-Length') || 0) < 500 && (!origin || origin === url.origin) && ua && !BOT_UA.test(ua)) {
+        let vid = '';
+        try { vid = String(JSON.parse(await request.text()).v || ''); } catch (e) {}
+        if (VID_OK.test(vid)) {
+          try { await visits(env).fetch('https://do/visit', {method:'POST', body:JSON.stringify({vid, ip:request.headers.get('CF-Connecting-IP') || ''})}); } catch (e) {}
+        }
+      }
+      return new Response(null, {status:204, headers:{'Cache-Control':'no-store'}});
+    }
+
     // accounts
     if (p === '/api/auth/config') return json({googleClientId:env.GOOGLE_CLIENT_ID || '', openSignup:openSignup(env)});
     if (p === '/api/auth/google') {
@@ -142,12 +160,13 @@ export default {
 
     // the organiser's view: every account and any account's auctions. Looking changes nothing and tells nobody;
     // an edit is saved only when the organiser confirms it, and only if the auction hasn't changed meanwhile.
-    m = p.match(/^\/api\/admin\/(users|auctions|auction|transfer|takeback|leave)$/);
+    m = p.match(/^\/api\/admin\/(users|auctions|auction|transfer|takeback|leave|visits)$/);
     if (m) {
       const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
       const r = token ? await accounts(env).fetch('https://do/internal/session', {method:'POST', body:JSON.stringify({token})}) : null;
       const me = r && r.ok ? await r.json() : null;
       if (!me || !me.admin) return err('not-allowed', 403);
+      if (m[1] === 'visits' && request.method === 'GET') return visits(env).fetch('https://do/stats');
       if (m[1] === 'users' && request.method === 'GET') {
         const users = await (await accounts(env).fetch('https://do/internal/users')).json();
         await Promise.all(users.map(async u => {
@@ -745,6 +764,75 @@ export class Accounts extends DurableObject {
       out.push({uid:u.uid, email:u.email, created:u.created || 0, last:u.last || 0, via:u.via || (u.hash ? 'password' : u.google ? 'google' : ''), signins:u.signins || 0, google:!!u.google, admin:u.email === this.adminEmail()});
     }
     return json(out);
+  }
+}
+
+/* ============================== visit counts (the organiser only) ============================== */
+// Every page runs visit.js, which sends one small note (POST /api/visit) when a visit starts: a random ID that the
+// browser made the first time it opened the site and keeps in its storage. A visit is one sitting: refreshing or
+// moving between pages doesn't count again, and a new visit starts after 30 minutes away (the browser decides;
+// this counts at most one visit per ID per 30 minutes anyway). Unique visitors are the different IDs: one per
+// browser, so a person on a phone and a laptop counts twice, and a browser whose storage is cleared counts again.
+// Nothing else is kept: no name, email, sign-in or internet address (the address is used only in memory, to stop
+// one address making up hundreds of visitors). Days run midnight to midnight, India time.
+// Only the organiser can read the counts (/api/admin/visits); /api/visit never answers with anything.
+const VID_OK = /^[A-Za-z0-9_-]{16,64}$/, VISIT_GAP = 30 * 60000, NEW_VISITORS_PER_IP_HOUR = 100;
+const BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|whatsapp|telegram|discord|skype|embedly|curl|wget|python|java\/|go-http|okhttp|axios|node-fetch|monitor|pingdom|uptime/i;
+const istDay = t => new Date(t + 330 * 60000).toISOString().slice(0, 10);
+const istStart = day => Date.parse(day + 'T00:00:00+05:30');
+
+export class Visits extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.env = env;
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS visitors (vid TEXT PRIMARY KEY, first INTEGER NOT NULL, last INTEGER NOT NULL, visits INTEGER NOT NULL)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS visitors_last ON visitors (last)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, visits INTEGER NOT NULL, visitors INTEGER NOT NULL)');
+    this.ips = new Map(); // address -> {start, n}: new visitors in the last hour, in memory only
+  }
+
+  async fetch(request) {
+    const route = new URL(request.url).pathname;
+    if (route === '/visit') {
+      let b = {};
+      try { b = await request.json(); } catch (e) {}
+      const vid = String(b.vid || ''), now = Date.now(), today = istDay(now);
+      if (!VID_OK.test(vid)) return new Response(null, {status:204});
+      const row = this.sql.exec('SELECT last FROM visitors WHERE vid = ?', vid).toArray()[0];
+      const gap = (Number(this.env.VISIT_GAP) || 0) > 0 ? Number(this.env.VISIT_GAP) * 1000 : VISIT_GAP; // VISIT_GAP (seconds): shorter only in local tests
+      if (row && now - row.last < gap) return new Response(null, {status:204}); // already counted this sitting
+      if (!row && !this.newVisitorOk(String(b.ip || ''), now)) return new Response(null, {status:204});
+      if (row) this.sql.exec('UPDATE visitors SET last = ?, visits = visits + 1 WHERE vid = ?', now, vid);
+      else this.sql.exec('INSERT INTO visitors (vid, first, last, visits) VALUES (?, ?, ?, 1)', vid, now, now);
+      const firstToday = !row || istDay(row.last) !== today ? 1 : 0;
+      this.sql.exec('INSERT INTO days (day, visits, visitors) VALUES (?, 1, ?) ON CONFLICT (day) DO UPDATE SET visits = visits + 1, visitors = visitors + excluded.visitors', today, firstToday);
+      return new Response(null, {status:204});
+    }
+    if (route === '/stats') {
+      const now = Date.now(), one = (q, ...a) => this.sql.exec(q, ...a).toArray()[0] || {};
+      const last = n => { // the last n days, today included
+        const from = istDay(now - (n - 1) * 86400000);
+        return {visits:one('SELECT COALESCE(SUM(visits), 0) AS n FROM days WHERE day >= ?', from).n,
+          visitors:one('SELECT COUNT(*) AS n FROM visitors WHERE last >= ?', istStart(from)).n};
+      };
+      return json({
+        since:one('SELECT MIN(day) AS d FROM days').d || null,
+        all:{visits:one('SELECT COALESCE(SUM(visits), 0) AS n FROM days').n, visitors:one('SELECT COUNT(*) AS n FROM visitors').n},
+        today:last(1), week:last(7), month:last(30)
+      });
+    }
+    return new Response('Not found', {status:404});
+  }
+
+  newVisitorOk(ip, now) {
+    if (!ip) return true;
+    if (this.ips.size > 5000) this.ips.clear();
+    const r = this.ips.get(ip);
+    const h = r && r.start > now - 3600000 ? r : {start:now, n:0};
+    if (h.n >= NEW_VISITORS_PER_IP_HOUR) return false;
+    this.ips.set(ip, {start:h.start, n:h.n + 1});
+    return true;
   }
 }
 

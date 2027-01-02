@@ -7,7 +7,8 @@
 // (&t=1 jumps to the auction's transfer form).
 // Transfer hands an auction to an email: it moves into that account, which can then do everything with it; the
 // organiser keeps managing it (Shared by you on My auctions) until they take it back, step away, or the owner removes them.
-import { adminUsers, adminAuctions, adminSaveAuction, adminTransfer, adminTakeBack, adminLeave } from './cloud-auth.js?v=202612272232';
+// Visitors (on the all-accounts page): total visits and unique visitors, all time and for today, 7 and 30 days.
+import { adminUsers, adminAuctions, adminSaveAuction, adminTransfer, adminTakeBack, adminLeave, adminVisits } from './cloud-auth.js?v=202701021443';
 
 const ROLES = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper'];
 
@@ -16,6 +17,7 @@ export function createAdminView(ctx) {
   let xferEmail = '', xferMsg = '', xferBad = false, xferBusy = false, focusedFor = '';
   let confirmAct = 'save';     // what the confirmation dialog's Yes does: save | transfer | back | leave
   let users = null, usersErr = '', usersLoading = false;
+  let visits = null, visitsErr = '', visitsLoading = false;
   const byUid = {};            // account id -> {list, err, loading}
   let shell = '';              // which page's frame is drawn, so typing in the search box isn't interrupted
   let q = '';
@@ -49,6 +51,19 @@ export function createAdminView(ctx) {
     usersLoading = false;
     route();
   }
+  async function loadVisits() {
+    if (visitsLoading) return;
+    visitsLoading = true; visitsErr = '';
+    try { visits = await adminVisits(); } catch (e) { visitsErr = e.status === 403 ? 'Only the organiser can see these.' : 'Couldn’t load the visit counts: ' + (e.message || e); }
+    visitsLoading = false;
+    route();
+  }
+  // Signed out, or someone else signed in on this page: nothing the organiser saw stays in the page.
+  function forget() {
+    users = null; usersErr = ''; visits = null; visitsErr = ''; editing = null; q = ''; shell = '';
+    for (const k of Object.keys(byUid)) delete byUid[k];
+    const b = $('adminBody'); if (b) { b.innerHTML = ''; b._h = null; }
+  }
   async function loadAuctions(uid) {
     const st = byUid[uid] || (byUid[uid] = {list:null, err:'', loading:false});
     if (st.loading) return;
@@ -79,13 +94,17 @@ export function createAdminView(ctx) {
     setHTML($('admCrumbs'), '');
     if (shell !== 'users') {
       shell = 'users';
+      loadVisits(); // fresh counts each time this page is opened
       $('adminBody')._h = null; // drawn directly here, so setHTML mustn't trust its memory of the last drawing
-      $('adminBody').innerHTML = `<div class="card"><div class="stats" id="admStats"></div></div>
+      $('adminBody').innerHTML = `<div class="card" id="admVisitsCard"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Visitors</h2><button type="button" data-adm="vrefresh">Refresh</button></div>
+        <div id="admVisits"></div></div>
+        <div class="card"><div class="stats" id="admStats"></div></div>
         <div class="card"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Accounts</h2><button type="button" data-adm="refresh">Refresh</button></div>
         <input id="admSearch" type="search" placeholder="Search by email" aria-label="Search accounts by email" style="margin-bottom:12px">
         <div class="alist" id="admUsers"></div></div>`;
       $('admSearch').value = q;
     }
+    setHTML($('admVisits'), visitsHTML());
     if (usersErr) return setHTML($('admUsers'), `<p class="msg bad">${esc(usersErr)}</p>`);
     if (!users) return setHTML($('admUsers'), '<p class="empty">Loading accounts…</p>');
     const week = Date.now() - 7 * 86400000;
@@ -101,6 +120,18 @@ export function createAdminView(ctx) {
     setHTML($('admUsers'), list.map(x => `<div class="urow"><div><h3>${esc(x.email)}${x.admin ? '<span class="tag">You</span>' : ''}</h3>
       <p class="note">Joined ${esc(day(x.created))} · last signed in ${esc(ago(x.last))} ${esc(via(x.via))} · ${x.auctions == null ? '?' : x.auctions} auction${x.auctions === 1 ? '' : 's'}${x.active ? ' · last active ' + esc(ago(x.active)) : ''}</p></div>
       <div class="acts"><button type="button" class="pri" data-au="${esc(x.uid)}">View auctions</button></div></div>`).join('') || `<p class="empty">${q ? 'No account matches that search.' : 'No accounts yet.'}</p>`);
+  }
+
+  // total visits and unique visitors (worker.js → Visits says exactly how they're counted)
+  function visitsHTML() {
+    if (visitsErr) return `<p class="msg bad">${esc(visitsErr)}</p>`;
+    if (!visits) return '<p class="empty">Loading visit counts…</p>';
+    const n = x => Number(x || 0).toLocaleString('en-IN');
+    const rows = [['Today', visits.today], ['Last 7 days', visits.week], ['Last 30 days', visits.month]];
+    return `<div class="stats"><div class="stat"><b>${n(visits.all.visits)}</b><span>total visits</span></div><div class="stat"><b>${n(visits.all.visitors)}</b><span>unique visitors</span></div></div>
+      <div class="tscroll" style="margin-top:12px"><table class="atbl"><thead><tr><th></th><th class="r">Visits</th><th class="r">Unique visitors</th></tr></thead>
+      <tbody>${rows.map(([l, x]) => `<tr><td>${l}</td><td class="r">${n(x && x.visits)}</td><td class="r">${n(x && x.visitors)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note" style="margin:12px 0 0">${visits.since ? `Counting since ${esc(day(Date.parse(visits.since + 'T00:00:00+05:30')))}.` : 'No visits counted yet.'} A visit is one sitting: a new one starts after 30 minutes away. Each browser counts as one visitor, so someone on a phone and a laptop counts twice. Search engines and link previews aren’t counted.</p>`;
   }
 
   // ---------- one account's auctions ----------
@@ -328,6 +359,7 @@ export function createAdminView(ctx) {
     const act = b.dataset.adm;
     if (act === 'home') return nav();
     if (act === 'refresh') { users = null; usersErr = ''; loadUsers(); return route(); }
+    if (act === 'vrefresh') { visitsErr = ''; loadVisits(); return route(); }
     if (act === 'reload') { if (u) { delete byUid[u]; editing = null; saveErr = ''; loadAuctions(u); } return route(); }
     if (act === 'edit') {
       const a = (byUid[u] && byUid[u].list || []).find(y => y.id === x);
@@ -364,5 +396,5 @@ export function createAdminView(ctx) {
     if (el && editing) setAt(editing.draft, el.dataset.ed, el.value);
   });
 
-  return {render};
+  return {render, forget};
 }

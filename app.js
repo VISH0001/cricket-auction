@@ -1,20 +1,20 @@
 // BidStumps — sign-in, per-account auctions, control panel and projector screen.
 // Accounts and data are on Cloudflare (worker.js), through cloud-auth.js and cloud-db.js.
 import {
-  getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, adminTakeBack, adminLeave, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
-} from './cloud-auth.js?v=202612272232';
+  getAuth, onAuthStateChanged, sendSignInCode, verifySignInCode, adminTakeBack, adminLeave, adminVisits, signOut, sendEmailVerification, signInWithGoogle, googleClientId, authConfig
+} from './cloud-auth.js?v=202701021443';
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, serverTimestamp
-} from './cloud-db.js?v=202612272232';
-import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202612272232';
-import { createAdminView } from './admin.js?v=202612272232';
-import { readPlayersFile } from './players.js?v=202612272232';
+} from './cloud-db.js?v=202701021443';
+import { THEMES, ROLE_SHORT, esc, fmt, randToken, DEFAULT_COOLDOWN, cleanCooldown, incFor, photoTag, watchPhotos, initials, watchVersion, reloadFresh, withUnit, bigAmount, makeLogo, showLogo, squadLimits, rulesOn, themeFor, inkOn, whileVisible, makeTeamLogo, teamLogoUrls, tlogo, squadSort, mix, tintOn, cleanTint, DEFAULT_TINT} from './shared.js?v=202701021443';
+import { createAdminView } from './admin.js?v=202701021443';
+import { readPlayersFile } from './players.js?v=202701021443';
 
 const auth = getAuth();
 const db = getFirestore();
 
 /* ---------- constants and helpers ---------- */
-const APP_VERSION = '27 Dec, 10:32 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
+const APP_VERSION = '2 Jan, 2:43 pm'; // set on each update (also the ?v= on the script files, so browsers load the new files)
 const OLD_KEY = 'cricketAuction.v1'; // auction saved in this browser by the first, offline version
 const COLORS = ['#c8232b','#1f5fd1','#d99100','#7b3fc4','#0f9160','#d6467f','#1495b8','#8a5a2b','#4b5563','#e0620d','#5d9a12','#0e7490','#9f1239','#4338ca','#a16207','#047857','#7c2d12','#be185d','#1e3a8a','#15803d','#6d28d9','#0f766e','#ca8a04','#475569'];
 const NAMES = ['Red Strikers','Blue Thunder','Golden Hawks','Purple Panthers','Green Gladiators','Pink Pythons','Sky Rockets','Brown Bisons','Grey Wolves','Orange Tigers','Lime Lancers','Teal Titans','Crimson Kings','Indigo Knights','Amber Archers','Emerald Eagles','Rust Raiders','Magenta Mavericks','Navy Ninjas','Forest Falcons','Violet Vipers','Jade Jaguars','Mustard Mustangs','Slate Stallions'];
@@ -163,6 +163,7 @@ function setAccess(a) {
   aid = undefined; route(); // open (or close) My auctions and the auction in the address
 }
 function watchAccess() {
+  if (!isAdmin()) forgetAdmin();
   accessStops.forEach(f => f()); accessStops = []; myRequest = undefined; accessMsg = '';
   clearInterval(verifyTimer); verifyTimer = null;
   stopApprovals();
@@ -628,6 +629,25 @@ function receive(st) {
 const adminWanted = () => new URLSearchParams(location.search).has('admin');
 let adminViewObj = null; // made the first time the organiser opens it
 const adminView = {render:() => (adminViewObj || (adminViewObj = createAdminView({$, esc, withUnit, setHTML, route:() => route(), tip, me:() => user && user.uid}))).render()};
+// The organiser's visit counts on My auctions (the Organiser view card), fetched at most once a minute. The server
+// answers only the organiser's session, and nobody else ever gets them.
+let visitCounts = null, visitsAt = 0, visitsGen = 0;
+function renderVisitTiles() {
+  if (Date.now() - visitsAt > 60000) {
+    visitsAt = Date.now();
+    const gen = visitsGen;
+    adminVisits().then(v => { if (gen !== visitsGen || !isAdmin()) return; visitCounts = v; renderVisitTiles(); }).catch(() => {});
+  }
+  const v = visitCounts;
+  show('adminVisits', !!v);
+  setHTML($('adminVisits'), v ? `<div class="stat"><b>${fmt(v.all.visits)}</b><span>total visits</span></div><div class="stat"><b>${fmt(v.all.visitors)}</b><span>unique visitors</span></div>` : '');
+}
+// Signed out, or someone else signed in on this page: nothing the organiser saw stays in it.
+function forgetAdmin() {
+  visitsGen++; visitCounts = null; visitsAt = 0;
+  show('adminVisits', false); setHTML($('adminVisits'), '');
+  if (adminViewObj) adminViewObj.forget();
+}
 function go(id, projector, owner) {
   $('tip').classList.add('hide');
   history.pushState(null, '', id ? '?a=' + encodeURIComponent(id) + (owner && owner !== user.uid ? '&o=' + encodeURIComponent(owner) : '') + (projector ? '#projector' : '') : location.pathname);
@@ -755,6 +775,7 @@ function render() {
     $('tSub').textContent = 'Signed in as ' + (user.email || '');
     $('whoami').textContent = 'Signed in as ' + (user.email || '');
     show('adminCard', isAdmin());
+    if (isAdmin()) renderVisitTiles();
     renderList();
     renderApprovals();
   } else if (S) {
@@ -1436,7 +1457,7 @@ async function runExport(kind) {
   expBusy = true; $('expXlsx').disabled = $('expPdf').disabled = true;
   $('expMsg').textContent = kind === 'pdf' ? 'Making the PDF…' : 'Making the Excel file…';
   try {
-    const m = await import('./export.js?v=202612272232');
+    const m = await import('./export.js?v=202701021443');
     const model = exportModel();
     const blob = kind === 'pdf' ? await m.buildPdf(model) : m.buildXlsx(model);
     const name = m.fileName(model.title, kind === 'pdf' ? 'pdf' : 'xlsx');

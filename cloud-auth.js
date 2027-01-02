@@ -116,3 +116,5 @@ export const adminTransfer = (uid, id, email) => admin('transfer', {uid, id, ema
 export const adminTakeBack = (uid, id) => admin('takeback', {uid, id});
 // Stop managing a handed-over auction (it stays with its owner).
 export const adminLeave = (uid, id) => admin('leave', {uid, id});
+// Visit counts: {since, all, today, week, month}, each {visits, visitors} (unique visitors). The organiser only.
+export const adminVisits = () => admin('visits');
