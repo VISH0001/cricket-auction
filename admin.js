@@ -8,7 +8,7 @@
 // Transfer hands an auction to an email: it moves into that account, which can then do everything with it; the
 // organiser keeps managing it (Shared by you on My auctions) until they take it back, step away, or the owner removes them.
 // Visitors (on the all-accounts page): total visits and unique visitors, all time and for today, 7 and 30 days.
-import { adminUsers, adminAuctions, adminSaveAuction, adminTransfer, adminTakeBack, adminLeave, adminVisits } from './cloud-auth.js?v=202701021443';
+import { adminUsers, adminAuctions, adminSaveAuction, adminTransfer, adminTakeBack, adminLeave, adminVisits } from './cloud-auth.js?v=202701021847';
 
 const ROLES = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper'];
 
@@ -131,7 +131,7 @@ export function createAdminView(ctx) {
     return `<div class="stats"><div class="stat"><b>${n(visits.all.visits)}</b><span>total visits</span></div><div class="stat"><b>${n(visits.all.visitors)}</b><span>unique visitors</span></div></div>
       <div class="tscroll" style="margin-top:12px"><table class="atbl"><thead><tr><th></th><th class="r">Visits</th><th class="r">Unique visitors</th></tr></thead>
       <tbody>${rows.map(([l, x]) => `<tr><td>${l}</td><td class="r">${n(x && x.visits)}</td><td class="r">${n(x && x.visitors)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="note" style="margin:12px 0 0">${visits.since ? `Counting since ${esc(day(Date.parse(visits.since + 'T00:00:00+05:30')))}.` : 'No visits counted yet.'} A visit is one sitting: a new one starts after 30 minutes away. Each browser counts as one visitor, so someone on a phone and a laptop counts twice. Search engines and link previews aren’t counted.</p>`;
+      <p class="note" style="margin:12px 0 0">${visits.since ? `Counting since ${esc(day(Date.parse(visits.since + 'T00:00:00+05:30')))}.` : 'No visits counted yet.'} A visit is one sitting: a new one starts after 30 minutes away. Each browser counts as one visitor, so someone on a phone and a laptop counts twice. Your own visits, from any browser where you’ve signed in, aren’t counted, and nor are search engines and link previews.</p>`;
   }
 
   // ---------- one account's auctions ----------

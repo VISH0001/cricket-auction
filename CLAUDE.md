@@ -63,4 +63,3 @@ tools/runwr.sh /home/claude/test/t69.py --var CODE_RESEND_WAIT:2  # starts wrang
 - Optional: Cloudflare Email Routing (for example hello@bidstumps.in) and DNSSEC.
 - Asked but not yet answered: should the bid cooldown also hold back the organiser's own team buttons on the control panel? Today only captains' phones wait.
 - He planned to look at the live players sheet on a computer and say whether he wants changes.
-- Visit counts (added 2 Jan 2027) include the organiser's own visits. Offered, not yet answered: leave his own visits out.

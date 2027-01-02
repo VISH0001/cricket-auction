@@ -166,7 +166,14 @@ export default {
       const r = token ? await accounts(env).fetch('https://do/internal/session', {method:'POST', body:JSON.stringify({token})}) : null;
       const me = r && r.ok ? await r.json() : null;
       if (!me || !me.admin) return err('not-allowed', 403);
-      if (m[1] === 'visits' && request.method === 'GET') return visits(env).fetch('https://do/stats');
+      if (m[1] === 'visits') { // POST {mine}: this browser's visit ID, whose visits are left out (the organiser's own)
+        if (request.method === 'POST') {
+          let mine = '';
+          try { mine = String((await request.json()).mine || ''); } catch (e) {}
+          if (VID_OK.test(mine)) await visits(env).fetch('https://do/forget', {method:'POST', body:JSON.stringify({vid:mine})});
+        }
+        return visits(env).fetch('https://do/stats');
+      }
       if (m[1] === 'users' && request.method === 'GET') {
         const users = await (await accounts(env).fetch('https://do/internal/users')).json();
         await Promise.all(users.map(async u => {
@@ -775,6 +782,8 @@ export class Accounts extends DurableObject {
 // browser, so a person on a phone and a laptop counts twice, and a browser whose storage is cleared counts again.
 // Nothing else is kept: no name, email, sign-in or internet address (the address is used only in memory, to stop
 // one address making up hundreds of visitors). Days run midnight to midnight, India time.
+// The organiser's own visits are left out: when he looks at the counts, the app names his browser's ID, and this
+// forgets every visit it made (earlier ones too) and ignores it from then on (visit.js also stops sending there).
 // Only the organiser can read the counts (/api/admin/visits); /api/visit never answers with anything.
 const VID_OK = /^[A-Za-z0-9_-]{16,64}$/, VISIT_GAP = 30 * 60000, NEW_VISITORS_PER_IP_HOUR = 100;
 const BOT_UA = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|whatsapp|telegram|discord|skype|embedly|curl|wget|python|java\/|go-http|okhttp|axios|node-fetch|monitor|pingdom|uptime/i;
@@ -789,6 +798,9 @@ export class Visits extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS visitors (vid TEXT PRIMARY KEY, first INTEGER NOT NULL, last INTEGER NOT NULL, visits INTEGER NOT NULL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS visitors_last ON visitors (last)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, visits INTEGER NOT NULL, visitors INTEGER NOT NULL)');
+    // each ID's visits per day, so the organiser's own can be taken out of the day totals exactly
+    this.sql.exec('CREATE TABLE IF NOT EXISTS visitor_days (vid TEXT NOT NULL, day TEXT NOT NULL, visits INTEGER NOT NULL, PRIMARY KEY (vid, day))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS left_out (vid TEXT PRIMARY KEY, at INTEGER NOT NULL)'); // the organiser's browsers
     this.ips = new Map(); // address -> {start, n}: new visitors in the last hour, in memory only
   }
 
@@ -798,7 +810,7 @@ export class Visits extends DurableObject {
       let b = {};
       try { b = await request.json(); } catch (e) {}
       const vid = String(b.vid || ''), now = Date.now(), today = istDay(now);
-      if (!VID_OK.test(vid)) return new Response(null, {status:204});
+      if (!VID_OK.test(vid) || this.sql.exec('SELECT 1 FROM left_out WHERE vid = ?', vid).toArray().length) return new Response(null, {status:204});
       const row = this.sql.exec('SELECT last FROM visitors WHERE vid = ?', vid).toArray()[0];
       const gap = (Number(this.env.VISIT_GAP) || 0) > 0 ? Number(this.env.VISIT_GAP) * 1000 : VISIT_GAP; // VISIT_GAP (seconds): shorter only in local tests
       if (row && now - row.last < gap) return new Response(null, {status:204}); // already counted this sitting
@@ -807,6 +819,22 @@ export class Visits extends DurableObject {
       else this.sql.exec('INSERT INTO visitors (vid, first, last, visits) VALUES (?, ?, ?, 1)', vid, now, now);
       const firstToday = !row || istDay(row.last) !== today ? 1 : 0;
       this.sql.exec('INSERT INTO days (day, visits, visitors) VALUES (?, 1, ?) ON CONFLICT (day) DO UPDATE SET visits = visits + 1, visitors = visitors + excluded.visitors', today, firstToday);
+      this.sql.exec('INSERT INTO visitor_days (vid, day, visits) VALUES (?, ?, 1) ON CONFLICT (vid, day) DO UPDATE SET visits = visits + 1', vid, today);
+      return new Response(null, {status:204});
+    }
+    if (route === '/forget') { // the organiser's browser: take its visits out of every count, and ignore it from now on
+      let b = {};
+      try { b = await request.json(); } catch (e) {}
+      const vid = String(b.vid || '');
+      if (VID_OK.test(vid) && !this.sql.exec('SELECT 1 FROM left_out WHERE vid = ?', vid).toArray().length) {
+        this.ctx.storage.transactionSync(() => {
+          for (const r of this.sql.exec('SELECT day, visits FROM visitor_days WHERE vid = ?', vid).toArray())
+            this.sql.exec('UPDATE days SET visits = MAX(visits - ?, 0), visitors = MAX(visitors - 1, 0) WHERE day = ?', r.visits, r.day);
+          this.sql.exec('DELETE FROM visitor_days WHERE vid = ?', vid);
+          this.sql.exec('DELETE FROM visitors WHERE vid = ?', vid);
+          this.sql.exec('INSERT INTO left_out (vid, at) VALUES (?, ?)', vid, Date.now());
+        });
+      }
       return new Response(null, {status:204});
     }
     if (route === '/stats') {
